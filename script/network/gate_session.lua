@@ -41,18 +41,18 @@ function GateSession:relocation(ip, port)
 end
 
 function GateSession:on_dispatch_message(socket, message, cmd_id, session_id)
+    --归还统一由 TcpClient:dispatch_message 的 <close> 完成，这里不要重复 defer
     if message.flag & FLAG_REQ == FLAG_REQ then
         -- 事件分发
-        local pbmessage<close> = message
         local player_id = message.target_id
         local player = player_mgr:get_entity(player_id)
-        local nok = event_mgr:notify_message(pbmessage, player or self, player_id)
+        local nok = event_mgr:notify_message(message, player or self, player_id)
         if not nok then
             message:callback_code(FRAME_FAILED)
         end
     else
         --异步回调
-        thread_mgr:response(session_id, true, message.request)
+        thread_mgr:response_now(session_id, true, message.request)
     end
 end
 

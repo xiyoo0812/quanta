@@ -110,3 +110,39 @@ local tpb_str = pbencode("ncmd_cs.test_message", tpb_data)
 log_dump("pb encode: {}", #tpb_str)
 local tdata = pbdecode("ncmd_cs.test_message", tpb_str)
 log_dump("pb decode:{}", tdata)
+
+-- luapb 消息表缓存池自测（需要服务已加载 pb 描述文件并完成 bind_cmd）
+local mgr = quanta and quanta.get and quanta.get("protobuf_mgr")
+if mgr and protobuf.acquire then
+    local cmd_id = mgr:msg_id("NID_HEARTBEAT_REQ")
+    if cmd_id then
+        local before = protobuf.cache_stat()
+        for i = 1, 100 do
+            local body = mgr:acquire(cmd_id)
+            body.serial = i
+            body.time = i
+            mgr:release(cmd_id, body)
+        end
+        local after = protobuf.cache_stat()
+        log_dump("pb cache loop: acquires={} releases={} in_use={} overflows={}",
+            after.acquires - before.acquires, after.releases - before.releases, after.in_use, after.overflows)
+        --归还后复用必须是干净的空表
+        local body = mgr:acquire(cmd_id)
+        log_dump("pb cache reuse clean: serial={} time={}", body.serial, body.time)
+        mgr:release(cmd_id, body)
+        --同时借出超过 pool_size，验证翻倍扩容
+        local holds = {}
+        for i = 1, 10 do
+            holds[i] = mgr:acquire(cmd_id)
+        end
+        local expand = protobuf.cache_stat()
+        log_dump("pb cache expand: slots={} expands={} in_use={}", expand.slots, expand.expands, expand.in_use)
+        for i = 1, 10 do
+            mgr:release(cmd_id, holds[i])
+        end
+        --复位后恢复懒加载初始态
+        mgr:reset_cache()
+        local reset = protobuf.cache_stat()
+        log_dump("pb cache reset: pools={} slots={} in_use={} gen={}", reset.pools, reset.slots, reset.in_use, reset.gen)
+    end
+end

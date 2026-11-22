@@ -123,13 +123,14 @@ function TcpServer:on_socket_accept(session)
         event_mgr:notify_trigger("on_send_tcp_message", cmd_id, body, send_len)
         return true
     end
-    session.on_call_pb = function(recv_len, session_id, target_id, cmd_id, flag, body, err)
-        if body then
-            local message = Message(session, session_id, recv_len, body, cmd_id, flag, target_id)
-            thread_mgr:fork(self.dispatch_message, new_trace(), self, session, message)
+    session.on_call_pb = function(msg, err)
+        if not msg then
+            log_err("[TcpServer][on_call_pb] decode failed: {}", err)
             return
         end
-        log_err("[TcpServer][on_call_pb] pb cmd_id({}) decode field: {}!", cmd_id, err and err or "pb not define")
+        --msg 已是 luapb 缓存池填好 header 的消息表，attach 后由 <close> 托管归还
+        local message = Message.attach(msg, session)
+        thread_mgr:fork(self.dispatch_message, new_trace(), self, session, message)
     end
     -- 绑定网络错误回调（断开）
     session.on_error = function(stoken, err)
@@ -139,19 +140,37 @@ function TcpServer:on_socket_accept(session)
     event_mgr:notify_event("on_socket_accept", session)
 end
 
--- 广播数据
+-- 广播数据：编码完成后统一归还缓存表（不能放在 call_client 里，多目标会共用一张表）
 function TcpServer:broadcast(cmd_id, data)
-    socket_mgr.broadcast(self.codec, self.broad_token, 0, cmd_id, FLAG_REQ, RELAY_SELF, 0, 0, data)
+    local ok, res = pcall(socket_mgr.broadcast, self.codec, self.broad_token, 0, cmd_id, FLAG_REQ, RELAY_SELF, 0, 0, data)
+    protobuf_mgr:release(cmd_id, data)
+    if not ok then
+        log_err("[TcpServer][broadcast] failed: cmd={} err={}", cmd_id, res)
+        return false, res
+    end
+    return res
 end
 
 -- 广播数据
 function TcpServer:broadcast_groups(tokens, cmd_id, data)
-    socket_mgr.broadgroup(self.codec, tokens, 0, cmd_id, FLAG_REQ, RELAY_SELF, 0, 0, data)
+    local ok, res = pcall(socket_mgr.broadgroup, self.codec, tokens, 0, cmd_id, FLAG_REQ, RELAY_SELF, 0, 0, data)
+    protobuf_mgr:release(cmd_id, data)
+    if not ok then
+        log_err("[TcpServer][broadcast_groups] failed: cmd={} err={}", cmd_id, res)
+        return false, res
+    end
+    return res
 end
 
 -- 发送数据
 function TcpServer:call(session, cmd_id, data, target_id)
-    return session.call_client(cmd_id, FLAG_REQ, RELAY_SELF, 0, target_id, data)
+    local ok, res = pcall(session.call_client, cmd_id, FLAG_REQ, RELAY_SELF, 0, target_id, data)
+    protobuf_mgr:release(cmd_id, data)
+    if not ok then
+        log_err("[TcpServer][call] call_client failed: cmd={} err={}", cmd_id, res)
+        return false, res
+    end
+    return res
 end
 
 -- 关闭会话

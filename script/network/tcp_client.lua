@@ -10,6 +10,7 @@ local event_mgr         = quanta.get("event_mgr")
 local update_mgr        = quanta.get("update_mgr")
 local socket_mgr        = quanta.get("socket_mgr")
 local thread_mgr        = quanta.get("thread_mgr")
+local protobuf_mgr      = quanta.get("protobuf_mgr")
 
 local PROTO_PB          = luabus.proto_type.PB
 local FLAG_REQ          = luabus.proto_flag.REQ
@@ -80,7 +81,8 @@ function TcpClient:dispatch_wait(cmd_id, body)
     local wait_session_id = self.wait_list[cmd_id]
     if wait_session_id then
         self.wait_list[cmd_id] = nil
-        thread_mgr:response(wait_session_id, true, body)
+        --立即 resume：表被消费完后才能安全归还缓存池
+        thread_mgr:response_now(wait_session_id, true, body)
     end
 end
 
@@ -90,11 +92,12 @@ function TcpClient:on_dispatch_message(socket, message, cmd_id, session_id)
         event_mgr:notify_message(message, socket)
     else
         --异步回调
-        thread_mgr:response(session_id, true, message.request)
+        thread_mgr:response_now(session_id, true, message.request)
     end
 end
 
-function TcpClient:dispatch_message(socket, message, cmd_id, session_id, flag)
+function TcpClient:dispatch_message(socket, cmd_message, cmd_id, session_id, flag)
+    local message<close> = cmd_message
     -- 事件统计
     event_mgr:notify_trigger("on_recv_tcp_message", message)
     -- 错误处理
@@ -146,14 +149,13 @@ function TcpClient:connect()
         event_mgr:notify_trigger("on_send_tcp_message", cmd_id, body, send_len)
         return true
     end
-    socket.on_call_pb = function(recv_len, session_id, target_id, cmd_id, flag, body, err)
-        if body then
-            -- 事件分发
-            local message = Message(socket, session_id, recv_len, body, cmd_id, flag, target_id)
-            thread_mgr:fork(self.dispatch_message, nil, self, socket, message, cmd_id, session_id, flag)
+    socket.on_call_pb = function(msg, err)
+        if not msg then
+            log_warn("[TcpClient][on_call_pb] decode failed: {}", err)
             return
         end
-        log_warn("[TcpClient][on_call_pb] pb cmd_id({}) decode field: {}!", cmd_id, err and err or "pb not define")
+        local message = Message.attach(msg, socket)
+        thread_mgr:fork(self.dispatch_message, nil, self, socket, message, msg.cmd_id, msg.session_id, msg.flag)
     end
     socket.on_error = function(token, err)
         thread_mgr:fork(self.on_socket_error, nil, self, token, err)
@@ -191,6 +193,8 @@ end
 function TcpClient:output(cmd_id, data, type, session_id, flag, target_id)
     local func = self.socket.call_client
     local ok, res = pcall(func, cmd_id, flag, type, session_id, target_id, data)
+    --编码已完成，框架出口归还缓存表（业务禁止手动 release）
+    protobuf_mgr:release(cmd_id, data)
     if not ok then
         return false, res
     end

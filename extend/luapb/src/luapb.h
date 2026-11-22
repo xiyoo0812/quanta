@@ -275,8 +275,13 @@ namespace luapb{
         }
     };
 
-    void decode_message(lua_State* L, slice* slice, pb_message* msg);
+    // reuse=true 时调用方必须先把目标表压到栈顶，函数不再新建表
+    // 目标表保持在栈顶，decode_map/decode_repeated 的相对下标无需改动
+    void decode_message(lua_State* L, slice* slice, pb_message* msg, bool reuse = false);
     void encode_message(lua_State* L, int index, luabuf* buff, pb_message* msg);
+
+    // 消息表缓存池：清空所有 registry 引用，恢复到懒加载初始态
+    void pb_cache_reset(lua_State* L);
 
     template<typename T, field_type FT>
     class pb_field_impl : public pb_field {
@@ -460,10 +465,12 @@ namespace luapb{
         lua_pop(L, 1);
     }
 
-    void decode_message(lua_State* L, slice* slice, pb_message* msg) {
+    void decode_message(lua_State* L, slice* slice, pb_message* msg, bool reuse) {
         bool oneofs[16] = { false };
         unordered_set<uint32_t> tags;
-        lua_createtable(L, 0, msg->fields.size());
+        if (!reuse) {
+            lua_createtable(L, 0, msg->fields.size());
+        }
         while (slice && !slice->empty()) {
             uint32_t tag = read_varint<uint32_t>(slice);
             pb_field* field = find_field(msg, tag);
@@ -763,6 +770,8 @@ namespace luapb{
     }
 
     int pb_clear(lua_State* L) {
+        // 热更会重建 descriptor/meta_ref，缓存表必须一并丢弃
+        pb_cache_reset(L);
         for (auto& [_, ref] : descriptor.field_refs) {
             luaL_unref(L, LUA_REGISTRYINDEX, ref);
         }

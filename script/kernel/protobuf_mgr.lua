@@ -10,6 +10,10 @@ local pb_enum_id    = protobuf.enum
 local pb_decode     = protobuf.decode
 local pb_encode     = protobuf.encode
 local pb_bind_cmd   = protobuf.bind_cmd
+local pb_acquire    = protobuf.acquire
+local pb_release    = protobuf.release
+local pb_reset_cache= protobuf.reset_cache
+local pb_cache_stat = protobuf.cache_stat
 local tunpack       = table.unpack
 local supper        = string.upper
 local ssplit        = string.split
@@ -39,6 +43,40 @@ function ProtobufMgr:callback_id(cmd_id)
         log_warn("[ProtobufMgr][callback_id] cmdid {} find callback_id is nil", cmd_id)
     end
     return pb_cbid
+end
+
+--协议名/ID 统一成 cmd_id
+function ProtobufMgr:cmd_id(pb_cmd)
+    if type(pb_cmd) == "number" then
+        return pb_cmd
+    end
+    local info = self.pb_indexs[pb_cmd]
+    return info and info.id
+end
+
+--业务/框架借表：返回消息表的 request 子表，当普通 PB 表赋值即可
+--NTF 发送时使用，编码完成后由框架出口自动归还，业务禁止手动 release
+function ProtobufMgr:acquire(pb_cmd)
+    local cmd_id = self:cmd_id(pb_cmd)
+    if not cmd_id then
+        log_err("[ProtobufMgr][acquire] invalid pb_cmd: {}", pb_cmd)
+        return {}
+    end
+    return pb_acquire(cmd_id)
+end
+
+--框架内部归还：传消息表 / request / response 均可，非缓存表为 no-op
+function ProtobufMgr:release(pb_cmd, body)
+    pb_release(self:cmd_id(pb_cmd) or 0, body)
+end
+
+--闲时/热更调用：丢弃所有缓存表，恢复懒加载初始态
+function ProtobufMgr:reset_cache()
+    pb_reset_cache()
+end
+
+function ProtobufMgr:cache_stat()
+    return pb_cache_stat()
 end
 
 --返回协议名称
@@ -209,6 +247,7 @@ function ProtobufMgr:on_reload()
     if not self.allow_reload then
         return
     end
+    -- clear 内部会联动 reset_cache：descriptor/meta_ref 重建后旧缓存表必须丢弃
     protobuf.clear()
     -- register pb文件
     self:load_protos()

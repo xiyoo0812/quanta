@@ -13,6 +13,7 @@ local FLAG_UNREACH      = luabus.proto_flag.UNREACH
 local event_mgr         = quanta.get("event_mgr")
 local update_mgr        = quanta.get("update_mgr")
 local thread_mgr        = quanta.get("thread_mgr")
+local protobuf_mgr      = quanta.get("protobuf_mgr")
 
 local Message           = import("feature/message.lua")
 
@@ -49,7 +50,8 @@ function KcpClient:dispatch_wait(cmd_id, body)
     local wait_session_id = self.wait_list[cmd_id]
     if wait_session_id then
         self.wait_list[cmd_id] = nil
-        thread_mgr:response(wait_session_id, true, body)
+        --立即 resume：表被消费完后才能安全归还缓存池
+        thread_mgr:response_now(wait_session_id, true, body)
     end
 end
 
@@ -59,11 +61,12 @@ function KcpClient:on_dispatch_message(socket, message, cmd_id, session_id)
         event_mgr:notify_message(message, socket)
     else
         --异步回调
-        thread_mgr:response(session_id, true, message.request)
+        thread_mgr:response_now(session_id, true, message.request)
     end
 end
 
-function KcpClient:dispatch_message(socket, message, cmd_id, session_id, flag)
+function KcpClient:dispatch_message(socket, cmd_message, cmd_id, session_id, flag)
+    local message<close> = cmd_message
     -- 事件统计
     event_mgr:notify_trigger("on_recv_kcp_message", message)
     -- 错误处理
@@ -105,13 +108,13 @@ function KcpClient:connect()
         event_mgr:notify_trigger("on_send_kcp_message", cmd_id, body, send_len)
         return true
     end
-    socket.on_call = function(recv_len, session_id, target_id, cmd_id, flag, body, err)
-        if body then
-            local message = Message(socket, session_id, recv_len, body, cmd_id, flag, target_id)
-            thread_mgr:fork(self.dispatch_message, nil, self, socket, message, cmd_id, session_id, flag)
+    socket.on_call = function(msg, err)
+        if not msg then
+            log_warn("[KcpClient][on_call] decode failed: {}", err)
             return
         end
-        log_warn("[KcpClient][on_call] pb cmd_id({}) decode field: {}!", cmd_id, err and err or "pb not define")
+        local message = Message.attach(msg, socket)
+        thread_mgr:fork(self.dispatch_message, nil, self, socket, message, msg.cmd_id, msg.session_id, msg.flag)
     end
     socket.on_error = function(token, err)
         thread_mgr:fork(function()
@@ -139,6 +142,8 @@ end
 function KcpClient:output(cmd_id, data, type, session_id, flag, target_id)
     local func = self.socket.call_client
     local ok, res = pcall(func, cmd_id, flag, type, session_id, target_id, data)
+    --编码已完成，框架出口归还缓存表（业务禁止手动 release）
+    protobuf_mgr:release(cmd_id, data)
     if not ok then
         return false, res
     end

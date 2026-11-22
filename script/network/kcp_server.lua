@@ -124,13 +124,13 @@ function KcpServer:on_socket_accept(session)
         event_mgr:notify_trigger("on_send_kcp_message", cmd_id, body, send_len)
         return true
     end
-    session.on_call = function(recv_len, session_id, target_id, cmd_id, flag, body, err)
-        if body then
-            local message = Message(session, session_id, recv_len, body, cmd_id, flag, target_id)
-            thread_mgr:fork(self.dispatch_message, new_trace(), self, session, message)
+    session.on_call = function(msg, err)
+        if not msg then
+            log_err("[KcpServer][on_call] decode failed: {}", err)
             return
         end
-        log_err("[KcpServer][on_call] pb cmd_id({}) decode field: {}!", cmd_id, err and err or "pb not define")
+        local message = Message.attach(msg, session)
+        thread_mgr:fork(self.dispatch_message, new_trace(), self, session, message)
     end
     -- 绑定网络错误回调（断开）
     session.on_error = function(stoken, err)
@@ -140,11 +140,15 @@ function KcpServer:on_socket_accept(session)
     event_mgr:notify_event("on_socket_accept", session)
 end
 
--- 广播数据
+-- 广播数据：循环里多个 session 共用同一张表，必须全部编码完再归还
 function KcpServer:broadcast(cmd_id, data)
     for _, session in pairs(self.sessions) do
-        session.call_client(cmd_id, FLAG_REQ, 0, 0, 0, data)
+        local ok, err = pcall(session.call_client, cmd_id, FLAG_REQ, 0, 0, 0, data)
+        if not ok then
+            log_err("[KcpServer][broadcast] call_client failed: cmd={} err={}", cmd_id, err)
+        end
     end
+    protobuf_mgr:release(cmd_id, data)
 end
 
 -- 广播数据
@@ -152,14 +156,24 @@ function KcpServer:broadcast_groups(tokens, cmd_id, data)
     for _, token in pairs(tokens) do
         local session = self.sessions[token]
         if session then
-            session.call_client(cmd_id, FLAG_REQ, 0, 0, 0, data)
+            local ok, err = pcall(session.call_client, cmd_id, FLAG_REQ, 0, 0, 0, data)
+            if not ok then
+                log_err("[KcpServer][broadcast_groups] call_client failed: cmd={} err={}", cmd_id, err)
+            end
         end
     end
+    protobuf_mgr:release(cmd_id, data)
 end
 
 -- 发送数据
 function KcpServer:call(session, cmd_id, data, target_id)
-    return session.call_client(cmd_id, FLAG_REQ, 0, 0, target_id, data)
+    local ok, res = pcall(session.call_client, cmd_id, FLAG_REQ, 0, 0, target_id, data)
+    protobuf_mgr:release(cmd_id, data)
+    if not ok then
+        log_err("[KcpServer][call] call_client failed: cmd={} err={}", cmd_id, res)
+        return false, res
+    end
+    return res
 end
 
 -- 关闭会话

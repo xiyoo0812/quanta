@@ -147,6 +147,30 @@ function ThreadMgr:response(session_id, ...)
     end
 end
 
+--立即唤醒等待协程：主要用于 client 侧把 PB 缓存表交给业务流
+--不走 wakeups 队列；resume 返回后表才能安全归还给 luapb 缓存池
+function ThreadMgr:response_now(session_id, ...)
+    local context = self.coroutine_yields[session_id]
+    if not context then
+        log_warn("[ThreadMgr][response_now] unknown session_id({}) response!", session_id)
+        return false
+    end
+    self.coroutine_yields[session_id] = nil
+    local co = context.co
+    if co_status(co) ~= "suspended" then
+        log_err("[ThreadMgr][response_now] co status({}) invalid!", co_status(co))
+        return false
+    end
+    local ok, err = co_resume(co, ...)
+    if not ok then
+        log_err("[ThreadMgr][response_now] resume failed: co={} err={}", tostring(co), err)
+    elseif co_status(co) == "suspended" then
+        --业务协程又挂起了，仍握着缓存表，而 dispatch 的 close 随后会归还
+        log_warn("[ThreadMgr][response_now] co {} suspended again, pb table may outlive dispatch!", tostring(co))
+    end
+    return ok
+end
+
 function ThreadMgr:resume(co, ...)
     return self:wakeup("resume", co, ...)
 end

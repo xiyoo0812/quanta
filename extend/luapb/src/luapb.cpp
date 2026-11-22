@@ -1,5 +1,7 @@
 #define LUA_LIB
 
+#include <cstring>
+
 #include "luapb.h"
 
 using namespace std;
@@ -64,6 +66,198 @@ namespace luapb {
         return nullptr;
     }
 
+    // ---------------- PB 消息表缓存池 ----------------
+    // slot 内字段名与 script/feature/message.lua 的属性名保持一致
+    constexpr const char* PB_F_LEN        = "len";
+    constexpr const char* PB_F_SESSION_ID = "session_id";
+    constexpr const char* PB_F_TARGET_ID  = "target_id";
+    constexpr const char* PB_F_CMD_ID     = "cmd_id";
+    constexpr const char* PB_F_FLAG       = "flag";
+    constexpr const char* PB_F_REQUEST    = "request";
+    constexpr const char* PB_F_RESPONSE   = "response";
+
+    constexpr uint32_t PB_POOL_SIZE = 4;    // 首次创建的表数量
+    constexpr uint32_t PB_POOL_MAX = 256;   // 单桶保护上限
+
+    struct pb_slot {
+        int ref = LUA_NOREF;
+    };
+    struct pb_pool {
+        uint32_t key = 0;
+        uint32_t gen = 0;
+        vector<pb_slot> slots;
+        vector<int> frees;
+        uint64_t acquires = 0, releases = 0, expands = 0, overflows = 0;
+    };
+    struct pb_loan {
+        uint32_t key = 0;
+        int slot = -1;              // -1 表示 pool 满时临时建的表
+        uint32_t gen = 0;
+        int ref = LUA_NOREF;        // slot 表的 registry 引用
+        const void* self = nullptr; // slot 表指针
+        const void* req = nullptr;  // request 子表指针
+        const void* res = nullptr;  // response 子表指针
+    };
+
+    thread_local unordered_map<uint32_t, pb_pool*> pb_pools;
+    thread_local unordered_map<const void*, pb_loan> pb_loans;
+    thread_local uint32_t pb_cache_gen = 1;
+    thread_local uint32_t pb_pool_size = PB_POOL_SIZE;
+    thread_local uint32_t pb_pool_max = PB_POOL_MAX;
+    thread_local uint64_t pb_stat_resets = 0;
+
+    // 清空一张表的所有一级键（hash 段 + 数组段）
+    inline void pb_table_clean(lua_State* L, int idx) {
+        idx = lua_absindex(L, idx);
+        lua_pushnil(L);
+        while (lua_next(L, idx) != 0) {
+            lua_pushvalue(L, -2);
+            lua_pushnil(L);
+            lua_rawset(L, idx);
+            lua_pop(L, 1);
+        }
+    }
+
+    // 归还前清理：两个子表只清内容、保留键；元数据键全部清掉（含 session 强引用）
+    inline void pb_slot_clean(lua_State* L, int idx) {
+        idx = lua_absindex(L, idx);
+        lua_getfield(L, idx, PB_F_REQUEST);
+        if (lua_istable(L, -1)) pb_table_clean(L, -1);
+        lua_pop(L, 1);
+        lua_getfield(L, idx, PB_F_RESPONSE);
+        if (lua_istable(L, -1)) pb_table_clean(L, -1);
+        lua_pop(L, 1);
+        lua_pushnil(L);
+        while (lua_next(L, idx) != 0) {
+            bool keep = false;
+            if (lua_type(L, -2) == LUA_TSTRING) {
+                auto name = lua_tostring(L, -2);
+                keep = (std::strcmp(name, PB_F_REQUEST) == 0 || std::strcmp(name, PB_F_RESPONSE) == 0);
+            }
+            if (!keep) {
+                lua_pushvalue(L, -2);
+                lua_pushnil(L);
+                lua_rawset(L, idx);
+            }
+            lua_pop(L, 1);
+        }
+    }
+
+    inline int pb_slot_create(lua_State* L, pb_message* msg) {
+        int n = msg ? (int)msg->fields.size() : 8;
+        lua_createtable(L, 0, 12);
+        lua_createtable(L, 0, n);
+        lua_setfield(L, -2, PB_F_REQUEST);
+        lua_createtable(L, 0, n);
+        lua_setfield(L, -2, PB_F_RESPONSE);
+        return luaL_ref(L, LUA_REGISTRYINDEX);
+    }
+
+    inline void pb_pool_expand(lua_State* L, pb_pool* pool, pb_message* msg) {
+        size_t cur = pool->slots.size();
+        size_t add = cur == 0 ? pb_pool_size : cur;   // 首建 pool_size，之后每次翻倍
+        if (cur + add > pb_pool_max) {
+            add = pb_pool_max > cur ? pb_pool_max - cur : 0;
+        }
+        if (add == 0) return;                          // 到上限，由 acquire 走溢出分支
+        for (size_t i = 0; i < add; ++i) {
+            int ref = pb_slot_create(L, msg);
+            pool->frees.push_back((int)pool->slots.size());
+            pool->slots.push_back({ ref });
+        }
+        if (cur > 0) pool->expands++;
+    }
+
+    inline pb_pool* pb_pool_get(lua_State* L, uint32_t key, pb_message* msg) {
+        if (auto it = pb_pools.find(key); it != pb_pools.end()) return it->second;
+        auto* pool = new pb_pool();
+        pool->key = key;
+        pool->gen = pb_cache_gen;
+        pb_pools.emplace(key, pool);
+        pb_pool_expand(L, pool, msg);                  // 首次用到该 cmd 才创建缓存表
+        return pool;
+    }
+
+    // 借出一个 slot 并压到栈顶；slot/request/response 三个指针都映射到同一 loan
+    inline void pb_cache_acquire(lua_State* L, uint32_t key, pb_message* msg) {
+        auto* pool = pb_pool_get(L, key, msg);
+        if (pool->frees.empty()) pb_pool_expand(L, pool, msg);
+        pb_loan loan;
+        loan.key = key;
+        loan.gen = pool->gen;
+        if (!pool->frees.empty()) {
+            loan.slot = pool->frees.back();
+            pool->frees.pop_back();
+            loan.ref = pool->slots[loan.slot].ref;
+            lua_rawgeti(L, LUA_REGISTRYINDEX, loan.ref);
+        } else {
+            loan.slot = -1;                            // 溢出：临时表，release 时直接丢弃
+            loan.ref = pb_slot_create(L, msg);
+            lua_rawgeti(L, LUA_REGISTRYINDEX, loan.ref);
+            pool->overflows++;
+        }
+        int idx = lua_gettop(L);
+        loan.self = lua_topointer(L, idx);
+        lua_getfield(L, idx, PB_F_REQUEST);
+        loan.req = lua_topointer(L, -1);
+        lua_pop(L, 1);
+        lua_getfield(L, idx, PB_F_RESPONSE);
+        loan.res = lua_topointer(L, -1);
+        lua_pop(L, 1);
+        pb_loans[loan.self] = loan;
+        pb_loans[loan.req] = loan;
+        pb_loans[loan.res] = loan;
+        pool->acquires++;
+    }
+
+    // release 允许传 slot 表、request 或 response 子表；非池表为 no-op
+    inline void pb_cache_release(lua_State* L, int index) {
+        int idx = lua_absindex(L, index);
+        if (!lua_istable(L, idx)) return;
+        auto it = pb_loans.find(lua_topointer(L, idx));
+        if (it == pb_loans.end()) return;
+        pb_loan loan = it->second;
+        pb_loans.erase(loan.self);
+        pb_loans.erase(loan.req);
+        pb_loans.erase(loan.res);
+        lua_rawgeti(L, LUA_REGISTRYINDEX, loan.ref);
+        pb_slot_clean(L, -1);
+        lua_pop(L, 1);
+        auto pit = pb_pools.find(loan.key);
+        if (pit != pb_pools.end() && pit->second->gen == loan.gen && loan.slot >= 0) {
+            pit->second->frees.push_back(loan.slot);
+            pit->second->releases++;
+            return;
+        }
+        // 溢出表，或 reset 之后归还的在途旧表：释放引用，交给 GC
+        luaL_unref(L, LUA_REGISTRYINDEX, loan.ref);
+    }
+
+    void pb_cache_reset(lua_State* L) {
+        unordered_set<int> in_use;
+        for (auto& [_, loan] : pb_loans) in_use.insert(loan.ref);
+        for (auto& [_, pool] : pb_pools) {
+            for (auto& slot : pool->slots) {
+                if (in_use.count(slot.ref)) continue;  // 在途表交由 release 释放
+                luaL_unref(L, LUA_REGISTRYINDEX, slot.ref);
+            }
+            delete pool;
+        }
+        pb_pools.clear();
+        pb_cache_gen++;                                 // 在途旧表归还时 gen 不匹配，不会污染新池
+        pb_stat_resets++;
+    }
+
+    inline size_t pb_decode_failed(lua_State* L, int base, int slot_idx, uint32_t key, const char* what) {
+        string err = "decode pb cmdid: " + std::to_string(key) + " failed: " + what;
+        lua_settop(L, slot_idx);                        // 丢掉 decode 残留，保留 slot
+        pb_cache_release(L, slot_idx);
+        lua_settop(L, base);
+        lua_pushnil(L);
+        lua_pushlstring(L, err.data(), err.size());
+        return 2;
+    }
+
     class pbcodec : public codec_base {
     public:
         virtual int load_packet(size_t data_len) {
@@ -104,25 +298,38 @@ namespace luapb {
         }
 
         virtual size_t decode(lua_State* L) {
-            int top = lua_gettop(L);
-            lua_pushinteger(L, m_slice->size());
+            // 成功返回 (msg, nil)，失败返回 (nil, err)，err 交给 Lua 侧输出日志
+            size_t recv_len = m_slice->size();
             //header
             pb_header* header = (pb_header*)m_slice->erase(sizeof(pb_header));
-            lua_pushinteger(L, header->session_id);
-            lua_pushinteger(L, header->target_id);
-            lua_pushinteger(L, header->cmd_id);
-            lua_pushinteger(L, header->flag);
-            //cmd_id
-            pb_message* msg = pbmsg_from_cmdid(header->cmd_id);
+            uint32_t key = header->cmd_id;
+            pb_message* msg = pbmsg_from_cmdid(key);
             if (msg == nullptr) {
-                throw lua_exception("pb message not define cmd: {}", header->cmd_id);
+                string err = "pb message not define cmd: " + std::to_string(key);
+                lua_pushnil(L);
+                lua_pushlstring(L, err.data(), err.size());
+                return 2;
             }
+            int base = lua_gettop(L);
+            pb_cache_acquire(L, key, msg);              // slot 压栈
+            int slot_idx = lua_gettop(L);
+            // header 字段直接写进 msg，Lua 侧不再需要一堆标量返回值
+            lua_pushinteger(L, (lua_Integer)recv_len);  lua_setfield(L, slot_idx, PB_F_LEN);
+            lua_pushinteger(L, header->session_id);     lua_setfield(L, slot_idx, PB_F_SESSION_ID);
+            lua_pushinteger(L, header->target_id);      lua_setfield(L, slot_idx, PB_F_TARGET_ID);
+            lua_pushinteger(L, key);                    lua_setfield(L, slot_idx, PB_F_CMD_ID);
+            lua_pushinteger(L, header->flag);           lua_setfield(L, slot_idx, PB_F_FLAG);
+            lua_getfield(L, slot_idx, PB_F_REQUEST);    // decode 目标：request 子表
             try {
-                decode_message(L, m_slice, msg);
+                decode_message(L, m_slice, msg, true);
+            } catch (const std::exception& e) {
+                return pb_decode_failed(L, base, slot_idx, key, e.what());
             } catch (...) {
-                throw lua_exception("decode pb cmdid: {} failed: {}", header->cmd_id, lua_tostring(L, -1));
+                return pb_decode_failed(L, base, slot_idx, key, "unknown decode error");
             }
-            return lua_gettop(L) - top;
+            lua_pop(L, 1);                              // 弹出 request，slot 留在栈顶作为 msg
+            lua_pushnil(L);                             // err = nil
+            return 2;
         }
     };
 
@@ -263,12 +470,78 @@ namespace luapb {
         return 0;
     }
 
-    void pb_option(string_view otype, bool enable) {
-        if (otype == "encode_default") {
+    // option 兼容旧的 (name, bool)，另外支持 (pool_size|pool_max, number)
+    int pb_option(lua_State* L) {
+        auto otype = lua_tostring(L, 1);
+        if (!otype) return 0;
+        string_view o(otype);
+        if (o == "pool_size") {
+            uint32_t v = (uint32_t)lua_tointeger(L, 2);
+            pb_pool_size = v > 0 ? v : PB_POOL_SIZE;
+            return 0;
+        }
+        if (o == "pool_max") {
+            uint32_t v = (uint32_t)lua_tointeger(L, 2);
+            pb_pool_max = v > pb_pool_size ? v : pb_pool_size;
+            return 0;
+        }
+        bool enable = lua_toboolean(L, 2);
+        if (o == "encode_default") {
             descriptor.encode_default = enable;
-        } else if (otype == "use_mteatable") {
+        } else if (o == "use_mteatable") {
             descriptor.use_mteatable = enable;
         }
+        return 0;
+    }
+
+    // 业务/框架借表：返回 slot 的 request 子表，调用方当普通 PB 表赋值即可
+    int pb_acquire(lua_State* L) {
+        uint32_t key = (uint32_t)lua_tointeger(L, 1);
+        pb_message* msg = pbmsg_from_cmdid(key);
+        if (msg == nullptr) luaL_error(L, "invalid pb cmd: %u", key);
+        pb_cache_acquire(L, key, msg);
+        lua_getfield(L, -1, PB_F_REQUEST);
+        return 1;
+    }
+
+    // 框架内部归还：传 slot / request / response 均可，非池表 no-op
+    int pb_release(lua_State* L) {
+        pb_cache_release(L, 2);
+        return 0;
+    }
+
+    int pb_reset_cache(lua_State* L) {
+        pb_cache_reset(L);
+        return 0;
+    }
+
+    int pb_cache_stat(lua_State* L) {
+        uint64_t acquires = 0, releases = 0, expands = 0, overflows = 0;
+        size_t slots = 0;
+        for (auto& [_, pool] : pb_pools) {
+            acquires += pool->acquires;
+            releases += pool->releases;
+            expands += pool->expands;
+            overflows += pool->overflows;
+            slots += pool->slots.size();
+        }
+        lua_createtable(L, 0, 12);
+        auto seti = [L](const char* name, uint64_t value) {
+            lua_pushinteger(L, (lua_Integer)value);
+            lua_setfield(L, -2, name);
+        };
+        seti("pool_size", pb_pool_size);
+        seti("pool_max", pb_pool_max);
+        seti("gen", pb_cache_gen);
+        seti("resets", pb_stat_resets);
+        seti("pools", pb_pools.size());
+        seti("slots", slots);
+        seti("in_use", pb_loans.size() / 3);
+        seti("acquires", acquires);
+        seti("releases", releases);
+        seti("expands", expands);
+        seti("overflows", overflows);
+        return 1;
     }
 
     int open_luapb(lua_State* L) {
@@ -283,6 +556,10 @@ namespace luapb {
         luapb.set_function("pbcodec", pb_codec);
         luapb.set_function("fields", pb_fields);
         luapb.set_function("option", pb_option);
+        luapb.set_function("acquire", pb_acquire);
+        luapb.set_function("release", pb_release);
+        luapb.set_function("reset_cache", pb_reset_cache);
+        luapb.set_function("cache_stat", pb_cache_stat);
         luapb.set_function("loadfile", load_file);
         luapb.set_function("messages", pb_messages);
         luapb.set_function("services", pb_services);
