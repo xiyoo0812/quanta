@@ -22,23 +22,18 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
 #toolbar input,#toolbar select{background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:4px 6px;flex-shrink:0}
 #toolbar #case-name{width:120px}
 #toolbar #case-group{width:110px}
-#toolbar #ctx-label{color:#9cdcfe;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
-#conn{font-size:11px;color:#888;white-space:nowrap;flex-shrink:0}
-#conn.on{color:#4caf50}
-#conn.off{color:#e2574c}
+#toolbar #scene-sel{width:112px}
+#toolbar #goal-sel{width:118px}
+/* 顶栏最右：跳转到对方编辑器（新页面打开）；sticky 保证顶栏横向滚动时仍贴在右边 */
+#toolbar .xlink{margin-left:auto;position:sticky;right:0;background:#252526;color:#9cdcfe;font-size:12px;text-decoration:none;padding:5px 10px;border:1px solid #464647;border-radius:3px;white-space:nowrap;flex-shrink:0}
+#toolbar .xlink:hover{background:#0e639c;color:#fff;border-color:#1177bb}
 #main{flex:1;display:flex;overflow:hidden;min-height:0}
-#left{width:242px;background:#252526;border-right:1px solid #3e3e42;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+#left{width:242px;background:#252526;border-right:1px solid #3e3e42;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;flex-shrink:0}
 #center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
 #props{width:300px;background:#252526;border-left:1px solid #3e3e42;overflow-y:auto;flex-shrink:0}
-.panel-title{padding:8px 10px;color:#9cdcfe;font-size:12px;border-bottom:1px solid #3e3e42;flex-shrink:0}
-.palette{padding:6px;display:grid;grid-template-columns:1fr 1fr;gap:4px;border-bottom:1px solid #3e3e42;flex-shrink:0}
-.palette button{background:#3e3e42;color:#ccc;border:1px solid #555;border-radius:3px;padding:5px 4px;cursor:pointer;font-size:11px}
-.palette button:hover:not(:disabled){background:#0e639c;color:#fff}
-.palette button:disabled{opacity:.38;cursor:not-allowed}
-.palette button.wide{grid-column:1/-1}
-/* 抽屉 */
+/* 抽屉：高度由左栏弹性分配，与其他抽屉共用剩余空间；条目多了内部滚动，不随条目数量变化 */
 .drawer{display:flex;flex-direction:column;border-bottom:1px solid #3e3e42;min-height:0;flex:0 0 auto}
-.drawer.open{flex:1 1 auto;min-height:96px}
+.drawer.open{flex:1 1 0;min-height:72px}
 .drawer-head{display:flex;align-items:center;gap:6px;padding:7px 8px;cursor:pointer;background:#2a2a2b;user-select:none;flex-shrink:0}
 .drawer-head:hover{background:#333335}
 .drawer-head .chev{color:#888;font-size:10px;transition:transform .15s;width:10px;flex-shrink:0}
@@ -48,16 +43,38 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
 .drawer-head .add{background:#0e639c;color:#fff;border:none;border-radius:3px;width:20px;height:20px;line-height:1;cursor:pointer;font-size:13px;flex-shrink:0;padding:0}
 .drawer-head .add:hover{background:#1177bb}
 .drawer-head .add:disabled{opacity:.35;cursor:not-allowed}
-.drawer-body{display:none;overflow-y:auto;overflow-x:hidden;padding:4px 6px;flex:1;min-height:0}
+.drawer-body{display:none;overflow-y:auto;overflow-x:hidden;padding:4px 6px;flex:1 1 auto;min-height:0}
 .drawer.open .drawer-body{display:block}
 .list-item{padding:5px 7px;border-radius:3px;cursor:pointer;display:flex;justify-content:space-between;gap:6px;align-items:center}
 .list-item:hover{background:#2d2d30}
 .list-item.selected{background:#0e639c;color:#fff}
+.list-item .ln{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .list-item .lt{color:#888;font-size:10px;flex-shrink:0}
 .list-item.selected .lt{color:#cde}
+.list-item .item-del{background:none;border:none;color:#6f6f73;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;flex-shrink:0;border-radius:3px}
+.list-item .item-del:hover{color:#e2574c;background:rgba(226,87,76,.14)}
+.list-item.selected .item-del{color:#bcd}
+.list-item.selected .item-del:hover{color:#fff;background:rgba(0,0,0,.25)}
 .list-empty{color:#777;padding:8px;font-size:11px;line-height:1.6}
 /* 画布 */
 #canvas-wrap{flex:1;overflow:auto;background:#181818;position:relative;min-height:0}
+/* 滚动条：全站一套（画布 / 左栏抽屉 / 属性 / 结果 / 弹窗 / 顶栏），细条、轨道透明、悬停显形 */
+#canvas-wrap,#toolbar,#props,#result-body,.modal-body,.case-list{scrollbar-width:thin;scrollbar-color:transparent transparent}
+#canvas-wrap:hover,#toolbar:hover,#props:hover,#result-body:hover,.modal-body:hover,.case-list:hover{scrollbar-color:#4a4a4e transparent}
+#canvas-wrap::-webkit-scrollbar,#toolbar::-webkit-scrollbar,#props::-webkit-scrollbar,#result-body::-webkit-scrollbar,.modal-body::-webkit-scrollbar,.case-list::-webkit-scrollbar{width:8px;height:8px}
+#canvas-wrap::-webkit-scrollbar-track,#toolbar::-webkit-scrollbar-track,#props::-webkit-scrollbar-track,#result-body::-webkit-scrollbar-track,.modal-body::-webkit-scrollbar-track,.case-list::-webkit-scrollbar-track{background:transparent}
+#canvas-wrap::-webkit-scrollbar-thumb,#toolbar::-webkit-scrollbar-thumb,#props::-webkit-scrollbar-thumb,#result-body::-webkit-scrollbar-thumb,.modal-body::-webkit-scrollbar-thumb,.case-list::-webkit-scrollbar-thumb{background:transparent;border-radius:4px}
+#canvas-wrap:hover::-webkit-scrollbar-thumb,#toolbar:hover::-webkit-scrollbar-thumb,#props:hover::-webkit-scrollbar-thumb,#result-body:hover::-webkit-scrollbar-thumb,.modal-body:hover::-webkit-scrollbar-thumb,.case-list:hover::-webkit-scrollbar-thumb{background:#4a4a4e}
+#canvas-wrap::-webkit-scrollbar-thumb:hover,#toolbar::-webkit-scrollbar-thumb:hover,#props::-webkit-scrollbar-thumb:hover,#result-body::-webkit-scrollbar-thumb:hover,.modal-body::-webkit-scrollbar-thumb:hover,.case-list::-webkit-scrollbar-thumb:hover{background:#5a5a5e}
+#canvas-wrap::-webkit-scrollbar-corner,#toolbar::-webkit-scrollbar-corner,#props::-webkit-scrollbar-corner,#result-body::-webkit-scrollbar-corner,.modal-body::-webkit-scrollbar-corner,.case-list::-webkit-scrollbar-corner{background:transparent}
+/* 左栏（抽屉与左栏本身）：滚动条常显，不需要悬停 */
+.drawer-body,#left{scrollbar-width:thin;scrollbar-color:#4a4a4e transparent}
+.drawer-body:hover,#left:hover{scrollbar-color:#5a5a5e transparent}
+.drawer-body::-webkit-scrollbar,#left::-webkit-scrollbar{width:8px;height:8px}
+.drawer-body::-webkit-scrollbar-track,#left::-webkit-scrollbar-track{background:transparent}
+.drawer-body::-webkit-scrollbar-thumb,#left::-webkit-scrollbar-thumb{background:#4a4a4e;border-radius:4px}
+.drawer-body::-webkit-scrollbar-thumb:hover,#left::-webkit-scrollbar-thumb:hover{background:#5a5a5e}
+.drawer-body::-webkit-scrollbar-corner,#left::-webkit-scrollbar-corner{background:transparent}
 #canvas{display:block;background:#181818}
 .node{cursor:move}
 .node text{pointer-events:none;font-size:12px;font-family:'Segoe UI',sans-serif}
@@ -67,6 +84,8 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
 #result-tabs{display:flex;gap:2px;padding:3px 8px;background:#252526;border-bottom:1px solid #2a2a2c;flex-shrink:0}
 .tab{background:none;border:none;color:#999;padding:3px 10px;cursor:pointer;font-size:11px;border-radius:3px}
 .tab.active{background:#0e639c;color:#fff}
+#result-tabs .tab-clear{margin-left:auto;background:none;border:none;color:#999;cursor:pointer;font-size:11px;padding:3px 8px;border-radius:3px}
+#result-tabs .tab-clear:hover{color:#fff;background:#3e3e42}
 #result-body{flex:1;overflow:auto;padding:8px 10px;font-size:12px;line-height:1.6}
 #props .empty{color:#777;padding:16px 12px;line-height:1.8}
 .prop-section{padding:8px 10px;border-bottom:1px solid #333}
@@ -110,13 +129,14 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
 .modal-foot .danger{background:#a1260d;color:#fff}
 .picker-row{display:flex;align-items:center;gap:8px;padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid #2a2a2c;font-size:12px;color:#888}
 .picker-row select{background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:4px 6px}
-.case-list{display:flex;flex-direction:column;gap:2px}
-.case-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:4px;cursor:pointer}
-.case-item:hover{background:#2d2d30}
-.case-item .case-name{flex:1;color:#9cdcfe;font-size:12px}
-.case-item .case-group-tag{color:#888;font-size:10px;margin-left:8px;border:1px solid #464647;border-radius:8px;padding:0 6px}
-.case-item .del-btn{background:none;border:none;color:#777;cursor:pointer;font-size:15px;padding:0 4px}
-.case-item .del-btn:hover{color:#e2574c}
+/* 用例列表：与 robot 编辑器一致，每项带边框、悬停高亮描边 */
+.case-list{display:flex;flex-direction:column;gap:4px;max-height:420px;overflow-y:auto;padding-right:2px}
+.case-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #3e3e42;border-radius:4px;cursor:pointer;transition:background .12s,border-color .12s}
+.case-item:hover{background:#2d2d30;border-color:#007acc}
+.case-item .case-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ccc;font-size:13px}
+.case-item .case-group-tag{color:#666;font-size:10px;margin-left:6px;border:1px solid #3e3e42;border-radius:8px;padding:0 6px}
+.case-item .del-btn{width:22px;height:22px;flex-shrink:0;background:#3e3e42;color:#ccc;border:none;border-radius:3px;cursor:pointer;font-size:13px;line-height:1}
+.case-item .del-btn:hover{background:#a1260d;color:#fff}
 .case-empty{color:#777;padding:14px;font-size:12px}
 #new-group-wrap input{width:100%;background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:6px 8px;margin-top:6px}
 </style>
@@ -133,7 +153,8 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
   <button class="gray" onclick="refreshAll()">刷新</button>
   <button class="del" onclick="deleteCurrentCase()">删除</button>
   <div class="sep"></div>
-  <span id="ctx-label"></span>
+  <label>场景</label><select id="scene-sel" onchange="setScene(this.value)" title="画布上显示并参与求解的场景"></select>
+  <label>目标</label><select id="goal-sel" onchange="setGoal(this.value)" title="画布上显示并参与求解的目标"></select>
   <button class="run" onclick="solve()">求解</button>
   <div class="sep"></div>
   <button class="gray" onclick="zoomStep(-1)">−</button>
@@ -141,7 +162,7 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
   <button class="gray" onclick="zoomStep(1)">+</button>
   <span id="zoom-rate" style="color:#888;font-size:11px;width:36px;text-align:center">100%</span>
   <div class="sep"></div>
-  <span id="conn">● 未连接</span>
+  <a class="xlink" id="open-robot" href="#" target="_blank" rel="noopener" title="在新页面打开 Robot 节点编辑器">Robot 编辑器 ↗</a>
 </div>
 <div id="main">
   <div id="left"></div>
@@ -153,6 +174,7 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
         <button class="tab" data-tab="trace" onclick="switchTab('trace')">世界变化</button>
         <button class="tab" data-tab="diag" onclick="switchTab('diag')">诊断统计</button>
         <button class="tab" data-tab="log" onclick="switchTab('log')">日志</button>
+        <button class="tab-clear" id="panel-clear" onclick="clearPanel()" title="一键清空计划步骤 / 世界变化 / 诊断统计 / 日志">清空</button>
       </div>
       <div id="result-body"></div>
     </div>
@@ -162,8 +184,8 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
 <div id="toast"></div>
 <script>
 /* ============================================================
- * 基础常量与示例工程
- * 场景 / 目标均为单例：config.scenes、config.goals 最多各 1 个
+ * 基础常量与初始工程
+ * 用例只存在服务器上（./data/goaps/），编辑器不读本地文件
  * ============================================================ */
 const NODE_W = 148, NODE_H = 52, MARGIN = 320;
 const KV_FIELDS = ['preconditions', 'effects', 'produce', 'input', 'consume'];
@@ -173,44 +195,23 @@ const ACCORD_ORIGIN = 'http://127.0.0.1:10401';   // 与 bin/goap.bat / bin/robo
 // 通过 /goap 打开时同源，走相对路径；否则固定本机 accord
 const API_BASE = (location.protocol === 'http:' && location.pathname.indexOf('/goap') >= 0)
   ? '' : ACCORD_ORIGIN;
+const OTHER_EDITOR = (API_BASE || '') + '/robot';   // 顶栏右侧跳转
 
-const CRAFT_CONFIG = {
-  schema: 1, name: 'craft', group: 'example',
-  facts: {
-    gold: { type: 'number', init: 30, desc: '金币' },
-    days_left: { type: 'number', init: 5, desc: '剩余天数' },
-    wood: { type: 'number', init: 0, desc: '木材' },
-    iron_ore: { type: 'number', init: 0, desc: '铁矿' },
-    iron: { type: 'number', init: 0, desc: '铁锭' },
-    has_knife: { type: 'bool', init: false, desc: '持有小刀' },
-    monster_dead: { type: 'bool', init: false, desc: '怪物已击杀' }
-  },
-  actions: [
-    { name: 'buy_knife', cost: 1, preconditions: {}, effects: { has_knife: true }, produce: {}, input: {}, consume: { gold: 20 }, hooks: {} },
-    { name: 'craft_knife', cost: 1, preconditions: { wood: 2, iron: 3 }, effects: { has_knife: true }, produce: {}, input: {}, consume: { gold: 1, days_left: 1 }, hooks: {} },
-    { name: 'gather_wood', cost: 1, preconditions: {}, effects: {}, produce: { wood: 3 }, input: {}, consume: { gold: 1, days_left: 1 }, hooks: {} },
-    { name: 'buy_wood', cost: 1, preconditions: {}, effects: {}, produce: { wood: 1 }, input: {}, consume: { gold: 3 }, hooks: {} },
-    { name: 'mine_iron_ore', cost: 1, preconditions: {}, effects: {}, produce: { iron_ore: 4 }, input: {}, consume: { gold: 1, days_left: 1 }, hooks: {} },
-    { name: 'refine_iron', cost: 1, preconditions: {}, effects: {}, produce: { iron: 1 }, input: { iron_ore: 5 }, consume: { gold: 1, days_left: 1 }, hooks: {} },
-    { name: 'buy_iron', cost: 1, preconditions: {}, effects: {}, produce: { iron: 1 }, input: {}, consume: { gold: 5 }, hooks: {} },
-    { name: 'kill_monster', cost: 1, preconditions: { has_knife: true }, effects: { monster_dead: true }, produce: {}, input: {}, consume: {}, hooks: {} }
-  ],
-  goals: [
-    { name: 'kill_monster', priority: 10, enabled: true, desired: { monster_dead: true }, budget: {}, min_runtime: 0, hooks: {} }
-  ],
-  scenes: [
-    { name: 'rich', world: { gold: 30, days_left: 5 }, budget: { gold: 30, days_left: 5 }, goal: 'kill_monster' }
-  ],
-  default_scene: 'rich',
-  planner: { max_expand: 500 },
-  layout: {}
-};
+// 空白工程：新建 / 删除当前用例 / 启动无存档时都用它
+function emptyConfig(name, group) {
+  return {
+    schema: 1, name: name || 'case1', group: group || 'default',
+    facts: {}, actions: [], goals: [],
+    scenes: [{ name: 'default', world: {}, budget: {} }],
+    default_scene: 'default', planner: { max_expand: 500 }, layout: {}
+  };
+}
 
 const state = {
-  config: JSON.parse(JSON.stringify(CRAFT_CONFIG)),
+  config: emptyConfig(),
   selected: null,
-  scene: 'rich',
-  goal: 'kill_monster',
+  scene: 'default',
+  goal: '',
   zoom: 1,
   extent: null,
   result: null,
@@ -218,10 +219,11 @@ const state = {
   logs: [],
   scripts: [],
   cases: [],          // 服务器用例：[{ name, content, data, group }]，启动时全量预载
-  caseName: 'craft',
-  caseGroup: 'example',
+  caseName: 'case1',
+  caseGroup: 'default',
   pickerGroup: '',
-  drawers: { fact: true, goal: true, scene: true }
+  connected: false,
+  drawers: { action: true, fact: true, goal: true, scene: true }
 };
 
 const $ = id => document.getElementById(id);
@@ -253,17 +255,23 @@ async function api(path, options) {
   if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + res.statusText);
   return res.json();
 }
-function setConn(on) {
-  const el = $('conn');
-  el.textContent = on ? '● 已连接' : '● 未连接';
-  el.className = on ? 'on' : 'off';
-}
+// 顶栏不再显示连接状态：拉取失败会在日志与 toast 里体现，这里只留内部标记
+function setConn(on) { state.connected = !!on; }
 
 /* ============================================================
  * 数据模型
+ * 动作 / 事实 / 目标 / 场景 都可以有多个，画布只画「当前场景」和「当前目标」两个方块
  * ============================================================ */
-function sceneObj() { return state.config.scenes[0] || null; }
-function goalObj() { return state.config.goals[0] || null; }
+function sceneObj() {
+  const list = state.config.scenes || [];
+  return list.find(s => s.name === state.scene) || list[0] || null;
+}
+function goalObj() {
+  const list = state.config.goals || [];
+  return list.find(g => g.name === state.goal) || list[0] || null;
+}
+function sceneByName(name) { return (state.config.scenes || []).find(s => s.name === name) || null; }
+function goalByName(name) { return (state.config.goals || []).find(g => g.name === name) || null; }
 
 function nodeId(type, name) { return type + ':' + name; }
 function findNode(id) {
@@ -286,6 +294,7 @@ function allNodes() {
   return list;
 }
 
+// 新节点自动排位：场景/目标固定在左侧同一个槽位，动作按 3 列网格、事实在右侧单列往下叠
 function autoLayout() {
   const layout = {};
   let ai = 0, fi = 0;
@@ -307,11 +316,13 @@ function ensureLayout() {
   Object.keys(layout).forEach(k => { if (k.startsWith('fact:')) fy = Math.max(fy, layout[k].y + 70); });
   allNodes().forEach(n => {
     if (!layout[n.id]) {
-      if (n.type === 'fact') layout[n.id] = { x: 860, y: fy };
+      if (n.type === 'fact') { layout[n.id] = { x: 860, y: fy }; fy += 70; }
       else if (n.type === 'scene') layout[n.id] = { x: 30, y: 40 };
       else if (n.type === 'goal') layout[n.id] = { x: 30, y: 150 };
-      else layout[n.id] = { x: 270, y: 40 + Math.floor(Object.keys(layout).length % 6) * 96 };
-      if (n.type === 'fact') fy += 70;
+      else {
+        const k = state.config.actions.findIndex(a => a.name === n.name);
+        layout[n.id] = { x: 270 + (Math.max(0, k) % 3) * 174, y: 40 + Math.floor(Math.max(0, k) / 3) * 96 };
+      }
     }
   });
 }
@@ -326,15 +337,7 @@ function normalize(cfg) {
   cfg.scenes = cfg.scenes || [];
   cfg.layout = cfg.layout || {};
   cfg.planner = cfg.planner || { max_expand: 500 };
-  // 场景 / 目标单例：多余条目丢弃并记录
-  if (cfg.scenes.length > 1) {
-    log(`配置含 ${cfg.scenes.length} 个场景，编辑器只保留第一个「${cfg.scenes[0].name}」`, true);
-    cfg.scenes = [cfg.scenes[0]];
-  }
-  if (cfg.goals.length > 1) {
-    log(`配置含 ${cfg.goals.length} 个目标，编辑器只保留第一个「${cfg.goals[0].name}」`, true);
-    cfg.goals = [cfg.goals[0]];
-  }
+  // 场景 / 目标允许多个（Lua 侧 scenes 是列表、goals 按 priority 排），编辑器只画当前选中的那个
   if (!cfg.scenes.length) cfg.scenes.push({ name: 'default', world: {}, budget: {} });
   cfg.actions.forEach(a => {
     a.cost = a.cost == null ? 1 : a.cost;
@@ -350,7 +353,8 @@ function normalize(cfg) {
     g.hooks = g.hooks || {};
   });
   cfg.scenes.forEach(s => { s.world = s.world || {}; s.budget = s.budget || {}; });
-  cfg.default_scene = cfg.scenes[0].name;
+  // default_scene 必须指向存在的场景，缺省取第一个
+  if (!cfg.scenes.some(s => s.name === cfg.default_scene)) cfg.default_scene = cfg.scenes[0].name;
   return cfg;
 }
 
@@ -358,35 +362,70 @@ function buildConfig() {
   const cfg = clone(state.config);
   cfg.name = state.caseName || cfg.name;
   cfg.group = state.caseGroup || 'default';
-  return normalize(cfg);
+  const out = normalize(cfg);
+  // 当前场景即默认场景：Lua 侧不带 opts.scene 时用它
+  if (state.scene && out.scenes.some(s => s.name === state.scene)) out.default_scene = state.scene;
+  return out;
 }
 function applyConfig(cfg) {
   state.config = normalize(clone(cfg));
   ensureLayout();
   state.selected = null;
   state.result = null;
-  state.scene = state.config.scenes[0] ? state.config.scenes[0].name : '';
-  state.goal = state.config.goals[0] ? state.config.goals[0].name : '';
+  // 场景 / 目标各自选一个来显示：优先 default_scene，其次场景自带的目标
+  const scenes = state.config.scenes;
+  state.scene = (state.config.default_scene && scenes.some(s => s.name === state.config.default_scene))
+    ? state.config.default_scene : (scenes[0] ? scenes[0].name : '');
+  const sc = sceneByName(state.scene);
+  const goals = state.config.goals;
+  state.goal = (sc && sc.goal && goals.some(g => g.name === sc.goal))
+    ? sc.goal : (goals[0] ? goals[0].name : '');
+  zoomCenter = null;                 // 新用例：旧的视口记忆作废
+  const wrap = $('canvas-wrap');
+  wrap.scrollLeft = 0; wrap.scrollTop = 0;
+  renderAll();
+}
+
+// 工具栏切换场景 / 目标：只影响画布显示与求解用的那个，其余条目留在抽屉里
+function setScene(name) {
+  state.scene = name;
+  const sc = sceneByName(name);
+  if (sc && sc.goal && goalByName(sc.goal)) state.goal = sc.goal;
+  state.result = null;
+  renderAll();
+}
+function setGoal(name) {
+  state.goal = name;
+  const sc = sceneObj();
+  if (sc) sc.goal = name;      // 场景记下自己的目标，导出的配置与 Lua 的 scene.goal 对齐
+  state.result = null;
   renderAll();
 }
 
 /* ============================================================
- * 左侧：节点库 + 事实 / 目标 / 场景 三个抽屉
+ * 左侧：动作 / 事实 / 目标 / 场景 四个抽屉（各自带 + 新建）
  * ============================================================ */
 function renderToolbar() {
   const sel = $('case-group');
   const groups = collectGroups();
   sel.innerHTML = groups.map(g => `<option value="${esc(g)}"${g === state.caseGroup ? ' selected' : ''}>${esc(g)}</option>`).join('');
   if (document.activeElement !== $('case-name')) $('case-name').value = state.caseName;
-  const sc = sceneObj(), g = goalObj();
-  $('ctx-label').textContent = `场景 ${sc ? sc.name : '—'} / 目标 ${g ? g.name : '—'}`;
+
+  const cfg = state.config;
+  const sceneSel = $('scene-sel'), goalSel = $('goal-sel');
+  sceneSel.innerHTML = cfg.scenes.length
+    ? cfg.scenes.map(s => `<option value="${esc(s.name)}"${s.name === state.scene ? ' selected' : ''}>${esc(s.name)}</option>`).join('')
+    : '<option value="">（无场景）</option>';
+  goalSel.innerHTML = cfg.goals.length
+    ? cfg.goals.map(g => `<option value="${esc(g.name)}"${g.name === state.goal ? ' selected' : ''}>${esc(g.name)}</option>`).join('')
+    : '<option value="">（无目标）</option>';
   $('zoom-rate').textContent = Math.round(state.zoom * 100) + '%';
 }
 
-function drawerHtml(key, title, count, items, addAttr, addDisabled) {
+function drawerHtml(key, title, count, items, addAttr, addDisabled, addTitle) {
   const open = state.drawers[key] ? ' open' : '';
   const addBtn = addAttr
-    ? `<button class="add" title="添加${title}" ${addDisabled ? 'disabled' : ''} onclick="event.stopPropagation();${addAttr}">＋</button>`
+    ? `<button class="add" title="${addTitle || '添加' + title}" ${addDisabled ? 'disabled' : ''} onclick="event.stopPropagation();${addAttr}">＋</button>`
     : '';
   return `<div class="drawer${open}">
     <div class="drawer-head" onclick="toggleDrawer('${key}')">
@@ -398,47 +437,55 @@ function drawerHtml(key, title, count, items, addAttr, addDisabled) {
 }
 
 function renderLeft() {
+  const left = $('left'), leftTop = left.scrollTop;   // 左栏整体滚动位置（抽屉多到超出时）
   const scrolls = {};
   document.querySelectorAll('#left .drawer-body').forEach(b => { scrolls[b.dataset.drawer] = b.scrollTop; });
 
   const cfg = state.config;
-  const hasGoal = !!goalObj(), hasScene = !!sceneObj();
-  const palette = `<div class="panel-title">节点库</div>
-    <div class="palette">
-      <button onclick="addNode('goal')" ${hasGoal ? 'disabled title="目标只能有一个"' : ''}>＋ 目标 Goal</button>
-      <button onclick="addNode('scene')" ${hasScene ? 'disabled title="场景只能有一个"' : ''}>＋ 场景 Scene</button>
-      <button onclick="addNode('action')">＋ 动作 Action</button>
-      <button onclick="addNode('fact')">＋ 事实 Fact</button>
-      <button class="wide" onclick="autoLayout();state.extent=null;renderAll()">自动布局</button>
-    </div>`;
+
+  const actionItems = cfg.actions.map(a => {
+    const sel = state.selected === nodeId('action', a.name) ? ' selected' : '';
+    const used = KV_FIELDS.reduce((n, f) => n + Object.keys(a[f] || {}).length, 0);
+    return `<div class="list-item${sel}" onclick="selectNode(${jsq(nodeId('action', a.name))})">
+      <span class="ln">${esc(a.name)}</span><span class="lt">c${esc(a.cost)}${used ? ' · ' + used : ''}</span>
+      <button class="item-del" title="删除动作" onclick="event.stopPropagation();deleteNodeById(${jsq(nodeId('action', a.name))})">×</button></div>`;
+  }).join('');
 
   const factItems = Object.keys(cfg.facts).map(k => {
     const f = cfg.facts[k];
     const sel = state.selected === nodeId('fact', k) ? ' selected' : '';
     return `<div class="list-item${sel}" onclick="selectNode(${jsq(nodeId('fact', k))})">
-      <span>${esc(k)}</span><span class="lt">${esc(f.type)}</span></div>`;
+      <span class="ln">${esc(k)}</span><span class="lt">${esc(f.type)}</span>
+      <button class="item-del" title="删除事实" onclick="event.stopPropagation();deleteNodeById(${jsq(nodeId('fact', k))})">×</button></div>`;
   }).join('');
 
   const goalItems = cfg.goals.map(g => {
     const sel = state.selected === nodeId('goal', g.name) ? ' selected' : '';
+    const tag = g.name === state.goal ? '画布中' : 'P' + esc(g.priority);
     return `<div class="list-item${sel}" onclick="selectNode(${jsq(nodeId('goal', g.name))})">
-      <span>${esc(g.name)}</span><span class="lt">P${esc(g.priority)}</span></div>`;
+      <span class="ln">${esc(g.name)}</span><span class="lt">${tag}</span>
+      <button class="item-del" title="删除目标" onclick="event.stopPropagation();deleteNodeById(${jsq(nodeId('goal', g.name))})">×</button></div>`;
   }).join('');
 
   const sceneItems = cfg.scenes.map(s => {
     const sel = state.selected === nodeId('scene', s.name) ? ' selected' : '';
+    const tag = s.name === state.scene ? '画布中' : 'world ' + Object.keys(s.world || {}).length;
     return `<div class="list-item${sel}" onclick="selectNode(${jsq(nodeId('scene', s.name))})">
-      <span>${esc(s.name)}</span><span class="lt">world ${Object.keys(s.world || {}).length}</span></div>`;
+      <span class="ln">${esc(s.name)}</span><span class="lt">${tag}</span>
+      <button class="item-del" title="删除场景" onclick="event.stopPropagation();deleteNodeById(${jsq(nodeId('scene', s.name))})">×</button></div>`;
   }).join('');
 
-  $('left').innerHTML = palette
+  // 抽屉顺序与使用频率一致：动作 / 事实 全量上画布，目标 / 场景 只画当前选中的
+  $('left').innerHTML =
+    drawerHtml('action', '动作 Action', cfg.actions.length, actionItems, "addNode('action')", false)
     + drawerHtml('fact', '事实字典', Object.keys(cfg.facts).length, factItems, "addNode('fact')", false)
-    + drawerHtml('goal', '目标', cfg.goals.length, goalItems, "addNode('goal')", hasGoal)
-    + drawerHtml('scene', '场景', cfg.scenes.length, sceneItems, "addNode('scene')", hasScene);
+    + drawerHtml('goal', '目标', cfg.goals.length, goalItems, "addNode('goal')", false)
+    + drawerHtml('scene', '场景', cfg.scenes.length, sceneItems, "addNode('scene')", false, '克隆当前场景（复制 world / budget / goal）');
 
   document.querySelectorAll('#left .drawer-body').forEach(b => {
     if (scrolls[b.dataset.drawer]) b.scrollTop = scrolls[b.dataset.drawer];
   });
+  left.scrollTop = leftTop;
 }
 function toggleDrawer(key) {
   state.drawers[key] = !state.drawers[key];
@@ -628,7 +675,6 @@ function renderProps() {
   if (!node || !node.obj) { box.innerHTML = ''; empty.style.display = 'block'; return; }
   empty.style.display = 'none';
   let html = '';
-
   if (node.type === 'action') {
     const a = node.obj;
     html += `<div class="prop-section"><h4>动作 Action</h4>
@@ -639,18 +685,24 @@ function renderProps() {
     html += `<div class="prop-section"><h4>脚本钩子（注册表 id）</h4>${HOOK_FIELDS.map(h => `<div class="prop-row"><label>${h}</label><input data-hook="${h}" value="${esc(a.hooks[h] || '')}" list="script-ids"></div>`).join('')}</div>`;
   } else if (node.type === 'goal') {
     const g = node.obj;
-    html += `<div class="prop-section"><h4>目标 Goal（唯一）</h4>
+    const onCanvas = g.name === state.goal;
+    html += `<div class="prop-section"><h4>目标 Goal${onCanvas ? '（画布中）' : ''}</h4>
       <div class="prop-row"><label>name</label><input data-prop="name" value="${esc(g.name)}"></div>
       <div class="prop-row"><label>priority</label><input type="number" data-prop="priority" value="${esc(g.priority)}"></div>
       <div class="prop-row"><label>enabled</label><select data-prop="enabled"><option value="true"${g.enabled ? ' selected' : ''}>true</option><option value="false"${!g.enabled ? ' selected' : ''}>false</option></select></div>
-      <div class="prop-row"><label>min_runtime</label><input type="number" data-prop="min_runtime" value="${esc(g.min_runtime)}"></div></div>`;
+      <div class="prop-row"><label>min_runtime</label><input type="number" data-prop="min_runtime" value="${esc(g.min_runtime)}"></div>
+      ${onCanvas ? '' : '<div class="prop-row"><button class="kv-add" onclick="setGoal(' + jsq(g.name) + ')">切到画布上显示</button></div>'}</div>`;
     html += kvSection('desired', g.desired, '期望事实 desired（从事实字典选择）');
     html += `<div class="prop-section"><h4>脚本钩子（注册表 id）</h4>${GOAL_HOOKS.map(h => `<div class="prop-row"><label>${h}</label><input data-hook="${h}" value="${esc(g.hooks[h] || '')}" list="script-ids"></div>`).join('')}</div>`;
   } else if (node.type === 'scene') {
     const s = node.obj;
-    html += `<div class="prop-section"><h4>场景 Scene（唯一）</h4>
+    const onCanvas = s.name === state.scene;
+    const goalOpts = [`<option value=""${!s.goal ? ' selected' : ''}>（不指定）</option>`]
+      .concat(state.config.goals.map(g => `<option value="${esc(g.name)}"${g.name === s.goal ? ' selected' : ''}>${esc(g.name)}</option>`));
+    html += `<div class="prop-section"><h4>场景 Scene${onCanvas ? '（画布中）' : ''}</h4>
       <div class="prop-row"><label>name</label><input data-prop="name" value="${esc(s.name)}"></div>
-      <div class="prop-row"><label>所属目标</label><input value="${esc(goalObj() ? goalObj().name : '—')}" disabled></div></div>`;
+      <div class="prop-row"><label>所属目标</label><select data-prop="goal">${goalOpts.join('')}</select></div>
+      ${onCanvas ? '' : '<div class="prop-row"><button class="kv-add" onclick="setScene(' + jsq(s.name) + ')">切到画布上显示</button></div>'}</div>`;
     html += kvSection('world', s.world, '世界初值 world（覆盖事实 init）');
     html += kvSection('budget', s.budget, '预算 budget（数字）', { numeric: true });
   } else {
@@ -661,7 +713,10 @@ function renderProps() {
       <div class="prop-row"><label>init</label><input data-prop="init" value="${esc(f.init)}"></div>
       <div class="prop-row"><label>desc</label><input data-prop="desc" value="${esc(f.desc || '')}"></div></div>`;
   }
-  html += `<datalist id="script-ids">${state.scripts.map(s => `<option value="${esc(s)}"></option>`).join('')}</datalist>`;
+  // 脚本 id 一律当数组用（Lua 空表 {} 会被编码成 JSON 对象，不能直接 .map）
+  const scriptIds = Array.isArray(state.scripts) ? state.scripts
+    : (state.scripts && Array.isArray(state.scripts.scripts) ? state.scripts.scripts : Object.keys(state.scripts || {}));
+  html += `<datalist id="script-ids">${scriptIds.map(s => `<option value="${esc(s)}"></option>`).join('')}</datalist>`;
   box.innerHTML = html;
 }
 
@@ -710,11 +765,21 @@ function renderResult() {
   }
 }
 function switchTab(t) { state.tab = t; renderResult(); }
+
+// 底部四个子面板（计划 / 世界变化 / 诊断 / 日志）共用一个「清空」：一次全清
+function clearPanel() {
+  const empty = !state.result && !state.logs.length;
+  state.result = null;
+  state.logs = [];
+  renderResult();
+  if (empty) toast('面板已是空的'); else toast('四个子面板已清空');
+}
 function renderAll() { renderToolbar(); renderLeft(); renderCanvas(); renderProps(); renderResult(); }
 
 function selectNode(id, drawerKey) {
   state.selected = id;
   if (drawerKey) expandDrawer(drawerKey);
+  renderToolbar();   // 新建/重命名后工具栏的场景、目标下拉要跟着变
   renderLeft();
   renderCanvas();
   renderProps();
@@ -775,38 +840,62 @@ function addNode(type) {
     name = 'new_action'; let i = 1;
     while (cfg.actions.some(a => a.name === name)) name = 'new_action' + i++;
     cfg.actions.push({ name, cost: 1, preconditions: {}, effects: {}, produce: {}, input: {}, consume: {}, hooks: {} });
+    drawer = 'action';
   } else if (type === 'goal') {
-    if (goalObj()) { expandDrawer('goal'); selectNode(nodeId('goal', goalObj().name), 'goal'); toast('目标只能有一个'); return; }
     name = 'new_goal'; let i = 1;
     while (cfg.goals.some(g => g.name === name)) name = 'new_goal' + i++;
     cfg.goals.push({ name, priority: 1, enabled: true, desired: {}, budget: {}, min_runtime: 0, hooks: {} });
-    if (sceneObj()) sceneObj().goal = name;
     drawer = 'goal';
   } else {
-    if (sceneObj()) { expandDrawer('scene'); selectNode(nodeId('scene', sceneObj().name), 'scene'); toast('场景只能有一个'); return; }
-    name = 'new_scene'; let i = 1;
-    while (cfg.scenes.some(s => s.name === name)) name = 'new_scene' + i++;
-    cfg.scenes.push({ name, world: {}, budget: {}, goal: goalObj() ? goalObj().name : '' });
+    // 场景是「世界的一份快照」：新增即克隆当前画布上的场景，改几个值就是新场景，空场景没意义
+    const src = cfg.scenes.find(s => s.name === state.scene) || cfg.scenes[0] || null;
+    const base = src ? src.name : 'new_scene';
+    name = base + '_copy'; let i = 2;
+    while (cfg.scenes.some(s => s.name === name)) name = base + '_copy' + i++;
+    cfg.scenes.push({
+      name,
+      world: src ? clone(src.world || {}) : {},
+      budget: src ? clone(src.budget || {}) : {},
+      goal: src ? (src.goal || '') : (state.goal || '')
+    });
     drawer = 'scene';
   }
   ensureLayout();
-  if (type === 'goal') state.goal = name;
-  if (type === 'scene') { state.scene = name; cfg.default_scene = name; }
+  // 新建只进列表并选中：画布仍显示原来那个，需要时用顶栏下拉或属性面板的「切到画布上显示」手动切换
+  // 一条都没有时（新建空工程）才顺手顶上，避免下拉框显示与实际画布不一致
+  if (type === 'goal' && !state.goal) state.goal = name;
+  if (type === 'scene' && !state.scene) { state.scene = name; cfg.default_scene = name; }
   selectNode(nodeId(type, name), drawer);
 }
 
-function deleteSelected() {
-  const node = findNode(state.selected);
-  if (!node) return;
+// 删除指定节点（列表右侧的 × 与画布 Delete 共用）
+function deleteNodeById(id) {
+  const node = findNode(id);
+  if (!node || !node.obj) return false;
   const cfg = state.config;
   if (node.type === 'fact') delete cfg.facts[node.key];
   else if (node.type === 'action') cfg.actions = cfg.actions.filter(a => a !== node.obj);
-  else if (node.type === 'goal') { cfg.goals = []; state.goal = ''; if (sceneObj()) sceneObj().goal = ''; }
-  else if (node.type === 'scene') { cfg.scenes = []; state.scene = ''; }
-  delete cfg.layout[state.selected];
-  state.selected = null;
+  else if (node.type === 'goal') {
+    cfg.goals = cfg.goals.filter(g => g !== node.obj);
+    cfg.scenes.forEach(s => { if (s.goal === node.obj.name) s.goal = ''; });
+    if (state.goal === node.obj.name) state.goal = cfg.goals[0] ? cfg.goals[0].name : '';
+  } else if (node.type === 'scene') {
+    cfg.scenes = cfg.scenes.filter(s => s !== node.obj);
+    if (state.scene === node.obj.name) {
+      state.scene = cfg.scenes[0] ? cfg.scenes[0].name : '';
+      cfg.default_scene = state.scene;
+    }
+  }
+  delete cfg.layout[id];
+  if (state.selected === id) state.selected = null;
   state.result = null;
   renderAll();
+  return true;
+}
+
+function deleteSelected() {
+  if (!state.selected) return;
+  deleteNodeById(state.selected);
 }
 
 /* 属性面板事件 */
@@ -895,6 +984,13 @@ function handleProp(el, changed) {
     if (key === 'cost' || key === 'priority' || key === 'min_runtime') node.obj[key] = Number(v) || 0;
     else if (key === 'enabled') node.obj[key] = v === 'true';
     else node.obj[key] = v;
+    // 当前场景改了所属目标：画布上的目标跟着切
+    if (node.type === 'scene' && key === 'goal' && node.obj.name === state.scene && v) {
+      state.goal = v;
+      state.result = null;
+      renderAll();
+      return;
+    }
   }
   renderCanvas();
 }
@@ -946,16 +1042,33 @@ $('canvas-wrap').addEventListener('wheel', e => {
   zoomStep(e.deltaY < 0 ? 1 : -1);
 }, { passive: false });
 
+// 缩放：以视口中心对应的世界坐标为准，缩完把它放回视口中心
+// 画布缩到比视口还小时滚动条会被边界截断，光靠 scrollLeft 反算会丢位置（先缩小再放大就漂了），
+// 所以把"本该在中心的世界坐标"记在 zoomCenter 里，下次缩放优先用它
+let zoomCenter = null;   // { x, y, l, t }：世界中心坐标 + 当时的实际滚动位置（用于识别用户手动滚动）
 function zoomStep(dir) { zoomSet(state.zoom + dir * 0.1); }
 function zoomSet(v) {
   const wrap = $('canvas-wrap');
-  const ratioX = wrap.scrollWidth > wrap.clientWidth ? (wrap.scrollLeft + wrap.clientWidth / 2) / wrap.scrollWidth : 0;
-  const ratioY = wrap.scrollHeight > wrap.clientHeight ? (wrap.scrollTop + wrap.clientHeight / 2) / wrap.scrollHeight : 0;
-  state.zoom = Math.min(2.5, Math.max(0.3, v));
+  const nz = Math.min(2.5, Math.max(0.3, Math.round(v * 100) / 100));
+  if (Math.abs(nz - state.zoom) < 1e-6) return;
+  const e0 = state.extent || computeExtent();
+  const cx = zoomCenter ? zoomCenter.x : e0.minX + (wrap.scrollLeft + wrap.clientWidth / 2) / state.zoom;
+  const cy = zoomCenter ? zoomCenter.y : e0.minY + (wrap.scrollTop + wrap.clientHeight / 2) / state.zoom;
+  state.zoom = nz;
+  state.extent = null;
   renderCanvas();
-  if (ratioX) wrap.scrollLeft = ratioX * wrap.scrollWidth - wrap.clientWidth / 2;
-  if (ratioY) wrap.scrollTop = ratioY * wrap.scrollHeight - wrap.clientHeight / 2;
+  const e1 = state.extent || e0;
+  wrap.scrollLeft = (cx - e1.minX) * nz - wrap.clientWidth / 2;
+  wrap.scrollTop = (cy - e1.minY) * nz - wrap.clientHeight / 2;
+  zoomCenter = { x: cx, y: cy, l: wrap.scrollLeft, t: wrap.scrollTop };
 }
+
+// 用户手动滚动后，滚动条才是准的，丢掉记忆的世界中心
+$('canvas-wrap').addEventListener('scroll', () => {
+  if (!zoomCenter) return;
+  const wrap = $('canvas-wrap');
+  if (Math.abs(wrap.scrollLeft - zoomCenter.l) > 1 || Math.abs(wrap.scrollTop - zoomCenter.t) > 1) zoomCenter = null;
+});
 
 /* ============================================================
  * 求解：Lua 侧 planner
@@ -977,6 +1090,10 @@ async function solve() {
     });
     state.result = r.data || null;
     if (!state.result) throw new Error(r.msg || 'empty response');
+    // Lua 空表会编码成 JSON 对象（{}）：数组字段统一收敛，空计划/空轨迹也合法
+    ['plan', 'trace', 'hints', 'diagnostics'].forEach(k => {
+      if (!Array.isArray(state.result[k])) state.result[k] = [];
+    });
     log(state.result.ok ? `求解成功：${state.result.plan.length} 步，expanded=${state.result.expanded}` : `无解：${state.result.error}`);
     state.tab = 'plan';
   } catch (err) {
@@ -1084,7 +1201,10 @@ async function preloadAllCases(force) {
 async function refreshScripts() {
   try {
     const r = await api('/goap/scripts');
-    state.scripts = (r.msg && r.msg.scripts) || [];
+    // Lua 空表会编码成 JSON 对象（{}），这里统一收敛成字符串数组
+    const raw = r.msg && r.msg.scripts;
+    state.scripts = Array.isArray(raw) ? raw
+      : (raw && typeof raw === 'object' ? Object.keys(raw) : []);
     setConn(true);
     return true;
   } catch (e) {
@@ -1188,12 +1308,7 @@ function newCase() {
   confirmDialog('新建会清空当前编辑内容，确定？', () => {
     state.caseName = 'case1';
     state.caseGroup = state.caseGroup || 'default';
-    applyConfig({
-      schema: 1, name: 'case1', group: state.caseGroup,
-      facts: {}, actions: [], goals: [],
-      scenes: [{ name: 'default', world: {}, budget: {} }],
-      default_scene: 'default', planner: { max_expand: 500 }, layout: {}
-    });
+    applyConfig(emptyConfig('case1', state.caseGroup));
     log('新建用例');
   }, '新建用例');
 }
@@ -1216,12 +1331,7 @@ function deleteCaseByName(name) {
       log('删除用例 ' + name);
       if (state.caseName === name) {
         state.caseName = 'case1';
-        applyConfig({
-          schema: 1, name: 'case1', group: state.caseGroup,
-          facts: {}, actions: [], goals: [],
-          scenes: [{ name: 'default', world: {}, budget: {} }],
-          default_scene: 'default', planner: { max_expand: 500 }, layout: {}
-        });
+        applyConfig(emptyConfig('case1', state.caseGroup));
       }
       renderToolbar();
       if ($('modal-bg') && document.querySelector('.case-list')) renderCasePicker();
@@ -1272,6 +1382,7 @@ function confirmDialog(msg, onOk, okText) {
  * 启动
  * ============================================================ */
 $('case-name').addEventListener('input', e => { state.caseName = e.target.value; });
+$('open-robot').href = OTHER_EDITOR;
 
 ensureLayout();
 renderAll();
@@ -1279,13 +1390,12 @@ log('编辑器就绪，服务地址 ' + (API_BASE || location.origin));
 (async function boot() {
   const ok = await refreshCases(true);
   await refreshScripts();
-  const ready = state.cases.filter(c => c.data).length;
+  // 启动停在空白工程：列表预载好，但不自动打开某个用例（由用户点「打开」选择）
   if (ok && state.cases.length) {
-    log(`用例已预载 ${ready}/${state.cases.length} 个（分组/内容随列表一次拉齐）`);
-    await openCaseByName(state.cases[0].name);
-  } else {
-    log('服务端暂无用例，载入内置 craft 示例（未保存）');
-    toast('服务端暂无用例，已载入示例');
+    const ready = state.cases.filter(c => c.data).length;
+    log(`用例列表已就绪 ${ready}/${state.cases.length} 个，未打开任何用例；点「打开」选择`);
+  } else if (ok) {
+    log('服务端暂无 GOAP 用例：编辑后点「保存」写入 ./data/goaps/');
   }
 })();
 </script>

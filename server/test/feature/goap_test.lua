@@ -1,6 +1,6 @@
 -- goap_test.lua
 -- GOAP 测试：按编辑器导出格式构建工程配置，通过单例管理器的 load/run/create_agent 调度
--- 配置结构与 tools/goapeditor/editor.html 内置示例保持一致（可直接用编辑器导出的 JSON）
+-- 配置结构与 tools/goap/editor.html 导出的存档格式一致
 import("goap/goap.lua")
 
 local TestCase   = import("test/case.lua")

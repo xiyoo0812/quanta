@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "name": "craft",
+  "group": "example",
   "facts": {
     "gold": {
       "type": "number",
@@ -181,40 +182,85 @@
         "gold": 30,
         "days_left": 5
       },
-      "goal": "kill_monster",
       "budget": {
         "gold": 30,
         "days_left": 5
-      }
-    },
-    {
-      "name": "poor",
-      "world": {
-        "gold": 9,
-        "days_left": 9
       },
-      "goal": "kill_monster",
-      "budget": {
-        "gold": 9,
-        "days_left": 9
-      }
-    },
-    {
-      "name": "broke",
-      "world": {
-        "gold": 0,
-        "days_left": 0
-      },
-      "goal": "kill_monster",
-      "budget": {
-        "gold": 0,
-        "days_left": 0
-      }
+      "goal": "kill_monster"
     }
   ],
   "default_scene": "rich",
   "planner": {
     "max_expand": 500
   },
-  "layout": {}
+  "layout": {
+    "scene:rich": {
+      "x": 30,
+      "y": 40
+    },
+    "goal:kill_monster": {
+      "x": -62,
+      "y": 189
+    },
+    "action:buy_knife": {
+      "x": 270,
+      "y": 232
+    },
+    "action:craft_knife": {
+      "x": 270,
+      "y": 328
+    },
+    "action:gather_wood": {
+      "x": 270,
+      "y": 424
+    },
+    "action:buy_wood": {
+      "x": 270,
+      "y": 520
+    },
+    "action:mine_iron_ore": {
+      "x": 270,
+      "y": 40
+    },
+    "action:refine_iron": {
+      "x": 270,
+      "y": 136
+    },
+    "action:buy_iron": {
+      "x": 270,
+      "y": 232
+    },
+    "action:kill_monster": {
+      "x": 270,
+      "y": 328
+    },
+    "fact:gold": {
+      "x": 860,
+      "y": 40
+    },
+    "fact:days_left": {
+      "x": 860,
+      "y": 110
+    },
+    "fact:wood": {
+      "x": 860,
+      "y": 180
+    },
+    "fact:iron_ore": {
+      "x": 860,
+      "y": 250
+    },
+    "fact:iron": {
+      "x": 860,
+      "y": 320
+    },
+    "fact:has_knife": {
+      "x": 860,
+      "y": 390
+    },
+    "fact:monster_dead": {
+      "x": 860,
+      "y": 460
+    }
+  }
 }

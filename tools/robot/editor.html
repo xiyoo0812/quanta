@@ -7,7 +7,8 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#1e1e1e;color:#ccc}
 /* ===== 顶栏 ===== */
-#toolbar{height:48px;background:#252526;display:flex;align-items:center;padding:0 12px;gap:6px;border-bottom:1px solid #3e3e42;flex-shrink:0}
+#toolbar{height:48px;background:#252526;display:flex;align-items:center;padding:0 12px;gap:6px;border-bottom:1px solid #3e3e42;flex-shrink:0;overflow-x:auto;scrollbar-width:none}
+#toolbar::-webkit-scrollbar{height:0}
 #toolbar button{background:#0e639c;color:#fff;border:none;padding:5px 14px;border-radius:3px;cursor:pointer;font-size:12px;white-space:nowrap}
 #toolbar button:hover{background:#1177bb}
 #toolbar button.gray{background:#3e3e42;color:#ccc}
@@ -28,10 +29,25 @@ body{font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;height:100vh;dis
 #toolbar input{background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:4px 8px;font-size:12px;font-family:inherit}
 #toolbar input[type=text]{width:160px}
 #toolbar select{background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:4px 6px;font-size:12px;font-family:inherit;cursor:pointer}
+/* 顶栏最右：跳转到对方编辑器（新页面打开）；sticky 保证顶栏横向滚动时仍贴在右边 */
+#toolbar .xlink{margin-left:auto;position:sticky;right:0;background:#252526;color:#9cdcfe;font-size:12px;text-decoration:none;padding:5px 12px;border:1px solid #464647;border-radius:3px;white-space:nowrap;flex-shrink:0}
+#toolbar .xlink:hover{background:#0e639c;color:#fff;border-color:#1177bb}
 /* ===== 主体 ===== */
 #main{flex:1;display:flex;overflow:hidden;min-height:0}
 /* 中部编辑区：画布 + 日志纵向排列 */
-#center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+#center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;position:relative}
+/* 子用例返回按钮：双击 CASE 节点进入子用例后才浮在画布左上角 */
+#case-back{position:absolute;top:10px;left:10px;z-index:20;display:none;align-items:center;gap:6px;
+  padding:4px 9px 4px 7px;background:rgba(37,37,38,.94);border:1px solid #464647;border-radius:15px;
+  color:#ccc;font-size:12px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.45);user-select:none;max-width:55%}
+#case-back.show{display:flex}
+#case-back:hover{background:#0e639c;border-color:#1177bb;color:#fff}
+#case-back .cb-arrow{font-size:13px;line-height:1;color:#7ab0e0}
+#case-back:hover .cb-arrow{color:#fff}
+#case-back .cb-label{color:#888}
+#case-back .cb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+#case-back kbd{font-family:inherit;font-size:10px;color:#999;border:1px solid #555;border-radius:3px;padding:0 4px;background:#1e1e1e}
+#case-back:hover kbd{color:#eaf4ff;border-color:#4a9fd8;background:#1177bb}
 /* ===== 日志面板 ===== */
 #log-panel{display:none;flex-direction:column;height:200px;border-top:1px solid #3e3e42;background:#1b1b1c;flex-shrink:0}
 #log-panel.show{display:flex}
@@ -127,6 +143,8 @@ body{font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;height:100vh;dis
 .node-head .nicon{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .node-head>span{overflow:hidden;text-overflow:ellipsis}
 .node-head .nid{margin-left:auto;background:rgba(255,255,255,.15);padding:0 6px;border-radius:8px;font-size:10px;font-weight:400;flex-shrink:0}
+.node-head .case-enter{background:rgba(255,255,255,.2);padding:0 5px;border-radius:8px;font-size:9px;font-weight:600;flex-shrink:0;cursor:pointer}
+.node-head .case-enter:hover{background:#fff;color:#00696f}
 .node-head .root-badge{background:#007acc;padding:0 5px;border-radius:8px;font-size:9px;font-weight:600;flex-shrink:0}
 .node-body{padding:4px 0 6px}
 .node-field{padding:2px 14px 2px 10px;color:#888;font-size:10px;line-height:1.5;word-break:break-all;overflow-wrap:anywhere;white-space:normal}
@@ -293,6 +311,7 @@ body.connecting .node{border-color:#2a6f97}
   <div class="sep"></div>
   <button onclick="showExecPanel('case')">设置</button>
   <button class="run" id="exec-run" onclick="execRunOrStop()">运行</button>
+  <a class="xlink" id="open-goap" href="#" target="_blank" rel="noopener" title="在新页面打开 GOAP 编辑器">GOAP 编辑器 ↗</a>
 </div>
 <!-- 主体 -->
 <div id="main">
@@ -301,6 +320,9 @@ body.connecting .node{border-color:#2a6f97}
     <div id="palette-list"></div>
   </div>
   <div id="center">
+    <div id="case-back" onclick="goBackCase()" title="返回上一级用例（Esc）">
+      <span class="cb-arrow">←</span><span class="cb-label">返回</span><span class="cb-name" id="case-back-name"></span><kbd>Esc</kbd>
+    </div>
     <div id="canvas-wrap">
       <div id="canvas"><svg id="svg-layer"></svg></div>
     </div>
@@ -465,21 +487,45 @@ function updateZoomUI() {
   if (inn) inn.disabled = zoomLevel >= ZOOM_MAX - 1e-6;
 }
 
+// 缩放后"本该停在视口中心"的世界坐标：缩到画布比视口还小时滚动条会被边界截断，
+// 只用 scrollLeft 反算会丢掉位置（先缩小再放大就又漂回去），所以单独记一份世界中心
+let zoomCenter = null;   // { x, y, l, t }：世界中心 + 当时的实际滚动位置（识别用户手动滚动用）
+
 // 应用缩放；anchor 为视口坐标（Ctrl+滚轮时以鼠标为不动点，按钮时用视图中心）
 function zoomSet(z, anchor) {
   const nz = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100));
   if (Math.abs(nz - zoomLevel) < 1e-6) { updateZoomUI(); return; }
   const r = canvasWrap.getBoundingClientRect();
-  const ax = anchor ? anchor.x - r.left : canvasWrap.clientWidth / 2;
-  const ay = anchor ? anchor.y - r.top : canvasWrap.clientHeight / 2;
-  // 锚点当前对应的画布内部坐标，缩放后仍让它停留在原视口位置
-  const px = (ax + canvasWrap.scrollLeft) / zoomLevel;
-  const py = (ay + canvasWrap.scrollTop) / zoomLevel;
+  const cw = canvasWrap.clientWidth, ch = canvasWrap.clientHeight;
+  const ax = anchor ? anchor.x - r.left : cw / 2;
+  const ay = anchor ? anchor.y - r.top : ch / 2;
+  // 锚点（或视口中心）当前对应的世界坐标：上次缩放被截断过就沿用记下的世界中心
+  const useCenter = !anchor && zoomCenter;
+  const wx = useCenter ? zoomCenter.x : (ax + canvasWrap.scrollLeft) / zoomLevel;
+  const wy = useCenter ? zoomCenter.y : (ay + canvasWrap.scrollTop) / zoomLevel;
   zoomLevel = nz;
   canvas.style.zoom = nz;
   updateZoomUI();
-  canvasWrap.scrollLeft = Math.max(0, px * nz - ax);
-  canvasWrap.scrollTop = Math.max(0, py * nz - ay);
+  // 让同一个世界坐标停在原来的屏幕位置；用世界中心时基准就是视口中心
+  const wantLeft = wx * nz - (anchor ? ax : cw / 2);
+  const wantTop = wy * nz - (anchor ? ay : ch / 2);
+  canvasWrap.scrollLeft = wantLeft;
+  canvasWrap.scrollTop = wantTop;
+  // 记录缩放后的逻辑世界中心（可能超出画布，不代表当前滚动条位置），以及实际落到的滚动位置
+  zoomCenter = {
+    x: (wantLeft + cw / 2) / nz,
+    y: (wantTop + ch / 2) / nz,
+    l: canvasWrap.scrollLeft,
+    t: canvasWrap.scrollTop
+  };
+}
+
+// 用户手动滚过，就以滚动条为准，丢掉记忆的世界中心（监听注册见 init()）
+function onCanvasScroll() {
+  if (!zoomCenter) return;
+  if (Math.abs(canvasWrap.scrollLeft - zoomCenter.l) > 1 || Math.abs(canvasWrap.scrollTop - zoomCenter.t) > 1) {
+    zoomCenter = null;
+  }
 }
 
 function zoomStep(dir, anchor) {
@@ -537,6 +583,7 @@ function init() {
     e.preventDefault();
     zoomStep(e.deltaY < 0 ? 1 : -1, { x: e.clientX, y: e.clientY });
   }, { passive: false });
+  canvasWrap.addEventListener('scroll', onCanvasScroll);
   updateZoomUI();
 }
 
@@ -598,6 +645,7 @@ function renderNodes() {
       <span>${escapeHtml(node.data.name || def.label)}</span>
       ${node.data.exec ? `<span class="exec-btn${execActive ? ' active' : ''}" title="${execActive ? '执行该节点' : '用例未在运行中，不可执行'}">▶</span>` : ''}
       ${state.root === id ? '<span class="root-badge">ROOT</span>' : ''}
+      ${node.type === 'CASE' && node.data.case ? `<span class="case-enter" title="双击进入子用例「${escapeAttr(node.data.case)}」（Esc 或左上角按钮返回）" onmousedown="event.stopPropagation()" onclick="enterSubCaseFromNode(${id})">进入</span>` : ''}
       <span class="nid">#${id}</span>
     </div>`;
     // 字段预览
@@ -990,13 +1038,19 @@ function detectCaseDblClick(id, isFirst) {
   const key = 'n' + id;
   if (!isFirst && dblClickTracker[key] && now - dblClickTracker[key] < 400) {
     dblClickTracker[key] = 0;
-    const sc = subCases.find(s => s.name === node.data.case);
-    if (sc) {
-      openSubCase(sc);
-    }
+    enterSubCaseFromNode(id);   // 双击进入子用例（可返回，见子用例导航）
   } else {
     dblClickTracker[key] = now;
   }
+}
+
+// 按节点进入其引用的子用例（双击节点、或点节点头部的「进入」）
+function enterSubCaseFromNode(id) {
+  const node = state.nodes[id];
+  if (!node || node.type !== 'CASE' || !node.data.case) return false;
+  const sc = subCases.find(s => s.name === node.data.case);
+  if (!sc) { toast(`子用例「${node.data.case}」不在服务器用例列表中`); return false; }
+  return enterSubCase(sc);
 }
 
 function selectConnection(idx) {
@@ -1857,6 +1911,7 @@ function newCase() {
     state.nodes = {}; state.connections = []; state.root = null;
     state.selected = null; state.selectedConn = null; state.nextId = 1;
     execOpts.params = [];
+    clearCaseNav();   // 新画布 = 新的根，返回栈作废
     renderAll(); updatePropPanel();
     toast(`已新建 ${state.caseName}`);
   }, '新建用例');
@@ -1999,6 +2054,7 @@ async function doDeleteCase(closeAfter, name) {
     if (closeAfter) {
       state.nodes = {}; state.connections = []; state.root = null;
       state.selected = null; state.selectedConn = null; state.nextId = 1;
+      clearCaseNav();   // 当前用例没了，返回栈一并作废
       renderAll();
     }
     updatePropPanel();
@@ -2067,7 +2123,7 @@ function renderSubCasePicker() {
 function pickSubCase(i) { openSubCase(subCases[i]); }
 
 // 从服务器用例列表打开（正文按需拉取，打开过后续用缓存）
-async function openSubCase(sc) {
+async function openSubCase(sc, fromNav) {
   try {
     await ensureSubCase(sc);
     const content = typeof sc.content === 'string' ? sc.content : JSON.stringify(sc.content);
@@ -2080,12 +2136,104 @@ async function openSubCase(sc) {
       throw new Error('无法识别的用例格式');
     }
     syncCaseGroupSelect();   // 主页分组下拉跟随用例的分组
+    // 从「打开」直接打开 = 新的根用例，清空返回栈；双击 CASE 节点进入时保留（由 enterSubCase 压栈）
+    if (!fromNav) clearCaseNav();
     closeModal();
     toast(`已打开 ${sc.name}`);
+    return true;
   } catch (e) {
     uiAlert('打开失败: ' + e.message);
+    return false;
   }
 }
+
+// ============================================================
+//  子用例导航：双击画布上的 CASE 节点进入子用例（整块画布换成子用例内容）
+//  返回栈只在「点击进入」时压栈，因此只有这样进来的才有返回；「打开」算新的根
+// ============================================================
+const caseNavStack = [];   // 返回栈：[{ name, group, view, childStart }]，栈顶 = 上一级用例
+
+// 快照当前画布（存档数据 + 滚动位置），返回时原样还原
+function snapshotCaseView() {
+  const wrap = $('canvas-wrap');
+  return {
+    data: JSON.parse(JSON.stringify(buildEditorData())),
+    scroll: { left: wrap.scrollLeft, top: wrap.scrollTop }
+  };
+}
+
+function restoreCaseView(view) {
+  applyEditorData(JSON.parse(JSON.stringify(view.data)));
+  syncCaseGroupSelect();
+  const wrap = $('canvas-wrap');
+  if (view.scroll) { wrap.scrollLeft = view.scroll.left; wrap.scrollTop = view.scroll.top; }
+}
+
+// 进入子用例：先记住来路，成功后再压栈并亮出返回按钮
+async function enterSubCase(sc) {
+  if (execRootCase) { toast('调试执行中，停止后再进入子用例'); return false; }
+  if (sc.name === state.caseName) { toast('CASE 节点引用的是当前用例，不能进入自己'); return false; }
+  const parent = {
+    name: state.caseName || 'case1',
+    view: snapshotCaseView()
+  };
+  const ok = await openSubCase(sc, true);
+  if (!ok) return false;
+  parent.childStart = JSON.stringify(buildEditorData());   // 供返回时判断子用例有没有改动
+  caseNavStack.push(parent);
+  renderCaseBack();
+  return true;
+}
+
+// 返回上一级：子用例画布有未保存改动时先确认
+function goBackCase() {
+  if (!caseNavStack.length || execRootCase) return false;
+  const frame = caseNavStack[caseNavStack.length - 1];
+  if (JSON.stringify(buildEditorData()) !== frame.childStart) {
+    uiConfirm(`「${state.caseName}」的修改尚未保存，返回将丢弃这些改动，确定返回？`, () => popCaseStack(frame), '返回上一级', '返回');
+    return true;
+  }
+  popCaseStack(frame);
+  return true;
+}
+
+function popCaseStack(frame) {
+  const i = caseNavStack.lastIndexOf(frame);
+  if (i < 0) return;
+  caseNavStack.length = i;          // 连同该级一起弹出
+  state.selected = null; state.selectedConn = null;   // 选中态属于子用例画布，返回时清掉
+  restoreCaseView(frame.view);
+  renderCaseBack();
+  toast(`已返回「${frame.name}」`);
+}
+
+// 「打开」/新建/删除等换根操作：返回栈作废
+function clearCaseNav() {
+  if (!caseNavStack.length) return;
+  caseNavStack.length = 0;
+  renderCaseBack();
+}
+
+// 返回按钮只在有上一级、且不在调试视图里时显示
+function renderCaseBack() {
+  const el = $('case-back');
+  if (!el) return;
+  const frame = caseNavStack[caseNavStack.length - 1];
+  const show = !!frame && !execRootCase;
+  el.classList.toggle('show', show);
+  if (show) $('case-back-name').textContent = frame.name;
+}
+
+// Esc 返回：弹窗打开时让位给弹窗自己的 ESC 处理；输入框里不拦截（避免打字时误退）
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !caseNavStack.length || execRootCase) return;
+  const mc = $('modal-container');
+  if (document.getElementById('ui-confirm-layer') || (mc && mc.innerHTML.trim())) return;
+  const el = e.target;
+  const tag = (el && el.tagName) || '';
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (el && el.isContentEditable)) return;
+  if (goBackCase()) e.preventDefault();
+});
 
 // ============================================================
 //  协议定义：启动时从服务器 /robot/protos 拉取，供 REQ/NTF 节点筛选选择
@@ -2657,6 +2805,7 @@ async function doExecute(urlOverride) {
     execRootSnapshot = buildEditorData();
     caseViewCurrent = state.caseName;
     execNodeStateByCase = { [state.caseName]: {} };
+    renderCaseBack();   // 调试期间画布由执行流控制，隐藏返回按钮
     const data = buildExecExportData();
     data.params = buildExecArgs();   // 所有定义参数打包到 params（[{key, type, value}] 数组格式）
     body = JSON.stringify(data);
@@ -2918,6 +3067,7 @@ async function switchCaseView(target, isRoot) {
   if (!execNodeStateByCase[target]) execNodeStateByCase[target] = {};
   execNodeState = execNodeStateByCase[target];
   refreshExecBadge();
+  renderCaseBack();
 }
 
 const EXEC_STATUS_TEXT = { running: '运行中', ok: '成功', err: '失败' };
@@ -3007,11 +3157,14 @@ async function stopExecute() {
   execNodeStateByCase = {};
   for (const k of Object.keys(caseViewCache)) delete caseViewCache[k];
   renderNodes();   // 节点▶按钮从可点击绿色切回灰色
+  renderCaseBack();   // 调试结束后恢复返回按钮（调试前若进入过子用例）
   updateRunBtn();
   toast('已停止执行');
 }
 
 // 启动
+// 顶栏右侧：新页面打开 goap 编辑器（同源走相对路径，file:// 打开时走本机 accord）
+$('open-goap').href = (location.protocol === 'http:' ? '' : 'http://127.0.0.1:10401') + '/goap';
 init();
 renderGroupOptions();
 initFromServer();
