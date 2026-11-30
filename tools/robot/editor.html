@@ -1732,12 +1732,13 @@ function applyCaseData(data) {
 
 // ============================================================
 //  服务器用例存取：从 accord httpsvr 拉取/推送/删除
-//  GET  /cases          → {code, msg:{名字: json字符串}}
-//  GET  /protos         → {code, msg:{协议名: {msg_id,name,fields,type}}}
-//  POST /cases?name=x   → body 为用例 json 字符串
-//  DELETE /cases?name=x
+//  GET  /robot/cases    → {code, msg:[名字...]}（只回名称，正文走单条接口）
+//  GET  /robot/case?name=x → {code, msg:用例 json 字符串}
+//  GET  /robot/protos   → {code, msg:{协议名: {msg_id,name,fields,type}}}
+//  POST /robot/case?name=x → body 为用例 json 字符串
+//  DELETE /robot/case?name=x
 // ============================================================
-let subCases = [];   // {name, content, exec} 服务器用例缓存（exec 为存档内的执行配置）
+let subCases = [];   // {name, content, exec, group, loadFailed} 服务器用例缓存；启动/刷新时全部预载
 const accordApi = path => path;
 
 async function apiGet(path) {
@@ -1745,29 +1746,28 @@ async function apiGet(path) {
   return res.json();
 }
 
-// 启动时拉取用例列表与协议定义（数据格式与本地打开一致：编辑器存档/导出格式均可）
+// 启动时拉取用例列表（含全部正文）与协议定义，两者并发开始
 async function initFromServer() {
-  await refreshCases(true);
-  await refreshProtos(true);
+  await Promise.all([refreshCases(true), refreshProtos(true)]);
 }
 
-// 拉取用例列表：更新 subCases 缓存与 CASE 节点下拉（startup=true 时不弹错误框）
-async function refreshCases(startup) {
+// 拉取用例列表：先拿到名称清单，再并发把所有用例正文都拉一次
+async function refreshCases(startup, force) {
   try {
-    const r = await apiGet('/cases');
+    const r = await apiGet('/robot/cases');
     if (r.code === 0 && r.msg) {
-      subCases = Object.entries(r.msg).map(([name, content]) => {
-        let exec = null, group = null, data = null;
-        try {
-          data = typeof content === 'string' ? JSON.parse(content) : content;
-          if (data && data.exec && typeof data.exec === 'object') exec = data.exec;
-          if (data && data.group) group = data.group;
-        } catch (e) { /* json 解析失败当作纯文本存档 */ }
-        return { name, content, exec, group: group || 'default' };
+      const msg = r.msg;
+      const names = Array.isArray(msg) ? msg : Object.keys(msg);
+      const loaded = new Map(subCases.map(sc => [sc.name, sc]));
+      subCases = names.map(name => {
+        const old = loaded.get(name);
+        return (!force && old && typeof old.content === 'string') ? old
+          : (old || { name, content: null, exec: null, group: '' });
       });
       renderGroupOptions();
-      if (startup) toast(`已从服务器加载 ${subCases.length} 个用例`);
+      await preloadSubCases(force);
       updatePropPanel();
+      if (startup) toast(`已从服务器加载 ${subCases.length} 个用例`);
       return true;
     }
     const msg = `拉取用例失败：${r.msg || '未知错误'}`;
@@ -1779,10 +1779,60 @@ async function refreshCases(startup) {
   return false;
 }
 
+// 预载全部用例正文：并发上限 6，单个失败只标记 loadFailed，不阻塞其他用例
+const PRELOAD_CONCURRENCY = 6;
+async function preloadSubCases(force) {
+  const pending = subCases.filter(sc => force || typeof sc.content !== 'string');
+  if (!pending.length) return 0;
+  let cursor = 0, done = 0;
+  const worker = async () => {
+    while (cursor < pending.length) {
+      const sc = pending[cursor++];
+      try { await ensureSubCase(sc, force); done++; }
+      catch (e) { sc.loadFailed = true; appendLog(`用例 ${sc.name} 正文加载失败：${e.message}`, false); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PRELOAD_CONCURRENCY, pending.length) }, worker));
+  renderGroupOptions();
+  return done;
+}
+
+// 确保用例正文已加载（单个拉取；force 时忽略缓存重新拉）
+async function ensureSubCase(sc, force) {
+  if (!sc || (!force && typeof sc.content === 'string')) return sc;
+  const res = await fetch(accordApi(`/robot/case?name=${encodeURIComponent(sc.name)}`), { method: 'GET' });
+  const r = await res.json();
+  if (r.code !== 0) throw new Error(r.msg || '加载用例失败');
+  const content = typeof r.msg === 'string' ? r.msg : JSON.stringify(r.msg);
+  sc.content = content;
+  sc.loadFailed = false;
+  try {
+    const data = JSON.parse(content);
+    if (data && data.exec && typeof data.exec === 'object') sc.exec = data.exec;
+    if (data && data.group) sc.group = data.group;
+  } catch (e) { /* 非 JSON 存档按纯文本处理 */ }
+  renderGroupOptions();
+  return sc;
+}
+
+// 画布上 CASE 节点引用的子用例：执行参数依赖其存档内 exec 配置，执行前批量确保已加载
+async function ensureReferencedSubCases() {
+  const names = new Set();
+  for (const node of Object.values(state.nodes)) {
+    if (node.type === 'CASE' && node.data.case) names.add(node.data.case);
+  }
+  const pending = [...names]
+    .map(n => subCases.find(sc => sc.name === n))
+    .filter(sc => sc && typeof sc.content !== 'string' && !sc.loadFailed);
+  if (!pending.length) return false;
+  await Promise.all(pending.map(sc => ensureSubCase(sc).catch(() => { sc.loadFailed = true; })));
+  return true;
+}
+
 // 拉取协议定义：更新 protoDefs 缓存与消息列表/属性面板的协议解析
 async function refreshProtos(startup) {
   try {
-    const r = await apiGet('/protos');
+    const r = await apiGet('/robot/protos');
     if (r.code === 0 && r.msg) {
       loadProtoData(r.msg);
       toast(`已从服务器加载 ${Object.keys(protoDefs).length} 个协议`);
@@ -1815,7 +1865,6 @@ function newCase() {
 // ============================================================
 //  用例分组：下拉选项从所有用例存档的 group 属性收集，无分组时补 default
 // ============================================================
-// 收集所有用例的分组（含当前编辑中的分组），去重排序；空则补 default
 function collectGroups() {
   const groups = new Set();
   for (const sc of subCases) {
@@ -1871,7 +1920,7 @@ function confirmAddGroup() {
   toast(`分组「${g}」已创建，保存用例后生效`);
 }
 
-// 保存：POST /cases?name=名字，body 为用例 json 字符串；名字重复时需确认覆盖；无节点不保存
+// 保存：POST /robot/case?name=名字，body 为用例 json 字符串；名字重复时需确认覆盖；无节点不保存
 async function saveEditorFile() {
   if (!Object.keys(state.nodes).length) { toast('画布为空，无需保存'); return; }
   const name = (state.caseName || 'case1').trim();
@@ -1888,7 +1937,7 @@ async function saveEditorFile() {
 async function doSaveEditorFile(name, exists) {
   const body = JSON.stringify(buildEditorData(), null, 2);   // 格式化缩进，便于服务端文件直接阅读
   try {
-    const res = await fetch(accordApi(`/cases?name=${encodeURIComponent(name)}`), {
+    const res = await fetch(accordApi(`/robot/case?name=${encodeURIComponent(name)}`), {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body,
@@ -1940,7 +1989,7 @@ async function deleteCase(closeAfter, nameOverride) {
 // 二次确认后执行删除
 async function doDeleteCase(closeAfter, name) {
   try {
-    const res = await fetch(accordApi(`/cases?name=${encodeURIComponent(name)}`), { method: 'DELETE' });
+    const res = await fetch(accordApi(`/robot/case?name=${encodeURIComponent(name)}`), { method: 'DELETE' });
     const r = await res.json();
     if (r.code !== 0) { uiAlert('删除失败: ' + (r.msg || '未知错误')); return; }
     subCases = subCases.filter(sc => sc.name !== name);
@@ -1969,10 +2018,10 @@ async function openCaseFile() {
   showSubCasePicker();
 }
 
-// 刷新：重拉 /cases 和 /protos，更新用例缓存、协议缓存与画布/面板显示
+// 刷新：重拉 /robot/cases（含全部正文）和 /robot/protos，更新用例缓存、协议缓存与画布/面板显示
 // （不影响当前画布上正在编辑的内容，只更新下拉列表/协议解析等引用数据）
 async function refreshAll() {
-  const okC = await refreshCases();
+  const okC = await refreshCases(false, true);
   const okP = await refreshProtos();
   renderMsgList(); showMsgDetail();   // 协议变化后消息列表同步补全
   renderAll(); updatePropPanel();
@@ -1998,11 +2047,11 @@ function renderSubCasePicker() {
   const opts = [`<option value="" ${!casePickerGroup ? 'selected' : ''}>全部分组</option>`]
     .concat(groups.map(g => `<option value="${escapeAttr(g)}" ${g === casePickerGroup ? 'selected' : ''}>${escapeHtml(g)}</option>`));
   const visible = casePickerGroup
-    ? subCases.map((sc, i) => ({ sc, i })).filter(({ sc }) => (sc.group || 'default') === casePickerGroup)
+    ? subCases.map((sc, i) => ({ sc, i })).filter(({ sc }) => sc.group === casePickerGroup)
     : subCases.map((sc, i) => ({ sc, i }));
   const items = visible.map(({ sc, i }) =>
     `<div class="case-item" onclick="pickSubCase(${i})">
-       <span class="case-name">${escapeHtml(sc.name)}<span class="case-group-tag">${escapeHtml(sc.group || 'default')}</span></span>
+       <span class="case-name">${escapeHtml(sc.name)}${sc.group ? `<span class="case-group-tag">${escapeHtml(sc.group)}</span>` : ''}</span>
        <button class="del-btn" title="删除该用例" onclick="event.stopPropagation();deleteCase(null,'${escapeAttr(sc.name)}')">×</button>
      </div>`).join('');
   showModalFrame({
@@ -2017,9 +2066,10 @@ function renderSubCasePicker() {
 
 function pickSubCase(i) { openSubCase(subCases[i]); }
 
-// 从服务器用例列表打开（供 CASE 节点下拉与后续打开功能使用的数据已缓存在 subCases）
+// 从服务器用例列表打开（正文按需拉取，打开过后续用缓存）
 async function openSubCase(sc) {
   try {
+    await ensureSubCase(sc);
     const content = typeof sc.content === 'string' ? sc.content : JSON.stringify(sc.content);
     const data = JSON.parse(content);
     if (data.editor === 'quanta-robot-node-editor') {
@@ -2038,7 +2088,7 @@ async function openSubCase(sc) {
 }
 
 // ============================================================
-//  协议定义：启动时从服务器 /protos 拉取，供 REQ/NTF 节点筛选选择
+//  协议定义：启动时从服务器 /robot/protos 拉取，供 REQ/NTF 节点筛选选择
 // ============================================================
 let protoDefs = {};        // { 协议名: {msg_id, type, name, fields:{字段:类型}} }
 let protoByMsgId = {};     // { msg_id: 协议定义 }（消息列表按 cmd_id 反查协议名/类型）
@@ -2367,7 +2417,7 @@ function showMsgDetail() {
 })();
 
 // ============================================================
-//  执行面板：同源请求 /case、/node；轮询 /status、/message、/logs
+//  执行面板：同源请求 /robot/run、/robot/node；轮询 /robot/status、/robot/message、/robot/logs
 //  参数带类型（string/number/boolean），完整请求仅 open_id，执行时全部参数以 [{key, type, value}] 数组打包进 body 的 params 字段下发
 // ============================================================
 function defaultExecParams() {
@@ -2392,12 +2442,12 @@ const execOpts = { params: defaultExecParams(), interval: 1000, debug: true };  
 const EXEC_PARAM_TYPES = ['string', 'number', 'boolean'];   // 参数类型选项
 let execMode = 'case';     // 'case' | 'node'
 let execNodeId = null;     // 节点模式下待执行的节点 id
-let lastExecPath = null;   // 上次执行的请求路径（节点▶直执行复用，强制换成/node路径）
+let lastExecPath = null;   // 上次执行的请求路径（节点▶直执行复用，强制换成/robot/node路径）
 const dblClickTracker = {};   // CASE 节点双击检测：{ 'n<id>': 上次 mousedown 时间戳 }
 
 function lastExecNodeUrl() {
   const q = lastExecPath.indexOf('?');
-  return '/node' + (q >= 0 ? lastExecPath.slice(q) : '');
+  return '/robot/node' + (q >= 0 ? lastExecPath.slice(q) : '');
 }
 
 function showExecPanel(urlPath, nodeId) {
@@ -2472,6 +2522,12 @@ function subCaseParamChanged(caseName, key, value) {
 function renderSubCaseParams() {
   const box = $('exec-subcase-params');
   if (!box) return;
+  // 引用的子用例正文可能还没拉取（清单只有名称），先按需加载再重绘面板与请求预览
+  ensureReferencedSubCases().then(started => {
+    if (!started || !$('exec-subcase-params')) return;
+    renderSubCaseParams();
+    if (typeof updateExecPreview === 'function') updateExecPreview();
+  });
   const rows = collectSubCaseParams();
   const wrap = $('exec-subcases-wrap');
   if (!rows.length) {
@@ -2534,9 +2590,9 @@ function mergeExecParams() {
   return Object.values(merged);
 }
 
-// 请求路径：同源（/case 或 /node），查询串带 open_id、运行频率 interval、调试开关 debug
+// 请求路径：同源（/robot/run 或 /robot/node），查询串带 open_id、运行频率 interval、调试开关 debug
 function buildExecUrl() {
-  const urlPath = execMode === 'node' ? 'node' : 'case';
+  const urlPath = execMode === 'node' ? 'robot/node' : 'robot/run';
   const query = [];
   const panelOpen = !!document.querySelector('#exec-params .er-key');
   let openId = '';
@@ -2594,6 +2650,8 @@ async function doExecute(urlOverride) {
     execNodeState = {};
     execNoRobot = false;
     refreshExecBadge();
+    // 子用例的 exec 配置在存档里，执行前确保引用的子用例已加载，避免参数合并缺项
+    await ensureReferencedSubCases();
     // 调试开始：记录根用例并快照画布（进入子用例/停止后返回时还原）
     execRootCase = state.caseName;
     execRootSnapshot = buildEditorData();
@@ -2632,7 +2690,7 @@ async function doExecute(urlOverride) {
 }
 
 // ============================================================
-//  执行状态轮询：每秒拉取 /status 并在画布上绘制节点状态
+//  执行状态轮询：每秒拉取 /robot/status 并在画布上绘制节点状态
 // ============================================================
 let execPollTimer = null;
 let execPollGeneration = 0;  // 每次启停递增，使旧轮询无法在停止后继续调度
@@ -2692,7 +2750,7 @@ function getOpenId() {
 
 async function pollExecStatus(generation) {
   const openId = getOpenId();
-  const url = `/status?open_id=${encodeURIComponent(openId)}`;
+  const url = `/robot/status?open_id=${encodeURIComponent(openId)}`;
   try {
     const data = await pollFetchJson(url);
     if (generation !== execPollGeneration) return;
@@ -2727,10 +2785,10 @@ async function pollExecStatus(generation) {
   } catch (e) { /* 请求失败不停止轮询，下一秒自动重试*/ }
 }
 
-// 拉取执行消息：GET /message（服务端 fetch_messages 排空式返回，拿到即增量）
+// 拉取执行消息：GET /robot/message（服务端 fetch_messages 排空式返回，拿到即增量）
 async function pollExecMessages() {
   const openId = getOpenId();
-  const url = `/message?open_id=${encodeURIComponent(openId)}`;
+  const url = `/robot/message?open_id=${encodeURIComponent(openId)}`;
   try {
     const data = await pollFetchJson(url);
     if (data.code !== 0 || !Array.isArray(data.msg) || !data.msg.length) return;
@@ -2743,7 +2801,7 @@ async function pollExecMessages() {
 }
 
 // ============================================================
-//  远程日志 Tab：轮询 /logs 展示服务器端机器人运行日志, 服务端 fetch_robot_logs 排空式返回 [{log, time, lvl}]，拿到即增量
+//  远程日志 Tab：轮询 /robot/logs 展示服务器端机器人运行日志, 服务端 fetch_robot_logs 排空式返回 [{log, time, lvl}]，拿到即增量
 // ============================================================
 function clearRemoteLog() {
   $('tab-rlog').textContent = '';
@@ -2779,10 +2837,10 @@ function appendRemoteLogs(items) {
   }
 }
 
-// 拉取远程日志：GET /logs，与消息轮询同生命周期：由执行状态轮询每秒驱动，停止执行后不再拉取
+// 拉取远程日志：GET /robot/logs，与消息轮询同生命周期：由执行状态轮询每秒驱动，停止执行后不再拉取
 async function pollRemoteLogs() {
   const openId = getOpenId();
-  const url = `/logs?open_id=${encodeURIComponent(openId)}`;
+  const url = `/robot/logs?open_id=${encodeURIComponent(openId)}`;
   try {
     const data = await pollFetchJson(url);
     if (data.code !== 0) { return; }
@@ -2830,7 +2888,7 @@ function applyExecStatus(events) {
 }
 
 // 切换画布显示的用例：target=目标用例名；isRoot=true 时从快照还原根用例
-function switchCaseView(target, isRoot) {
+async function switchCaseView(target, isRoot) {
   // 调试期间：离开子用例时保存其画布（还原时保持执行状态叠加后的样子）
   if (caseViewCurrent && caseViewCurrent !== execRootCase && caseViewCurrent !== target) {
     caseViewCache[caseViewCurrent] = JSON.parse(JSON.stringify(buildEditorData()));
@@ -2842,9 +2900,15 @@ function switchCaseView(target, isRoot) {
   } else if (caseViewCache[target]) {
     applyEditorData(JSON.parse(JSON.stringify(caseViewCache[target])), true);
   } else {
-    // 子用例首次进入：从服务器缓存加载
+    // 子用例首次进入：按需拉取正文后应用
     const sc = subCases.find(s => s.name === target);
     if (!sc) { toast(`子用例「${target}」不在已加载列表中`); return; }
+    try {
+      await ensureSubCase(sc);
+    } catch (e) {
+      toast(`加载子用例「${target}」失败：${e.message}`);
+      return;
+    }
     const content = typeof sc.content === 'string' ? sc.content : JSON.stringify(sc.content);
     const data = JSON.parse(content);
     if (data.editor === 'quanta-robot-node-editor') applyEditorData(data, true);
@@ -2919,7 +2983,7 @@ async function stopExecute() {
     return;
   }
   const openId = getOpenId();
-  const url = `/stop?open_id=${encodeURIComponent(openId)}`;
+  const url = `/robot/stop?open_id=${encodeURIComponent(openId)}`;
   appendLog(`停止执行 ${url}`, false);
   try {
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ open_id: openId }) });

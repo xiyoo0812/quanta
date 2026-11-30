@@ -1,0 +1,220 @@
+{
+  "schema": 1,
+  "name": "craft",
+  "facts": {
+    "gold": {
+      "type": "number",
+      "init": 30,
+      "desc": "金币"
+    },
+    "days_left": {
+      "type": "number",
+      "init": 5,
+      "desc": "剩余天数"
+    },
+    "wood": {
+      "type": "number",
+      "init": 0,
+      "desc": "木材"
+    },
+    "iron_ore": {
+      "type": "number",
+      "init": 0,
+      "desc": "铁矿"
+    },
+    "iron": {
+      "type": "number",
+      "init": 0,
+      "desc": "铁锭"
+    },
+    "has_knife": {
+      "type": "bool",
+      "init": false,
+      "desc": "持有小刀"
+    },
+    "monster_dead": {
+      "type": "bool",
+      "init": false,
+      "desc": "怪物已击杀"
+    }
+  },
+  "actions": [
+    {
+      "name": "buy_knife",
+      "cost": 1,
+      "preconditions": {},
+      "effects": {
+        "has_knife": true
+      },
+      "produce": {},
+      "input": {},
+      "consume": {
+        "gold": 20
+      },
+      "hooks": {}
+    },
+    {
+      "name": "craft_knife",
+      "cost": 1,
+      "preconditions": {
+        "wood": 2,
+        "iron": 3
+      },
+      "effects": {
+        "has_knife": true
+      },
+      "produce": {},
+      "input": {},
+      "consume": {
+        "gold": 1,
+        "days_left": 1
+      },
+      "hooks": {}
+    },
+    {
+      "name": "gather_wood",
+      "cost": 1,
+      "preconditions": {},
+      "effects": {},
+      "produce": {
+        "wood": 3
+      },
+      "input": {},
+      "consume": {
+        "gold": 1,
+        "days_left": 1
+      },
+      "hooks": {}
+    },
+    {
+      "name": "buy_wood",
+      "cost": 1,
+      "preconditions": {},
+      "effects": {},
+      "produce": {
+        "wood": 1
+      },
+      "input": {},
+      "consume": {
+        "gold": 3
+      },
+      "hooks": {}
+    },
+    {
+      "name": "mine_iron_ore",
+      "cost": 1,
+      "preconditions": {},
+      "effects": {},
+      "produce": {
+        "iron_ore": 4
+      },
+      "input": {},
+      "consume": {
+        "gold": 1,
+        "days_left": 1
+      },
+      "hooks": {}
+    },
+    {
+      "name": "refine_iron",
+      "cost": 1,
+      "preconditions": {},
+      "effects": {},
+      "produce": {
+        "iron": 1
+      },
+      "input": {
+        "iron_ore": 5
+      },
+      "consume": {
+        "gold": 1,
+        "days_left": 1
+      },
+      "hooks": {}
+    },
+    {
+      "name": "buy_iron",
+      "cost": 1,
+      "preconditions": {},
+      "effects": {},
+      "produce": {
+        "iron": 1
+      },
+      "input": {},
+      "consume": {
+        "gold": 5
+      },
+      "hooks": {}
+    },
+    {
+      "name": "kill_monster",
+      "cost": 1,
+      "preconditions": {
+        "has_knife": true
+      },
+      "effects": {
+        "monster_dead": true
+      },
+      "produce": {},
+      "input": {},
+      "consume": {},
+      "hooks": {}
+    }
+  ],
+  "goals": [
+    {
+      "name": "kill_monster",
+      "priority": 10,
+      "enabled": true,
+      "desired": {
+        "monster_dead": true
+      },
+      "budget": {},
+      "min_runtime": 0,
+      "hooks": {}
+    }
+  ],
+  "scenes": [
+    {
+      "name": "rich",
+      "world": {
+        "gold": 30,
+        "days_left": 5
+      },
+      "goal": "kill_monster",
+      "budget": {
+        "gold": 30,
+        "days_left": 5
+      }
+    },
+    {
+      "name": "poor",
+      "world": {
+        "gold": 9,
+        "days_left": 9
+      },
+      "goal": "kill_monster",
+      "budget": {
+        "gold": 9,
+        "days_left": 9
+      }
+    },
+    {
+      "name": "broke",
+      "world": {
+        "gold": 0,
+        "days_left": 0
+      },
+      "goal": "kill_monster",
+      "budget": {
+        "gold": 0,
+        "days_left": 0
+      }
+    }
+  ],
+  "default_scene": "rich",
+  "planner": {
+    "max_expand": 500
+  },
+  "layout": {}
+}

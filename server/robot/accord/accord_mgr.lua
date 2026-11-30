@@ -1,5 +1,6 @@
 -- accord_mgr.lua
 import("robot/robot_mgr.lua")
+import("goap/goap.lua")
 
 local iopen         = io.open
 local fstem         = stdfs.stem
@@ -38,34 +39,81 @@ local scheduler     = quanta.get("scheduler")
 local event_mgr     = quanta.get("event_mgr")
 
 local HttpServer    = import("network/http_server.lua")
+local goap_mgr      = import("goap/goap.lua")
+
+-- 用例存档目录（工作目录为 bin/）
+local ROBOT_CASE_DIR = "./data/cases/"
+local GOAP_CASE_DIR  = "./data/goaps/"
+
+-- 逐级创建目录（stdfs.mkdir 不递归），已存在直接返回
+local function ensure_dir(path)
+    if stdfs.dir(path) then return true end
+    stdfs.mkdir("./data/")
+    stdfs.mkdir(path)
+    return stdfs.dir(path) ~= nil
+end
+
+-- 用例名只做文件名，禁止路径分隔符与上跳，避免写到目录外
+local function safe_name(name)
+    if type(name) ~= "string" then return nil end
+    name = name:match("^%s*(.-)%s*$") or ""
+    if name == "" or name == "." then return nil end
+    if name:find("[/\\]") or name:find("%.%.") then return nil end
+    return name
+end
+
+local function read_file(path)
+    local file = iopen(path, "rb")
+    if not file then return nil end
+    local text = file:read("*a")
+    file:close()
+    return text
+end
 
 local AccordMgr = singleton()
 local prop = property(AccordMgr)
 prop:reader("http_server", nil)
-prop:reader("workers", {})
 prop:reader("protos", {})
-prop:reader("cases", {})
+prop:reader("workers", {})
+prop:reader("goap_cases", {})
+prop:reader("robot_cases", {})
 
 function AccordMgr:__init()
     -- 创建HTTP服务器
     local server = HttpServer()
     server:listen(environ.addr("QUANTA_ACCORD_HTTP"))
-    server:register_get("/", "on_page", self)
-    server:register_get("/logs", "on_logs", self)
-    server:register_get("/cases", "on_cases", self)
-    server:register_get("/protos", "on_protos", self)
-    server:register_get("/status", "on_status", self)
-    server:register_get("/message", "on_message", self)
-    server:register_post("/case", "do_case", self)
-    server:register_post("/node", "do_node", self)
-    server:register_post("/stop", "do_stop", self)
-    server:register_post("/cases", "do_cases", self)
-    server:register_del("/cases", "del_cases", self)
+    -- 允许 GOAP 编辑器以 file:// 打开时跨域访问求解接口
+    server:enable_cors()
+    -- 页面入口：两个编辑器各一个命名空间，只有 /robot 与 /goap
+    server:register_get("/robot", "on_robot_page", self)
+    -- robot 编辑器接口
+    server:register_get("/robot/logs", "on_robot_logs", self)
+    server:register_get("/robot/cases", "on_robot_cases", self)
+    server:register_get("/robot/case", "on_robot_case", self)
+    server:register_get("/robot/protos", "on_robot_protos", self)
+    server:register_get("/robot/status", "on_robot_status", self)
+    server:register_get("/robot/message", "on_robot_message", self)
+    server:register_post("/robot/run", "run_robot_case", self)
+    server:register_post("/robot/node", "do_robot_node", self)
+    server:register_post("/robot/stop", "do_robot_stop", self)
+    server:register_post("/robot/case", "do_robot_case", self)
+    server:register_del("/robot/case", "del_robot_case", self)
+    -- GOAP 编辑器：页面、用例清单、单个工程读写、脚本注册表、加载与求解
+    server:register_get("/goap", "on_goap_page", self)
+    server:register_get("/goap/cases", "on_goap_cases", self)
+    server:register_get("/goap/case", "on_goap_case", self)
+    server:register_get("/goap/scripts", "on_goap_scripts", self)
+    server:register_get("/goap/summary", "on_goap_summary", self)
+    server:register_post("/goap/case", "do_goap_case", self)
+    server:register_del("/goap/case", "del_goap_case", self)
+    server:register_post("/goap/load", "do_goap_load", self)
+    server:register_post("/goap/plan", "do_goap_plan", self)
     service.modify_host(server:get_port())
     self.http_server = server
     -- 加载协议和用例
     self:load_protos()
-    self:load_cases()
+    self:load_goap_cases()
+    self:load_robot_cases()
 end
 
 -- 初始化协议数据
@@ -92,20 +140,15 @@ function AccordMgr:load_protos()
     end
 end
 
-function AccordMgr:load_cases()
-    local cur_dirs = stdfs.dir("./cases/")
-    if not cur_dirs then
-        stdfs.mkdir("./cases/")
-        return
-    end
+function AccordMgr:load_robot_cases()
+    ensure_dir(ROBOT_CASE_DIR)
+    local cur_dirs = stdfs.dir(ROBOT_CASE_DIR)
+    if not cur_dirs then return end
     for _, file in pairs(cur_dirs) do
         if file.type == "regular" then
-            local cfile = iopen(file.name, "rb")
-            if cfile then
-                local name = fstem(file.name)
-                local content = cfile:read("*a")
-                self.cases[name] = content
-                cfile:close()
+            local content = read_file(file.name)
+            if content then
+                self.robot_cases[fstem(file.name)] = content
             end
         end
     end
@@ -121,7 +164,7 @@ function AccordMgr:load_worker(open_id, create)
         scheduler:startup(thread_name, "robot.worker.robot")
         self.workers[open_id] = thread_name
         -- 同步用例到worker
-        for name, case in pairs(self.cases) do
+        for name, case in pairs(self.robot_cases) do
             scheduler:call(thread_name, "update_case", case)
         end
         return thread_name
@@ -131,7 +174,7 @@ end
 -- http 回调
 ----------------------------------------------------------------------
 ---首页
-function AccordMgr:on_page(url, body, params)
+function AccordMgr:on_robot_page(url, body, params)
     local html = "<html><head><meta charset=\"utf-8\"><title>Quanta Accord</title></head><body>"
     local hfile = iopen("../tools/robot/editor.html", "rb")
     if hfile then
@@ -141,18 +184,36 @@ function AccordMgr:on_page(url, body, params)
     return html
 end
 
----获取所有用例
-function AccordMgr:on_cases(url, body, params)
-    return { code = 0, msg = self.cases }
+---用例名称列表（正文由前端按需 GET /robot/case?name= 拉取）
+function AccordMgr:on_robot_cases(url, body, params)
+    local names = {}
+    for name in pairs(self.robot_cases) do
+        names[#names + 1] = name
+    end
+    table.sort(names)
+    return { code = 0, msg = names }
+end
+
+---获取单个用例（与 goap 的 /goap/case 对齐）
+function AccordMgr:on_robot_case(url, body, params)
+    local name = safe_name(params.name)
+    if not name then
+        return { code = -1, msg = "invalid case name" }
+    end
+    local content = self.robot_cases[name]
+    if not content then
+        return { code = -1, msg = "case not found: " .. name }
+    end
+    return { code = 0, msg = content }
 end
 
 --获取所有协议
-function AccordMgr:on_protos(url, body, params)
+function AccordMgr:on_robot_protos(url, body, params)
     return { code = 0, msg = self.protos }
 end
 
 -- 拉取日志
-function AccordMgr:on_message(url, body, params)
+function AccordMgr:on_robot_message(url, body, params)
     local open_id = params.open_id
     local thread_name = self:load_worker(open_id)
     if thread_name then
@@ -166,7 +227,7 @@ function AccordMgr:on_message(url, body, params)
 end
 
 -- 拉取日志
-function AccordMgr:on_logs(url, body, params)
+function AccordMgr:on_robot_logs(url, body, params)
     local open_id = params.open_id
     local thread_name = self:load_worker(open_id)
     if thread_name then
@@ -180,7 +241,7 @@ function AccordMgr:on_logs(url, body, params)
 end
 
 -- 拉取状态
-function AccordMgr:on_status(url, body, params)
+function AccordMgr:on_robot_status(url, body, params)
     local open_id = params.open_id
     local thread_name = self:load_worker(open_id, false)
     if thread_name then
@@ -194,8 +255,8 @@ function AccordMgr:on_status(url, body, params)
 end
 
 -- 执行节点
-function AccordMgr:do_node(url, body, params)
-    log_debug("[AccordMgr][do_node] params:{}, data:{}", params, body)
+function AccordMgr:do_robot_node(url, body, params)
+    log_debug("[AccordMgr][do_robot_node] params:{}, data:{}", params, body)
     local open_id = params.open_id
     local thread_name = self:load_worker(open_id, false)
     if thread_name then
@@ -209,8 +270,8 @@ function AccordMgr:do_node(url, body, params)
 end
 
 -- 执行用例
-function AccordMgr:do_case(url, body, params)
-    log_debug("[AccordMgr][do_case] params:{}, data:{}", params, body)
+function AccordMgr:run_robot_case(url, body, params)
+    log_debug("[AccordMgr][run_robot_case] params:{}, data:{}", params, body)
     local open_id = params.open_id
     local thread_name = self:load_worker(open_id, true)
     if thread_name then
@@ -227,8 +288,8 @@ function AccordMgr:do_case(url, body, params)
 end
 
 -- 停止用例
-function AccordMgr:do_stop(url, body, params)
-    log_debug("[AccordMgr][do_stop] body:{}", body)
+function AccordMgr:do_robot_stop(url, body, params)
+    log_debug("[AccordMgr][do_robot_stop] body:{}", body)
     local open_id = params.open_id
     local thread_name = self:load_worker(open_id, false)
     if thread_name then
@@ -242,25 +303,160 @@ function AccordMgr:do_stop(url, body, params)
 end
 
 -- 保存用例
-function AccordMgr:do_cases(url, body, params)
-    log_debug("[AccordMgr][do_cases] params:{}", params)
-    local file = iopen("./cases/" .. params.name .. ".json", "wb")
-    if file then
-        scheduler:broadcast("update_case", body)
-        self.cases[params.name] = body
-        file:write(body)
-        file:close()
+function AccordMgr:do_robot_case(url, body, params)
+    log_debug("[AccordMgr][do_robot_case] params:{}", params)
+    local name = safe_name(params.name)
+    if not name then
+        return { code = -1, msg = "invalid case name" }
     end
+    ensure_dir(ROBOT_CASE_DIR)
+    local file = iopen(ROBOT_CASE_DIR .. name .. ".json", "wb")
+    if not file then
+        return { code = -1, msg = "open case file failed" }
+    end
+    scheduler:broadcast("update_case", body)
+    self.robot_cases[name] = body
+    file:write(body)
+    file:close()
     return { code = 0, msg = "success" }
 end
 
 -- 删除用例
-function AccordMgr:del_cases(url, body, params)
-    log_debug("[AccordMgr][del_cases] params:{}", params)
-    self.cases[params.name] = nil
-    scheduler:broadcast("delete_case", params.name)
-    fremove("./cases/" .. params.name .. ".json")
+function AccordMgr:del_robot_case(url, body, params)
+    log_debug("[AccordMgr][del_robot_case] params:{}", params)
+    local name = safe_name(params.name)
+    if not name then
+        return { code = -1, msg = "invalid case name" }
+    end
+    self.robot_cases[name] = nil
+    scheduler:broadcast("delete_case", name)
+    fremove(ROBOT_CASE_DIR .. name .. ".json")
     return { code = 0, msg = "success" }
+end
+
+-- GOAP 编辑器接口
+----------------------------------------------------------------------
+-- 扫描 data/goaps，缓存全部工程原文（与 robot 用例一致：{ 名称 = json原文 }）
+function AccordMgr:load_goap_cases()
+    self.goap_cases = {}
+    ensure_dir(GOAP_CASE_DIR)
+    local cur_dirs = stdfs.dir(GOAP_CASE_DIR)
+    if not cur_dirs then return end
+    for _, file in pairs(cur_dirs) do
+        if file.type == "regular" and file.name:sub(-5) == ".json" then
+            local text = read_file(file.name)
+            if text then
+                self.goap_cases[fstem(file.name)] = text
+            end
+        end
+    end
+end
+
+-- 编辑器页面（与 robot 编辑器同机部署）
+function AccordMgr:on_goap_page(url, body, params)
+    local html = read_file("../tools/goapeditor/editor.html")
+    if not html then
+        return "<html><head><meta charset=\"utf-8\"></head><body>goap editor not found</body></html>"
+    end
+    return html
+end
+
+-- 用例名称列表（正文由前端按需 GET /goap/case?name= 拉取）
+function AccordMgr:on_goap_cases(url, body, params)
+    local names = {}
+    for name in pairs(self.goap_cases) do
+        names[#names + 1] = name
+    end
+    table.sort(names)
+    return { code = 0, msg = names }
+end
+
+-- 读取单个工程：从文件读原文（清单未命中时的兜底）
+function AccordMgr:on_goap_case(url, body, params)
+    local name = safe_name(params.name)
+    if not name then
+        return { code = -1, msg = "invalid case name" }
+    end
+    local text = self.goap_cases[name] or read_file(GOAP_CASE_DIR .. name .. ".json")
+    if not text then
+        return { code = -1, msg = "case not found: " .. name }
+    end
+    return { code = 0, msg = text }
+end
+
+-- 脚本钩子注册表 + 当前加载状态
+function AccordMgr:on_goap_scripts(url, body, params)
+    local summary = goap_mgr:summary()
+    return {
+        code = 0,
+        msg = {
+            scripts = summary.scripts,
+            loaded = summary.loaded,
+            diagnostics = summary.diagnostics,
+        },
+    }
+end
+
+function AccordMgr:on_goap_summary(url, body, params)
+    return { code = 0, msg = goap_mgr:summary() }
+end
+
+-- 保存单个工程：body 为编辑器导出的 JSON 原文（text/plain），直接落盘
+function AccordMgr:do_goap_case(url, body, params)
+    local name = safe_name(params.name)
+    if not name then
+        return { code = -1, msg = "invalid case name" }
+    end
+    if type(body) ~= "string" or body == "" then
+        return { code = -1, msg = "config body required (Content-Type: text/plain)" }
+    end
+    ensure_dir(GOAP_CASE_DIR)
+    local file = iopen(GOAP_CASE_DIR .. name .. ".json", "wb")
+    if not file then
+        return { code = -1, msg = "open goap case file failed" }
+    end
+    file:write(body)
+    file:close()
+    self.goap_cases[name] = body
+    log_debug("[AccordMgr][do_goap_case] saved:{} size:{}", name, #body)
+    return { code = 0, msg = "success" }
+end
+
+function AccordMgr:del_goap_case(url, body, params)
+    local name = safe_name(params.name)
+    if not name then
+        return { code = -1, msg = "invalid case name" }
+    end
+    self.goap_cases[name] = nil
+    fremove(GOAP_CASE_DIR .. name .. ".json")
+    return { code = 0, msg = "success" }
+end
+
+-- 只加载配置到管理器（不求解），返回配置摘要
+function AccordMgr:do_goap_load(url, body, params)
+    if type(body) ~= "table" then return { code = -1, msg = "invalid body" } end
+    local ok, err = goap_mgr:load(body.config or body)
+    if not ok then return { code = -1, msg = tostring(err) } end
+    return { code = 0, msg = "success", data = goap_mgr:summary() }
+end
+
+-- 求解：body = { config, goal, opts }；每次按编辑器当前配置重新 load 后调用 run
+function AccordMgr:do_goap_plan(url, body, params)
+    if type(body) ~= "table" then return { code = -1, msg = "invalid body" } end
+    local config = body.config
+    local opts = body.opts or {}
+    local goal = body.goal or opts.goal
+    if not config then return { code = -1, msg = "config required" } end
+    if not goal then return { code = -1, msg = "goal required" } end
+    local ok, err = goap_mgr:load(config)
+    if not ok then return { code = -1, msg = tostring(err) } end
+    local pok, res = pcall(goap_mgr.run, goap_mgr, goal, opts)
+    if not pok then return { code = -1, msg = "plan failed: " .. tostring(res) } end
+    return {
+        code = res.ok and 0 or -1,
+        msg = res.ok and "success" or (res.error or "no plan found"),
+        data = res,
+    }
 end
 
 quanta.accord_mgr = AccordMgr()

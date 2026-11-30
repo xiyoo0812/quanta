@@ -42,14 +42,15 @@ quanta.startup(function()
         ws          = { enable = true, path = "test/network/ws_test.lua" },
         http        = { enable = true, path = "test/network/http_test.lua" },
         --feature
+        rpc         = { enable = true, path = "test/feature/rpc_test.lua" },
         lock        = { enable = true, path = "test/feature/lock_test.lua" },
+        goap        = { enable = true, path = "test/feature/goap_test.lua" },
+        trace       = { enable = true, path = "test/feature/trace_test.lua" },
         detour      = { enable = true, path = "test/feature/detour_test.lua" },
         worker      = { enable = true, path = "test/feature/worker_test.lua" },
         profile     = { enable = true, path = "test/feature/profile_test.lua" },
         protobuf    = { enable = true, path = "test/feature/protobuf_test.lua" },
         ip          = { enable = true, path = "test/feature/ip_test.lua", addr = "./data/ip2region_v4.xdb" },
-        rpc         = { enable = true, path = "test/feature/rpc_test.lua" },
-        trace       = { enable = true, path = "test/feature/trace_test.lua" },
         --config
         csv         = { enable = true, path = "test/config/csv_test.lua" },
         xml         = { enable = true, path = "test/config/xml_test.lua" },
@@ -65,7 +66,7 @@ quanta.startup(function()
     }
 
     --单模块测试配置
-    local MODULE_TEST_CASE = { name = "rpc", enable = true }
+    local MODULE_TEST_CASE = { name = "goap", enable = true }
 
     --测试套件配置
     local TestSuite = import("test/suite.lua")

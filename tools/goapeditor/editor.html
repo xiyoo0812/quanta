@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>GOAP 编辑器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#1e1e1e;color:#ccc}
+button,input,select,textarea{font-family:inherit;font-size:12px}
+#toolbar{height:46px;background:#252526;display:flex;align-items:center;padding:0 10px;gap:6px;border-bottom:1px solid #3e3e42;flex-shrink:0;flex-wrap:nowrap;overflow-x:auto}
+#toolbar button{background:#0e639c;color:#fff;border:none;padding:5px 10px;border-radius:3px;cursor:pointer;white-space:nowrap;flex-shrink:0}
+#toolbar button:hover{background:#1177bb}
+#toolbar button.gray{background:#3e3e42;color:#ccc}
+#toolbar button.gray:hover{background:#4e4e57}
+#toolbar button.gray:disabled{opacity:.4;cursor:not-allowed}
+#toolbar button.del{background:#7a2a24;color:#fff}
+#toolbar button.del:hover{background:#a1260d}
+#toolbar button.run{background:#2ea043;font-weight:600}
+#toolbar button.run:hover{background:#3fb950}
+#toolbar .sep{width:1px;height:22px;background:#464647;margin:0 3px;flex-shrink:0}
+#toolbar label{color:#999;font-size:12px;white-space:nowrap;flex-shrink:0}
+#toolbar input,#toolbar select{background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:4px 6px;flex-shrink:0}
+#toolbar #case-name{width:120px}
+#toolbar #case-group{width:110px}
+#toolbar #ctx-label{color:#9cdcfe;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
+#conn{font-size:11px;color:#888;white-space:nowrap;flex-shrink:0}
+#conn.on{color:#4caf50}
+#conn.off{color:#e2574c}
+#main{flex:1;display:flex;overflow:hidden;min-height:0}
+#left{width:242px;background:#252526;border-right:1px solid #3e3e42;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+#center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+#props{width:300px;background:#252526;border-left:1px solid #3e3e42;overflow-y:auto;flex-shrink:0}
+.panel-title{padding:8px 10px;color:#9cdcfe;font-size:12px;border-bottom:1px solid #3e3e42;flex-shrink:0}
+.palette{padding:6px;display:grid;grid-template-columns:1fr 1fr;gap:4px;border-bottom:1px solid #3e3e42;flex-shrink:0}
+.palette button{background:#3e3e42;color:#ccc;border:1px solid #555;border-radius:3px;padding:5px 4px;cursor:pointer;font-size:11px}
+.palette button:hover:not(:disabled){background:#0e639c;color:#fff}
+.palette button:disabled{opacity:.38;cursor:not-allowed}
+.palette button.wide{grid-column:1/-1}
+/* 抽屉 */
+.drawer{display:flex;flex-direction:column;border-bottom:1px solid #3e3e42;min-height:0;flex:0 0 auto}
+.drawer.open{flex:1 1 auto;min-height:96px}
+.drawer-head{display:flex;align-items:center;gap:6px;padding:7px 8px;cursor:pointer;background:#2a2a2b;user-select:none;flex-shrink:0}
+.drawer-head:hover{background:#333335}
+.drawer-head .chev{color:#888;font-size:10px;transition:transform .15s;width:10px;flex-shrink:0}
+.drawer.open .drawer-head .chev{transform:rotate(90deg)}
+.drawer-head .title{color:#9cdcfe;font-size:12px;flex:1;white-space:nowrap}
+.drawer-head .cnt{color:#777;font-size:11px}
+.drawer-head .add{background:#0e639c;color:#fff;border:none;border-radius:3px;width:20px;height:20px;line-height:1;cursor:pointer;font-size:13px;flex-shrink:0;padding:0}
+.drawer-head .add:hover{background:#1177bb}
+.drawer-head .add:disabled{opacity:.35;cursor:not-allowed}
+.drawer-body{display:none;overflow-y:auto;overflow-x:hidden;padding:4px 6px;flex:1;min-height:0}
+.drawer.open .drawer-body{display:block}
+.list-item{padding:5px 7px;border-radius:3px;cursor:pointer;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.list-item:hover{background:#2d2d30}
+.list-item.selected{background:#0e639c;color:#fff}
+.list-item .lt{color:#888;font-size:10px;flex-shrink:0}
+.list-item.selected .lt{color:#cde}
+.list-empty{color:#777;padding:8px;font-size:11px;line-height:1.6}
+/* 画布 */
+#canvas-wrap{flex:1;overflow:auto;background:#181818;position:relative;min-height:0}
+#canvas{display:block;background:#181818}
+.node{cursor:move}
+.node text{pointer-events:none;font-size:12px;font-family:'Segoe UI',sans-serif}
+.node .sub{font-size:10px;font-family:Consolas,monospace}
+.edge{fill:none;stroke-width:1.5}
+#result-panel{height:196px;background:#1b1b1c;border-top:1px solid #3e3e42;display:flex;flex-direction:column;flex-shrink:0}
+#result-tabs{display:flex;gap:2px;padding:3px 8px;background:#252526;border-bottom:1px solid #2a2a2c;flex-shrink:0}
+.tab{background:none;border:none;color:#999;padding:3px 10px;cursor:pointer;font-size:11px;border-radius:3px}
+.tab.active{background:#0e639c;color:#fff}
+#result-body{flex:1;overflow:auto;padding:8px 10px;font-size:12px;line-height:1.6}
+#props .empty{color:#777;padding:16px 12px;line-height:1.8}
+.prop-section{padding:8px 10px;border-bottom:1px solid #333}
+.prop-section h4{color:#9cdcfe;font-size:12px;font-weight:500;margin-bottom:6px}
+.prop-row{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.prop-row label{width:92px;color:#aaa;font-size:11px;flex-shrink:0}
+.prop-row input,.prop-row select,.prop-row textarea{flex:1;min-width:0;background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:4px 6px}
+.kv-row{display:flex;gap:4px;margin-bottom:4px;align-items:center}
+.kv-row select,.kv-row input{background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:3px 5px;min-width:0}
+.kv-row .k{flex:1.25}
+.kv-row .t{width:60px;flex-shrink:0}
+.kv-row .t.badge{color:#9cdcfe;font-family:Consolas,monospace;font-size:10px;padding-left:4px}
+.kv-row .v{flex:1}
+.kv-row button{background:#3e3e42;color:#ccc;border:none;border-radius:3px;width:20px;height:22px;cursor:pointer;flex-shrink:0;padding:0}
+.kv-row button:hover{background:#c93c37;color:#fff}
+.kv-row .del-tag{flex:1;color:#e3b341;font-family:Consolas,monospace;font-size:11px;padding-left:4px}
+.kv-row button.restore{background:#0e639c}
+.kv-row button.restore:hover{background:#1177bb}
+.kv-add{background:#0e639c;color:#fff;border:none;border-radius:3px;padding:3px 8px;cursor:pointer;font-size:11px;margin-top:3px}
+.plan-step{display:flex;gap:10px;align-items:center;padding:4px 8px;margin-bottom:4px;background:#252526;border-left:2px solid #ba7517;border-radius:3px}
+.plan-step .idx{color:#888;width:20px}
+.plan-step .nm{color:#9cdcfe;min-width:130px}
+.plan-step .rp{color:#e3b341}
+.plan-step .cost{color:#aaa}
+.delta-line{font-family:Consolas,monospace;font-size:11px;color:#bbb}
+.delta-line b{color:#9cdcfe;font-weight:500}
+.bad{color:#e2574c}.good{color:#4caf50}.muted{color:#888}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0e639c;color:#fff;padding:8px 18px;border-radius:4px;display:none;z-index:3000;max-width:520px;font-size:12px}
+/* 弹窗 */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:1000}
+.modal{background:#252526;border:1px solid #464647;border-radius:8px;width:620px;max-width:92vw;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.4)}
+.modal-head{padding:11px 15px;border-bottom:1px solid #3e3e42;display:flex;justify-content:space-between;align-items:center}
+.modal-head h3{color:#ccc;font-size:14px;font-weight:500}
+.modal-head .close{background:none;border:none;color:#999;cursor:pointer;font-size:18px;padding:0 4px}
+.modal-body{padding:12px 15px;overflow-y:auto;overflow-x:hidden;flex:1}
+.modal-foot{padding:10px 15px;border-top:1px solid #3e3e42;display:flex;justify-content:flex-end;gap:8px}
+.modal-foot button{padding:6px 16px;border-radius:3px;border:none;cursor:pointer;font-size:12px}
+.modal-foot .primary{background:#0e639c;color:#fff}
+.modal-foot .primary:hover{background:#1177bb}
+.modal-foot .secondary{background:#3e3e42;color:#ccc;border:1px solid #555}
+.modal-foot .danger{background:#a1260d;color:#fff}
+.picker-row{display:flex;align-items:center;gap:8px;padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid #2a2a2c;font-size:12px;color:#888}
+.picker-row select{background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:4px 6px}
+.case-list{display:flex;flex-direction:column;gap:2px}
+.case-item{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:4px;cursor:pointer}
+.case-item:hover{background:#2d2d30}
+.case-item .case-name{flex:1;color:#9cdcfe;font-size:12px}
+.case-item .case-group-tag{color:#888;font-size:10px;margin-left:8px;border:1px solid #464647;border-radius:8px;padding:0 6px}
+.case-item .del-btn{background:none;border:none;color:#777;cursor:pointer;font-size:15px;padding:0 4px}
+.case-item .del-btn:hover{color:#e2574c}
+.case-empty{color:#777;padding:14px;font-size:12px}
+#new-group-wrap input{width:100%;background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:6px 8px;margin-top:6px}
+</style>
+</head>
+<body>
+<div id="toolbar">
+  <label>用例分组</label><select id="case-group" onchange="setCaseGroup(this.value)"></select>
+  <button class="gray" onclick="addGroup()">新增分组</button>
+  <div class="sep"></div>
+  <label>用例名称</label><input id="case-name" type="text" value="case1">
+  <button class="gray" onclick="openCaseFile()">打开</button>
+  <button class="gray" onclick="saveCase()">保存</button>
+  <button class="gray" onclick="newCase()">新建</button>
+  <button class="gray" onclick="refreshAll()">刷新</button>
+  <button class="del" onclick="deleteCurrentCase()">删除</button>
+  <div class="sep"></div>
+  <span id="ctx-label"></span>
+  <button class="run" onclick="solve()">求解</button>
+  <div class="sep"></div>
+  <button class="gray" onclick="zoomStep(-1)">−</button>
+  <button class="gray" onclick="zoomSet(1)">100%</button>
+  <button class="gray" onclick="zoomStep(1)">+</button>
+  <span id="zoom-rate" style="color:#888;font-size:11px;width:36px;text-align:center">100%</span>
+  <div class="sep"></div>
+  <span id="conn">● 未连接</span>
+</div>
+<div id="main">
+  <div id="left"></div>
+  <div id="center">
+    <div id="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"><g id="viewport"></g></svg></div>
+    <div id="result-panel">
+      <div id="result-tabs">
+        <button class="tab active" data-tab="plan" onclick="switchTab('plan')">计划步骤</button>
+        <button class="tab" data-tab="trace" onclick="switchTab('trace')">世界变化</button>
+        <button class="tab" data-tab="diag" onclick="switchTab('diag')">诊断统计</button>
+        <button class="tab" data-tab="log" onclick="switchTab('log')">日志</button>
+      </div>
+      <div id="result-body"></div>
+    </div>
+  </div>
+  <div id="props"><div class="empty" id="prop-empty">点击画布节点或左侧列表编辑属性<br>拖拽节点调整位置，Delete 删除</div><div id="prop-content"></div></div>
+</div>
+<div id="toast"></div>
+<script>
+/* ============================================================
+ * 基础常量与示例工程
+ * 场景 / 目标均为单例：config.scenes、config.goals 最多各 1 个
+ * ============================================================ */
+const NODE_W = 148, NODE_H = 52, MARGIN = 320;
+const KV_FIELDS = ['preconditions', 'effects', 'produce', 'input', 'consume'];
+const HOOK_FIELDS = ['can_run', 'on_start', 'on_update', 'on_stop', '_check'];
+const GOAL_HOOKS = ['on_achieved', 'on_failed'];
+const ACCORD_ORIGIN = 'http://127.0.0.1:10401';   // 与 bin/goap.bat / bin/robot.bat 一致，写死不配置
+// 通过 /goap 打开时同源，走相对路径；否则固定本机 accord
+const API_BASE = (location.protocol === 'http:' && location.pathname.indexOf('/goap') >= 0)
+  ? '' : ACCORD_ORIGIN;
+
+const CRAFT_CONFIG = {
+  schema: 1, name: 'craft', group: 'example',
+  facts: {
+    gold: { type: 'number', init: 30, desc: '金币' },
+    days_left: { type: 'number', init: 5, desc: '剩余天数' },
+    wood: { type: 'number', init: 0, desc: '木材' },
+    iron_ore: { type: 'number', init: 0, desc: '铁矿' },
+    iron: { type: 'number', init: 0, desc: '铁锭' },
+    has_knife: { type: 'bool', init: false, desc: '持有小刀' },
+    monster_dead: { type: 'bool', init: false, desc: '怪物已击杀' }
+  },
+  actions: [
+    { name: 'buy_knife', cost: 1, preconditions: {}, effects: { has_knife: true }, produce: {}, input: {}, consume: { gold: 20 }, hooks: {} },
+    { name: 'craft_knife', cost: 1, preconditions: { wood: 2, iron: 3 }, effects: { has_knife: true }, produce: {}, input: {}, consume: { gold: 1, days_left: 1 }, hooks: {} },
+    { name: 'gather_wood', cost: 1, preconditions: {}, effects: {}, produce: { wood: 3 }, input: {}, consume: { gold: 1, days_left: 1 }, hooks: {} },
+    { name: 'buy_wood', cost: 1, preconditions: {}, effects: {}, produce: { wood: 1 }, input: {}, consume: { gold: 3 }, hooks: {} },
+    { name: 'mine_iron_ore', cost: 1, preconditions: {}, effects: {}, produce: { iron_ore: 4 }, input: {}, consume: { gold: 1, days_left: 1 }, hooks: {} },
+    { name: 'refine_iron', cost: 1, preconditions: {}, effects: {}, produce: { iron: 1 }, input: { iron_ore: 5 }, consume: { gold: 1, days_left: 1 }, hooks: {} },
+    { name: 'buy_iron', cost: 1, preconditions: {}, effects: {}, produce: { iron: 1 }, input: {}, consume: { gold: 5 }, hooks: {} },
+    { name: 'kill_monster', cost: 1, preconditions: { has_knife: true }, effects: { monster_dead: true }, produce: {}, input: {}, consume: {}, hooks: {} }
+  ],
+  goals: [
+    { name: 'kill_monster', priority: 10, enabled: true, desired: { monster_dead: true }, budget: {}, min_runtime: 0, hooks: {} }
+  ],
+  scenes: [
+    { name: 'rich', world: { gold: 30, days_left: 5 }, budget: { gold: 30, days_left: 5 }, goal: 'kill_monster' }
+  ],
+  default_scene: 'rich',
+  planner: { max_expand: 500 },
+  layout: {}
+};
+
+const state = {
+  config: JSON.parse(JSON.stringify(CRAFT_CONFIG)),
+  selected: null,
+  scene: 'rich',
+  goal: 'kill_monster',
+  zoom: 1,
+  extent: null,
+  result: null,
+  tab: 'plan',
+  logs: [],
+  scripts: [],
+  cases: [],          // 服务器用例：[{ name, content, data, group }]，启动时全量预载
+  caseName: 'craft',
+  caseGroup: 'example',
+  pickerGroup: '',
+  drawers: { fact: true, goal: true, scene: true }
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const jsq = s => esc(JSON.stringify(String(s)));
+const clone = o => JSON.parse(JSON.stringify(o));
+
+function toast(msg, bad) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.style.background = bad ? '#c93c37' : '#0e639c';
+  t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.style.display = 'none', 2600);
+}
+function log(msg, bad) {
+  const line = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  state.logs.push({ text: line, bad: !!bad });
+  if (state.logs.length > 200) state.logs.shift();
+  if (state.tab === 'log') renderResult();
+}
+
+/* ============================================================
+ * 服务器接口：与 robot 编辑器一致，全部走 accord（127.0.0.1:10401）
+ * ============================================================ */
+function apiUrl(path) { return API_BASE + path; }
+async function api(path, options) {
+  const res = await fetch(apiUrl(path), options);
+  if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + res.statusText);
+  return res.json();
+}
+function setConn(on) {
+  const el = $('conn');
+  el.textContent = on ? '● 已连接' : '● 未连接';
+  el.className = on ? 'on' : 'off';
+}
+
+/* ============================================================
+ * 数据模型
+ * ============================================================ */
+function sceneObj() { return state.config.scenes[0] || null; }
+function goalObj() { return state.config.goals[0] || null; }
+
+function nodeId(type, name) { return type + ':' + name; }
+function findNode(id) {
+  if (!id) return null;
+  const idx = id.indexOf(':');
+  const type = id.slice(0, idx), name = id.slice(idx + 1);
+  const cfg = state.config;
+  if (type === 'action') return { type, obj: cfg.actions.find(a => a.name === name) };
+  if (type === 'goal') return { type, obj: cfg.goals.find(g => g.name === name) };
+  if (type === 'scene') return { type, obj: cfg.scenes.find(s => s.name === name) };
+  if (type === 'fact') return { type, obj: cfg.facts[name], key: name };
+  return null;
+}
+function allNodes() {
+  const list = [];
+  const sc = sceneObj(); if (sc) list.push({ id: nodeId('scene', sc.name), type: 'scene', name: sc.name });
+  const g = goalObj(); if (g) list.push({ id: nodeId('goal', g.name), type: 'goal', name: g.name });
+  state.config.actions.forEach(a => list.push({ id: nodeId('action', a.name), type: 'action', name: a.name }));
+  Object.keys(state.config.facts).forEach(k => list.push({ id: nodeId('fact', k), type: 'fact', name: k }));
+  return list;
+}
+
+function autoLayout() {
+  const layout = {};
+  let ai = 0, fi = 0;
+  const sc = sceneObj(), g = goalObj();
+  if (sc) layout[nodeId('scene', sc.name)] = { x: 30, y: 40 };
+  if (g) layout[nodeId('goal', g.name)] = { x: 30, y: sc ? 150 : 40 };
+  state.config.actions.forEach(a => {
+    layout[nodeId('action', a.name)] = { x: 270 + (ai % 3) * 174, y: 40 + Math.floor(ai / 3) * 96 };
+    ai++;
+  });
+  Object.keys(state.config.facts).forEach(k => {
+    layout[nodeId('fact', k)] = { x: 860, y: 40 + fi++ * 70 };
+  });
+  state.config.layout = layout;
+}
+function ensureLayout() {
+  const layout = state.config.layout;
+  let fy = 40;
+  Object.keys(layout).forEach(k => { if (k.startsWith('fact:')) fy = Math.max(fy, layout[k].y + 70); });
+  allNodes().forEach(n => {
+    if (!layout[n.id]) {
+      if (n.type === 'fact') layout[n.id] = { x: 860, y: fy };
+      else if (n.type === 'scene') layout[n.id] = { x: 30, y: 40 };
+      else if (n.type === 'goal') layout[n.id] = { x: 30, y: 150 };
+      else layout[n.id] = { x: 270, y: 40 + Math.floor(Object.keys(layout).length % 6) * 96 };
+      if (n.type === 'fact') fy += 70;
+    }
+  });
+}
+
+function normalize(cfg) {
+  cfg.schema = cfg.schema || 1;
+  cfg.name = cfg.name || 'untitled';
+  cfg.group = cfg.group || 'default';
+  cfg.facts = cfg.facts || {};
+  cfg.actions = cfg.actions || [];
+  cfg.goals = cfg.goals || [];
+  cfg.scenes = cfg.scenes || [];
+  cfg.layout = cfg.layout || {};
+  cfg.planner = cfg.planner || { max_expand: 500 };
+  // 场景 / 目标单例：多余条目丢弃并记录
+  if (cfg.scenes.length > 1) {
+    log(`配置含 ${cfg.scenes.length} 个场景，编辑器只保留第一个「${cfg.scenes[0].name}」`, true);
+    cfg.scenes = [cfg.scenes[0]];
+  }
+  if (cfg.goals.length > 1) {
+    log(`配置含 ${cfg.goals.length} 个目标，编辑器只保留第一个「${cfg.goals[0].name}」`, true);
+    cfg.goals = [cfg.goals[0]];
+  }
+  if (!cfg.scenes.length) cfg.scenes.push({ name: 'default', world: {}, budget: {} });
+  cfg.actions.forEach(a => {
+    a.cost = a.cost == null ? 1 : a.cost;
+    a.hooks = a.hooks || {};
+    KV_FIELDS.forEach(f => a[f] = a[f] || {});
+  });
+  cfg.goals.forEach(g => {
+    g.priority = g.priority || 0;
+    g.enabled = g.enabled !== false;
+    g.desired = g.desired || {};
+    g.budget = g.budget || {};
+    g.min_runtime = g.min_runtime || 0;
+    g.hooks = g.hooks || {};
+  });
+  cfg.scenes.forEach(s => { s.world = s.world || {}; s.budget = s.budget || {}; });
+  cfg.default_scene = cfg.scenes[0].name;
+  return cfg;
+}
+
+function buildConfig() {
+  const cfg = clone(state.config);
+  cfg.name = state.caseName || cfg.name;
+  cfg.group = state.caseGroup || 'default';
+  return normalize(cfg);
+}
+function applyConfig(cfg) {
+  state.config = normalize(clone(cfg));
+  ensureLayout();
+  state.selected = null;
+  state.result = null;
+  state.scene = state.config.scenes[0] ? state.config.scenes[0].name : '';
+  state.goal = state.config.goals[0] ? state.config.goals[0].name : '';
+  renderAll();
+}
+
+/* ============================================================
+ * 左侧：节点库 + 事实 / 目标 / 场景 三个抽屉
+ * ============================================================ */
+function renderToolbar() {
+  const sel = $('case-group');
+  const groups = collectGroups();
+  sel.innerHTML = groups.map(g => `<option value="${esc(g)}"${g === state.caseGroup ? ' selected' : ''}>${esc(g)}</option>`).join('');
+  if (document.activeElement !== $('case-name')) $('case-name').value = state.caseName;
+  const sc = sceneObj(), g = goalObj();
+  $('ctx-label').textContent = `场景 ${sc ? sc.name : '—'} / 目标 ${g ? g.name : '—'}`;
+  $('zoom-rate').textContent = Math.round(state.zoom * 100) + '%';
+}
+
+function drawerHtml(key, title, count, items, addAttr, addDisabled) {
+  const open = state.drawers[key] ? ' open' : '';
+  const addBtn = addAttr
+    ? `<button class="add" title="添加${title}" ${addDisabled ? 'disabled' : ''} onclick="event.stopPropagation();${addAttr}">＋</button>`
+    : '';
+  return `<div class="drawer${open}">
+    <div class="drawer-head" onclick="toggleDrawer('${key}')">
+      <span class="chev">▶</span><span class="title">${title}</span>
+      <span class="cnt">${count}</span>${addBtn}
+    </div>
+    <div class="drawer-body" data-drawer="${key}">${items || '<div class="list-empty">暂无</div>'}</div>
+  </div>`;
+}
+
+function renderLeft() {
+  const scrolls = {};
+  document.querySelectorAll('#left .drawer-body').forEach(b => { scrolls[b.dataset.drawer] = b.scrollTop; });
+
+  const cfg = state.config;
+  const hasGoal = !!goalObj(), hasScene = !!sceneObj();
+  const palette = `<div class="panel-title">节点库</div>
+    <div class="palette">
+      <button onclick="addNode('goal')" ${hasGoal ? 'disabled title="目标只能有一个"' : ''}>＋ 目标 Goal</button>
+      <button onclick="addNode('scene')" ${hasScene ? 'disabled title="场景只能有一个"' : ''}>＋ 场景 Scene</button>
+      <button onclick="addNode('action')">＋ 动作 Action</button>
+      <button onclick="addNode('fact')">＋ 事实 Fact</button>
+      <button class="wide" onclick="autoLayout();state.extent=null;renderAll()">自动布局</button>
+    </div>`;
+
+  const factItems = Object.keys(cfg.facts).map(k => {
+    const f = cfg.facts[k];
+    const sel = state.selected === nodeId('fact', k) ? ' selected' : '';
+    return `<div class="list-item${sel}" onclick="selectNode(${jsq(nodeId('fact', k))})">
+      <span>${esc(k)}</span><span class="lt">${esc(f.type)}</span></div>`;
+  }).join('');
+
+  const goalItems = cfg.goals.map(g => {
+    const sel = state.selected === nodeId('goal', g.name) ? ' selected' : '';
+    return `<div class="list-item${sel}" onclick="selectNode(${jsq(nodeId('goal', g.name))})">
+      <span>${esc(g.name)}</span><span class="lt">P${esc(g.priority)}</span></div>`;
+  }).join('');
+
+  const sceneItems = cfg.scenes.map(s => {
+    const sel = state.selected === nodeId('scene', s.name) ? ' selected' : '';
+    return `<div class="list-item${sel}" onclick="selectNode(${jsq(nodeId('scene', s.name))})">
+      <span>${esc(s.name)}</span><span class="lt">world ${Object.keys(s.world || {}).length}</span></div>`;
+  }).join('');
+
+  $('left').innerHTML = palette
+    + drawerHtml('fact', '事实字典', Object.keys(cfg.facts).length, factItems, "addNode('fact')", false)
+    + drawerHtml('goal', '目标', cfg.goals.length, goalItems, "addNode('goal')", hasGoal)
+    + drawerHtml('scene', '场景', cfg.scenes.length, sceneItems, "addNode('scene')", hasScene);
+
+  document.querySelectorAll('#left .drawer-body').forEach(b => {
+    if (scrolls[b.dataset.drawer]) b.scrollTop = scrolls[b.dataset.drawer];
+  });
+}
+function toggleDrawer(key) {
+  state.drawers[key] = !state.drawers[key];
+  renderLeft();
+}
+function expandDrawer(key) { state.drawers[key] = true; }
+
+/* ============================================================
+ * 画布渲染
+ * ============================================================ */
+function edges() {
+  const cfg = state.config, list = [];
+  const g = goalObj(), sc = sceneObj();
+  cfg.actions.forEach(a => {
+    const aid = nodeId('action', a.name);
+    const produced = Object.assign({}, a.effects || {}, a.produce || {});
+    if (g) Object.keys(g.desired || {}).forEach(k => {
+      if (produced[k] !== undefined) list.push({ from: aid, to: nodeId('goal', g.name), kind: 'goal' });
+    });
+    ['preconditions', 'input'].forEach(f => Object.keys(a[f] || {}).forEach(k => {
+      if (cfg.facts[k] !== undefined) list.push({ from: nodeId('fact', k), to: aid, kind: 'need' });
+    }));
+    Object.keys(a.consume || {}).forEach(k => {
+      if (cfg.facts[k] !== undefined) list.push({ from: nodeId('fact', k), to: aid, kind: 'cost' });
+    });
+  });
+  if (sc) {
+    Object.keys(sc.world || {}).forEach(k => {
+      if (cfg.facts[k] !== undefined) list.push({ from: nodeId('scene', sc.name), to: nodeId('fact', k), kind: 'init' });
+    });
+    if (g) list.push({ from: nodeId('scene', sc.name), to: nodeId('goal', g.name), kind: 'scene' });
+  }
+  return list;
+}
+
+function computeExtent() {
+  ensureLayout();
+  const layout = state.config.layout;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  allNodes().forEach(n => {
+    const p = layout[n.id]; if (!p) return;
+    minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+    maxX = Math.max(maxX, p.x + NODE_W); maxY = Math.max(maxY, p.y + NODE_H);
+  });
+  if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 900; maxY = 520; }
+  // 四周留出 MARGIN，向左/上可以继续拖，松手后画布再扩展
+  minX -= MARGIN; minY -= MARGIN; maxX += MARGIN; maxY += MARGIN;
+  const w = Math.max(1000, maxX - minX), h = Math.max(640, maxY - minY);
+  return { minX, minY, w, h };
+}
+
+function nodeSub(n, node) {
+  if (n.type === 'action') {
+    const bits = [];
+    KV_FIELDS.forEach(f => { const c = Object.keys(node.obj[f] || {}).length; if (c) bits.push(f.slice(0, 3) + ':' + c); });
+    return bits.join(' ') || 'cost ' + node.obj.cost;
+  }
+  if (n.type === 'goal') return 'P' + node.obj.priority + ' · ' + (Object.keys(node.obj.desired || {}).join(',') || '无期望');
+  if (n.type === 'scene') return 'world ' + Object.keys(node.obj.world || {}).length + ' · budget ' + Object.keys(node.obj.budget || {}).length;
+  return String(node.obj.type) + ' = ' + String(node.obj.init);
+}
+
+function renderCanvas() {
+  const svg = $('canvas'), vp = $('viewport');
+  if (!drag) state.extent = computeExtent();
+  const e = state.extent || computeExtent();
+  svg.setAttribute('viewBox', `${e.minX} ${e.minY} ${e.w} ${e.h}`);
+  svg.style.width = (e.w * state.zoom) + 'px';
+  svg.style.height = (e.h * state.zoom) + 'px';
+
+  const layout = state.config.layout;
+  const hit = new Set();
+  if (state.result && state.result.ok) {
+    state.result.plan.forEach(s => hit.add(nodeId('action', s.name)));
+    const g = goalObj();
+    if (g && g.name === state.result.goal) hit.add(nodeId('goal', g.name));
+  }
+  const hasHit = hit.size > 0;
+  const center = id => { const p = layout[id] || { x: 0, y: 0 }; return { x: p.x + NODE_W / 2, y: p.y + NODE_H / 2 }; };
+  let html = '';
+  edges().forEach(ed => {
+    const a = center(ed.from), b = center(ed.to);
+    const active = hasHit && (ed.kind === 'init' || ed.kind === 'scene' ? true : hit.has(ed.to));
+    let color = '#378ADD';
+    if (ed.kind === 'need') color = '#BA7517';
+    else if (ed.kind === 'cost') color = '#639922';
+    else if (ed.kind === 'init') color = '#9b7bd4';
+    else if (ed.kind === 'scene') color = '#5a8f7b';
+    const dash = ed.kind === 'goal' ? '' : 'stroke-dasharray="5 4"';
+    const op = hasHit && !active ? '0.2' : '0.8';
+    const mx = (a.x + b.x) / 2;
+    html += `<path class="edge" d="M ${a.x} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}" stroke="${color}" opacity="${op}" ${dash}/>`;
+  });
+  allNodes().forEach(n => {
+    const p = layout[n.id] || { x: 0, y: 0 };
+    const selected = state.selected === n.id;
+    const inHit = hit.has(n.id);
+    const op = hasHit && !inHit && !selected ? '0.4' : '1';
+    let fill = '#0C447C', stroke = selected ? '#EF9F27' : '#85B7EB';
+    if (n.type === 'goal') fill = '#085041';
+    if (n.type === 'fact') fill = '#3C3489';
+    if (n.type === 'scene') { fill = '#4a2f6b'; stroke = selected ? '#EF9F27' : '#c9a6f0'; }
+    if (inHit) stroke = '#EF9F27';
+    const node = findNode(n.id);
+    if (!node || !node.obj) return;
+    const sub = nodeSub(n, node);
+    const label = n.type === 'fact' ? 'Fact' : (n.type === 'goal' ? 'Goal' : (n.type === 'scene' ? 'Scene' : 'Action'));
+    html += `<g class="node" data-id="${esc(n.id)}" transform="translate(${p.x} ${p.y})" opacity="${op}">
+      <rect width="${NODE_W}" height="${NODE_H}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${selected || inHit ? 2.5 : 1.5}"/>
+      <text x="10" y="21" fill="#E6F1FB">${esc(label)}</text>
+      <text x="10" y="38" class="sub" fill="#B5D4F4">${esc(n.name.length > 20 ? n.name.slice(0, 19) + '…' : n.name)}</text>
+      <text x="10" y="49" class="sub" fill="#8ab">${esc(sub.length > 24 ? sub.slice(0, 23) + '…' : sub)}</text>
+    </g>`;
+  });
+  vp.innerHTML = html;
+}
+
+/* ============================================================
+ * 属性面板（键值表的 key 全部来自事实字典下拉）
+ * ============================================================ */
+function factTypeOf(key, value) {
+  const f = state.config.facts[key];
+  if (f && f.type) return f.type;
+  if (value === '$del') return 'del';
+  if (typeof value === 'number') return 'number';
+  if (typeof value === 'boolean') return 'bool';
+  return 'string';
+}
+function defaultValForFact(key) {
+  const t = factTypeOf(key);
+  return t === 'number' ? 0 : (t === 'bool' ? true : '');
+}
+function parseVal(type, raw) {
+  if (type === 'del') return '$del';
+  if (type === 'number') { const n = Number(raw); return isNaN(n) ? 0 : n; }
+  if (type === 'bool') return raw === 'true';
+  return String(raw);
+}
+
+function kvRow(field, key, value, opts) {
+  opts = opts || {};
+  const cfg = state.config;
+  const factKeys = Object.keys(cfg.facts);
+  const baseType = cfg.facts[key] ? cfg.facts[key].type : factTypeOf(key, value);
+  const isDel = value === '$del';
+  const keyOpts = factKeys.map(k => `<option value="${esc(k)}"${k === key ? ' selected' : ''}>${esc(k)}</option>`).join('');
+  const unknown = factKeys.includes(key) ? '' : `<option value="${esc(key)}" selected>${esc(key)} ⚠</option>`;
+
+  let typeCell;
+  if (opts.allowDel) {
+    typeCell = `<select class="t" data-kv-type="${field}" data-key="${esc(key)}">
+      <option value="value"${isDel ? '' : ' selected'}>${esc(baseType)}</option>
+      <option value="del"${isDel ? ' selected' : ''}>DEL</option>
+    </select>`;
+  } else {
+    typeCell = `<span class="t badge" title="类型来自事实字典">${esc(isDel ? 'DEL' : baseType)}</span>`;
+  }
+
+  let valCell;
+  if (isDel) {
+    valCell = `<span class="del-tag">$del</span><button class="restore" title="恢复赋值" data-kv-restore="${field}" data-key="${esc(key)}">↺</button>`;
+  } else if (opts.numeric || baseType === 'number') {
+    valCell = `<input class="v" type="number" value="${esc(value)}" data-kv-val="${field}" data-key="${esc(key)}">`;
+  } else if (baseType === 'bool') {
+    valCell = `<select class="v" data-kv-val="${field}" data-key="${esc(key)}">
+      <option value="true"${value === true ? ' selected' : ''}>true</option>
+      <option value="false"${value === false ? ' selected' : ''}>false</option></select>`;
+  } else {
+    valCell = `<input class="v" type="text" value="${esc(value)}" data-kv-val="${field}" data-key="${esc(key)}">`;
+  }
+
+  return `<div class="kv-row">
+    <select class="k" data-kv-key="${field}" data-key="${esc(key)}">${unknown}${keyOpts}</select>
+    ${typeCell}${valCell}
+    <button data-kv-del="${field}" data-key="${esc(key)}" title="删除">×</button>
+  </div>`;
+}
+function kvSection(field, obj, title, opts) {
+  const rows = Object.keys(obj || {}).map(k => kvRow(field, k, obj[k], opts)).join('');
+  return `<div class="prop-section"><h4>${title}</h4>${rows || '<div class="list-empty" style="padding:2px 0 6px">暂无</div>'}
+    <button class="kv-add" data-kv-add="${field}"${opts && opts.numeric ? ' data-kv-numeric="1"' : ''}${opts && opts.allowDel ? ' data-kv-effect="1"' : ''}>＋ 添加</button></div>`;
+}
+
+function renderProps() {
+  const box = $('prop-content'), empty = $('prop-empty');
+  const node = findNode(state.selected);
+  if (!node || !node.obj) { box.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  let html = '';
+
+  if (node.type === 'action') {
+    const a = node.obj;
+    html += `<div class="prop-section"><h4>动作 Action</h4>
+      <div class="prop-row"><label>name</label><input data-prop="name" value="${esc(a.name)}"></div>
+      <div class="prop-row"><label>cost</label><input type="number" data-prop="cost" value="${esc(a.cost)}"></div></div>`;
+    const titles = { preconditions: '前置条件 preconditions', effects: '效果 effects（精确赋值）', produce: '产出 produce（数量累加）', input: '投入 input（物品消耗）', consume: '预算消耗 consume' };
+    KV_FIELDS.forEach(f => html += kvSection(f, a[f], titles[f], { allowDel: f === 'effects', numeric: f === 'consume' || f === 'produce' || f === 'input' }));
+    html += `<div class="prop-section"><h4>脚本钩子（注册表 id）</h4>${HOOK_FIELDS.map(h => `<div class="prop-row"><label>${h}</label><input data-hook="${h}" value="${esc(a.hooks[h] || '')}" list="script-ids"></div>`).join('')}</div>`;
+  } else if (node.type === 'goal') {
+    const g = node.obj;
+    html += `<div class="prop-section"><h4>目标 Goal（唯一）</h4>
+      <div class="prop-row"><label>name</label><input data-prop="name" value="${esc(g.name)}"></div>
+      <div class="prop-row"><label>priority</label><input type="number" data-prop="priority" value="${esc(g.priority)}"></div>
+      <div class="prop-row"><label>enabled</label><select data-prop="enabled"><option value="true"${g.enabled ? ' selected' : ''}>true</option><option value="false"${!g.enabled ? ' selected' : ''}>false</option></select></div>
+      <div class="prop-row"><label>min_runtime</label><input type="number" data-prop="min_runtime" value="${esc(g.min_runtime)}"></div></div>`;
+    html += kvSection('desired', g.desired, '期望事实 desired（从事实字典选择）');
+    html += `<div class="prop-section"><h4>脚本钩子（注册表 id）</h4>${GOAL_HOOKS.map(h => `<div class="prop-row"><label>${h}</label><input data-hook="${h}" value="${esc(g.hooks[h] || '')}" list="script-ids"></div>`).join('')}</div>`;
+  } else if (node.type === 'scene') {
+    const s = node.obj;
+    html += `<div class="prop-section"><h4>场景 Scene（唯一）</h4>
+      <div class="prop-row"><label>name</label><input data-prop="name" value="${esc(s.name)}"></div>
+      <div class="prop-row"><label>所属目标</label><input value="${esc(goalObj() ? goalObj().name : '—')}" disabled></div></div>`;
+    html += kvSection('world', s.world, '世界初值 world（覆盖事实 init）');
+    html += kvSection('budget', s.budget, '预算 budget（数字）', { numeric: true });
+  } else {
+    const f = node.obj;
+    html += `<div class="prop-section"><h4>事实 Fact</h4>
+      <div class="prop-row"><label>key</label><input data-prop="key" value="${esc(node.key)}"></div>
+      <div class="prop-row"><label>type</label><select data-prop="type">${['number', 'bool', 'string'].map(t => `<option value="${t}"${t === f.type ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="prop-row"><label>init</label><input data-prop="init" value="${esc(f.init)}"></div>
+      <div class="prop-row"><label>desc</label><input data-prop="desc" value="${esc(f.desc || '')}"></div></div>`;
+  }
+  html += `<datalist id="script-ids">${state.scripts.map(s => `<option value="${esc(s)}"></option>`).join('')}</datalist>`;
+  box.innerHTML = html;
+}
+
+/* ============================================================
+ * 结果面板
+ * ============================================================ */
+function diffText(before, after) {
+  const keys = Array.from(new Set([...Object.keys(before || {}), ...Object.keys(after || {})])).sort();
+  return keys.map(k => {
+    const a = before ? before[k] : undefined, b = after ? after[k] : undefined;
+    if (String(a) === String(b)) return '';
+    return `${k}: ${a === undefined ? '∅' : a} → ${b === undefined ? '∅' : b}`;
+  }).filter(Boolean).join(' | ') || '(无变化)';
+}
+function renderResult() {
+  const box = $('result-body');
+  document.querySelectorAll('#result-tabs .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === state.tab));
+  if (state.tab === 'log') {
+    box.innerHTML = state.logs.map(l => `<div class="delta-line ${l.bad ? 'bad' : ''}">${esc(l.text)}</div>`).join('') || '<div class="muted">暂无日志</div>';
+    return;
+  }
+  const r = state.result;
+  if (!r) { box.innerHTML = '<div class="muted">点击「求解」调用 Lua 侧 planner，结果会显示在这里。</div>'; return; }
+  if (state.tab === 'plan') {
+    if (!r.ok) {
+      box.innerHTML = `<div class="bad">无解：${esc(r.error || 'no plan found')}</div>` + (r.hints || []).map(h => `<div class="delta-line">· ${esc(h)}</div>`).join('');
+      return;
+    }
+    box.innerHTML = `<div class="muted" style="margin-bottom:6px">目标 ${esc(r.goal)} · 场景 ${esc(r.scene)} · ${r.plan.length} 步</div>` +
+      r.plan.map((s, i) => `<div class="plan-step"><span class="idx">${i + 1}</span><span class="nm">${esc(s.name)}</span><span class="rp">× ${s.repeat_count}</span><span class="cost">cost ${s.cost}</span><span class="cost muted">${esc(Object.keys(s.consume || {}).map(k => k + '-' + s.consume[k]).join(', ') || '无消耗')}</span></div>`).join('') +
+      `<div class="delta-line" style="margin-top:6px">累计消耗 spent: <b>${esc(JSON.stringify(r.spent || {}))}</b></div>`;
+  } else if (state.tab === 'trace') {
+    if (!r.ok) { box.innerHTML = '<div class="muted">无有效计划</div>'; return; }
+    let prev = r.world_before || {};
+    let html = `<div class="delta-line">初始 world: <b>${esc(JSON.stringify(prev))}</b></div>`;
+    (r.trace || []).forEach(t => {
+      html += `<div class="delta-line">[${t.step}] <b>${esc(t.name)}</b> ×${t.repeat_count} → ${esc(diffText(prev, t.world_after))}</div>`;
+      prev = t.world_after;
+    });
+    box.innerHTML = html;
+  } else {
+    const ds = r.diagnostics || [];
+    box.innerHTML = `<div class="delta-line">ok=<b>${r.ok}</b> · expanded=<b>${r.expanded}</b> / max_expand=<b>${r.max_expand}</b> · scene=<b>${esc(r.scene)}</b></div>` +
+      (r.hints || []).map(h => `<div class="bad">· ${esc(h)}</div>`).join('') +
+      (ds.length ? '<div class="muted" style="margin-top:6px">配置静态校验：</div>' + ds.map(d => `<div class="delta-line">· [${esc(d.level)}] ${esc(d.msg)}</div>`).join('') : '<div class="good" style="margin-top:6px">配置静态校验：无告警</div>');
+  }
+}
+function switchTab(t) { state.tab = t; renderResult(); }
+function renderAll() { renderToolbar(); renderLeft(); renderCanvas(); renderProps(); renderResult(); }
+
+function selectNode(id, drawerKey) {
+  state.selected = id;
+  if (drawerKey) expandDrawer(drawerKey);
+  renderLeft();
+  renderCanvas();
+  renderProps();
+  if (drawerKey) setTimeout(() => {
+    const el = document.querySelector('#left .list-item.selected');
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }, 0);
+}
+
+/* ============================================================
+ * 属性编辑
+ * ============================================================ */
+function currentKV(field) {
+  const node = findNode(state.selected);
+  if (!node || !node.obj) return null;
+  if (node.type === 'action') { node.obj[field] = node.obj[field] || {}; return node.obj[field]; }
+  if (node.type === 'goal' && field === 'desired') { node.obj.desired = node.obj.desired || {}; return node.obj.desired; }
+  if (node.type === 'scene' && (field === 'world' || field === 'budget')) { node.obj[field] = node.obj[field] || {}; return node.obj[field]; }
+  return null;
+}
+
+function renameFact(oldKey, newKey) {
+  const cfg = state.config;
+  if (!newKey || oldKey === newKey || cfg.facts[newKey] !== undefined) return false;
+  cfg.facts[newKey] = cfg.facts[oldKey];
+  delete cfg.facts[oldKey];
+  const renameMap = obj => { if (obj && obj[oldKey] !== undefined) { obj[newKey] = obj[oldKey]; delete obj[oldKey]; } };
+  cfg.actions.forEach(a => KV_FIELDS.forEach(f => renameMap(a[f])));
+  cfg.goals.forEach(g => renameMap(g.desired));
+  cfg.scenes.forEach(s => { renameMap(s.world); renameMap(s.budget); });
+  if (cfg.layout[nodeId('fact', oldKey)]) {
+    cfg.layout[nodeId('fact', newKey)] = cfg.layout[nodeId('fact', oldKey)];
+    delete cfg.layout[nodeId('fact', oldKey)];
+  }
+  return true;
+}
+function renameNamed(type, oldName, newName) {
+  const cfg = state.config;
+  if (!newName || oldName === newName) return false;
+  if (cfg.actions.some(a => a.name === newName) || cfg.goals.some(g => g.name === newName) || cfg.scenes.some(s => s.name === newName)) return false;
+  cfg.layout[nodeId(type, newName)] = cfg.layout[nodeId(type, oldName)] || { x: 250, y: 40 };
+  delete cfg.layout[nodeId(type, oldName)];
+  cfg.scenes.forEach(s => { if (s.goal === oldName) s.goal = newName; });
+  if (type === 'goal' && state.goal === oldName) state.goal = newName;
+  if (type === 'scene') { if (state.scene === oldName) state.scene = newName; cfg.default_scene = newName; }
+  return true;
+}
+
+function addNode(type) {
+  const cfg = state.config;
+  let name, drawer;
+  if (type === 'fact') {
+    name = 'new_fact'; let i = 1;
+    while (cfg.facts[name]) name = 'new_fact' + i++;
+    cfg.facts[name] = { type: 'number', init: 0, desc: '' };
+    drawer = 'fact';
+  } else if (type === 'action') {
+    name = 'new_action'; let i = 1;
+    while (cfg.actions.some(a => a.name === name)) name = 'new_action' + i++;
+    cfg.actions.push({ name, cost: 1, preconditions: {}, effects: {}, produce: {}, input: {}, consume: {}, hooks: {} });
+  } else if (type === 'goal') {
+    if (goalObj()) { expandDrawer('goal'); selectNode(nodeId('goal', goalObj().name), 'goal'); toast('目标只能有一个'); return; }
+    name = 'new_goal'; let i = 1;
+    while (cfg.goals.some(g => g.name === name)) name = 'new_goal' + i++;
+    cfg.goals.push({ name, priority: 1, enabled: true, desired: {}, budget: {}, min_runtime: 0, hooks: {} });
+    if (sceneObj()) sceneObj().goal = name;
+    drawer = 'goal';
+  } else {
+    if (sceneObj()) { expandDrawer('scene'); selectNode(nodeId('scene', sceneObj().name), 'scene'); toast('场景只能有一个'); return; }
+    name = 'new_scene'; let i = 1;
+    while (cfg.scenes.some(s => s.name === name)) name = 'new_scene' + i++;
+    cfg.scenes.push({ name, world: {}, budget: {}, goal: goalObj() ? goalObj().name : '' });
+    drawer = 'scene';
+  }
+  ensureLayout();
+  if (type === 'goal') state.goal = name;
+  if (type === 'scene') { state.scene = name; cfg.default_scene = name; }
+  selectNode(nodeId(type, name), drawer);
+}
+
+function deleteSelected() {
+  const node = findNode(state.selected);
+  if (!node) return;
+  const cfg = state.config;
+  if (node.type === 'fact') delete cfg.facts[node.key];
+  else if (node.type === 'action') cfg.actions = cfg.actions.filter(a => a !== node.obj);
+  else if (node.type === 'goal') { cfg.goals = []; state.goal = ''; if (sceneObj()) sceneObj().goal = ''; }
+  else if (node.type === 'scene') { cfg.scenes = []; state.scene = ''; }
+  delete cfg.layout[state.selected];
+  state.selected = null;
+  state.result = null;
+  renderAll();
+}
+
+/* 属性面板事件 */
+$('prop-content').addEventListener('input', e => handleProp(e.target, false));
+$('prop-content').addEventListener('change', e => handleProp(e.target, true));
+$('prop-content').addEventListener('click', e => {
+  const el = e.target, d = el.dataset;
+  if (d.kvAdd) {
+    const kv = currentKV(d.kvAdd);
+    if (!kv) return;
+    const unused = Object.keys(state.config.facts).find(k => kv[k] === undefined);
+    if (unused === undefined) { toast('事实字典里的都用上了', true); return; }
+    const t = factTypeOf(unused);
+    kv[unused] = d.kvNumeric ? 0 : defaultValForFact(unused);
+    renderProps(); renderCanvas();
+    return;
+  }
+  if (d.kvDel) {
+    const kv = currentKV(d.kvDel);
+    if (kv) { delete kv[d.key]; renderProps(); renderCanvas(); }
+    return;
+  }
+  if (d.kvRestore) {
+    const kv = currentKV(d.kvRestore);
+    if (kv) { kv[d.key] = defaultValForFact(d.key); renderProps(); renderCanvas(); }
+  }
+});
+
+function handleProp(el, changed) {
+  const node = findNode(state.selected);
+  if (!node || !node.obj) return;
+  const d = el.dataset;
+
+  if (d.kvKey && changed) {
+    const kv = currentKV(d.kvKey);
+    if (!kv) return;
+    const newKey = el.value, oldKey = d.key;
+    if (newKey === oldKey) return;
+    if (kv[newKey] !== undefined) { toast('该事实已在列表中', true); renderProps(); return; }
+    kv[newKey] = kv[oldKey];
+    delete kv[oldKey];
+    renderProps(); renderCanvas();
+    return;
+  }
+  if (d.kvType && changed) {
+    const kv = currentKV(d.kvType);
+    if (!kv) return;
+    kv[d.key] = el.value === 'del' ? '$del' : defaultValForFact(d.key);
+    renderProps(); renderCanvas();
+    return;
+  }
+  if (d.kvVal) {
+    const kv = currentKV(d.kvVal);
+    if (!kv) return;
+    const numeric = el.closest('.kv-row') && el.type === 'number';
+    const type = numeric ? 'number' : factTypeOf(d.key, kv[d.key]);
+    kv[d.key] = parseVal(type, el.value);
+    renderCanvas();
+    return;
+  }
+  if (d.hook) { node.obj.hooks[d.hook] = el.value; return; }
+
+  if (!d.prop) return;
+  const key = d.prop, v = el.value;
+  if (node.type === 'fact') {
+    if (key === 'key') {
+      if (changed && v !== node.key) {
+        if (renameFact(node.key, v)) state.selected = nodeId('fact', v);
+        else toast('键名重复或为空', true);
+        renderAll();
+      }
+      return;
+    }
+    if (key === 'type') { node.obj.type = v; node.obj.init = defaultValForFact(node.key); renderProps(); renderAll(); return; }
+    if (key === 'init') node.obj.init = parseVal(node.obj.type, v);
+    else node.obj[key] = v;
+  } else {
+    if (key === 'name') {
+      if (changed && v !== node.obj.name) {
+        if (renameNamed(node.type, node.obj.name, v)) { node.obj.name = v; state.selected = nodeId(node.type, v); }
+        else toast('名称重复或为空', true);
+        renderAll();
+      }
+      return;
+    }
+    if (key === 'cost' || key === 'priority' || key === 'min_runtime') node.obj[key] = Number(v) || 0;
+    else if (key === 'enabled') node.obj[key] = v === 'true';
+    else node.obj[key] = v;
+  }
+  renderCanvas();
+}
+
+/* ============================================================
+ * 画布交互：拖拽 / 缩放 / 删除
+ * ============================================================ */
+let drag = null;
+$('canvas').addEventListener('mousedown', e => {
+  const g = e.target.closest('.node');
+  if (!g) { state.selected = null; renderLeft(); renderCanvas(); renderProps(); return; }
+  const id = g.dataset.id;
+  selectNode(id);
+  // 用屏幕像素换算世界坐标：viewBox 与元素尺寸同比，比例恒为 zoom，重排不抖动
+  drag = {
+    id,
+    startClient: { x: e.clientX, y: e.clientY },
+    origin: Object.assign({}, state.config.layout[id] || { x: 0, y: 0 }),
+    zoom: state.zoom
+  };
+  e.preventDefault();
+});
+window.addEventListener('mousemove', e => {
+  if (!drag) return;
+  state.config.layout[drag.id] = {
+    x: drag.origin.x + (e.clientX - drag.startClient.x) / drag.zoom,
+    y: drag.origin.y + (e.clientY - drag.startClient.y) / drag.zoom
+  };
+  renderCanvas();
+});
+window.addEventListener('mouseup', () => {
+  if (!drag) return;
+  const old = state.extent || computeExtent();
+  drag = null;
+  const next = computeExtent();
+  state.extent = next;
+  renderCanvas();
+  // 画布向左/上扩展时，同步滚动，保证节点留在松手时的屏幕位置
+  const wrap = $('canvas-wrap');
+  wrap.scrollLeft += (old.minX - next.minX) * state.zoom;
+  wrap.scrollTop += (old.minY - next.minY) * state.zoom;
+});
+window.addEventListener('keydown', e => {
+  if (e.key === 'Delete' && state.selected && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) deleteSelected();
+});
+$('canvas-wrap').addEventListener('wheel', e => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  zoomStep(e.deltaY < 0 ? 1 : -1);
+}, { passive: false });
+
+function zoomStep(dir) { zoomSet(state.zoom + dir * 0.1); }
+function zoomSet(v) {
+  const wrap = $('canvas-wrap');
+  const ratioX = wrap.scrollWidth > wrap.clientWidth ? (wrap.scrollLeft + wrap.clientWidth / 2) / wrap.scrollWidth : 0;
+  const ratioY = wrap.scrollHeight > wrap.clientHeight ? (wrap.scrollTop + wrap.clientHeight / 2) / wrap.scrollHeight : 0;
+  state.zoom = Math.min(2.5, Math.max(0.3, v));
+  renderCanvas();
+  if (ratioX) wrap.scrollLeft = ratioX * wrap.scrollWidth - wrap.clientWidth / 2;
+  if (ratioY) wrap.scrollTop = ratioY * wrap.scrollHeight - wrap.clientHeight / 2;
+}
+
+/* ============================================================
+ * 求解：Lua 侧 planner
+ * ============================================================ */
+async function solve() {
+  const cfg = buildConfig();
+  const g = goalObj(), sc = sceneObj();
+  if (!g) { toast('请先添加目标', true); return; }
+  if (!sc) { toast('请先添加场景', true); return; }
+  state.scene = sc.name;
+  state.goal = g.name;
+  const payload = { config: cfg, goal: g.name, opts: { scene: sc.name } };
+  log(`求解 goal=${g.name} scene=${sc.name}`);
+  try {
+    const r = await api('/goap/plan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    state.result = r.data || null;
+    if (!state.result) throw new Error(r.msg || 'empty response');
+    log(state.result.ok ? `求解成功：${state.result.plan.length} 步，expanded=${state.result.expanded}` : `无解：${state.result.error}`);
+    state.tab = 'plan';
+  } catch (err) {
+    log('求解失败：' + err.message, true);
+    toast('求解失败：' + err.message, true);
+    state.result = null;
+    state.tab = 'log';
+  }
+  renderToolbar();
+  renderCanvas();
+  renderResult();
+}
+
+/* ============================================================
+ * 服务器用例：分组 / 打开 / 保存 / 新建 / 删除 / 刷新
+ * ============================================================ */
+function collectGroups() {
+  // 启动/刷新时已预载全部用例正文，分组信息覆盖所有用例
+  const set = new Set(state.cases.map(c => c.group).filter(Boolean));
+  set.add(state.caseGroup || 'default');
+  return [...set].sort();
+}
+function setCaseGroup(v) {
+  state.caseGroup = v || 'default';
+  renderToolbar();
+}
+function addGroup() {
+  showModal('新增分组',
+    `<div id="new-group-wrap"><div class="muted">分组名称</div><input id="new-group-name" placeholder="例如 combat"></div>`,
+    `<button class="primary" onclick="confirmAddGroup()">确定</button><button class="secondary" onclick="closeModal()">取消</button>`,
+    420);
+  const input = $('new-group-name');
+  input.focus();
+  input.onkeydown = e => { if (e.key === 'Enter') confirmAddGroup(); };
+}
+function confirmAddGroup() {
+  const g = ($('new-group-name').value || '').trim();
+  if (!g) { toast('分组名称不能为空', true); return; }
+  closeModal();
+  state.caseGroup = g;
+  renderToolbar();
+  toast(`分组「${g}」已创建，保存用例后生效`);
+}
+
+async function refreshCases(startup, force) {
+  try {
+    const r = await api('/goap/cases');
+    // 服务端只回文件名列表：先出列表，再并发把所有用例正文拉一次（分组/内容据此就位）
+    const msg = r.msg;
+    const names = Array.isArray(msg) ? msg : Object.keys(msg || {});
+    const loaded = new Map(state.cases.map(c => [c.name, c]));
+    state.cases = names.map(name => {
+      const old = loaded.get(name);
+      // 未强制刷新时复用已解析内容；强制刷新则保留条目但重新拉正文
+      return (!force && old && old.data) ? old : (old || { name, content: null, data: null, group: '' });
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    renderToolbar();
+    await preloadAllCases(force);
+    renderToolbar();
+    setConn(true);
+    if (!startup) toast(`用例已刷新：${state.cases.length} 个`);
+    return true;
+  } catch (e) {
+    setConn(false);
+    log('拉取用例失败：' + e.message, true);
+    if (!startup) toast('拉取用例失败：' + e.message, true);
+    return false;
+  }
+}
+
+// 拉取单个用例正文写入缓存条目（失败只标记，不抛异常打断批量加载）
+async function fetchCaseInto(entry, force) {
+  if (!force && entry.data) return entry;
+  try {
+    const r = await api('/goap/case?name=' + encodeURIComponent(entry.name));
+    if (r.code !== 0) throw new Error(r.msg || 'load failed');
+    const raw = typeof r.msg === 'string' ? r.msg : JSON.stringify(r.msg);
+    const data = typeof r.msg === 'string' ? JSON.parse(r.msg) : r.msg;
+    entry.content = raw;
+    entry.data = data;
+    entry.group = (data && data.group) || 'default';
+    entry.loadFailed = false;
+  } catch (e) {
+    entry.loadFailed = true;
+    log(`用例 ${entry.name} 正文加载失败：${e.message}`, true);
+  }
+  return entry;
+}
+
+// 预载全部用例正文：并发上限 6，保证分组下拉与筛选对全部用例生效，而不是只对打开过的生效
+const PRELOAD_CONCURRENCY = 6;
+async function preloadAllCases(force) {
+  const pending = state.cases.filter(c => force || !c.data);
+  if (!pending.length) return 0;
+  let cursor = 0, done = 0;
+  const worker = async () => {
+    while (cursor < pending.length) {
+      await fetchCaseInto(pending[cursor++], force);
+      done++;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PRELOAD_CONCURRENCY, pending.length) }, worker));
+  return done;
+}
+async function refreshScripts() {
+  try {
+    const r = await api('/goap/scripts');
+    state.scripts = (r.msg && r.msg.scripts) || [];
+    setConn(true);
+    return true;
+  } catch (e) {
+    setConn(false);
+    return false;
+  }
+}
+async function refreshAll() {
+  await refreshCases(false, true);
+  await refreshScripts();
+  renderAll();
+}
+
+function openCaseFile() {
+  // 打开前静默同步一次清单（正文已有缓存则不重复请求），再弹选择框
+  refreshCases(true).then(ok => {
+    if (!ok) { toast('拉取用例失败', true); return; }
+    if (!state.cases.length) { toast('服务器上没有用例', true); return; }
+    state.pickerGroup = state.pickerGroup || '';
+    renderCasePicker();
+  });
+}
+function setPickerGroup(v) {
+  state.pickerGroup = v || '';
+  renderCasePicker();
+}
+function renderCasePicker() {
+  const groups = collectGroups();
+  if (state.pickerGroup && !groups.includes(state.pickerGroup)) state.pickerGroup = '';
+  const opts = [`<option value=""${!state.pickerGroup ? ' selected' : ''}>全部分组</option>`]
+    .concat(groups.map(g => `<option value="${esc(g)}"${g === state.pickerGroup ? ' selected' : ''}>${esc(g)}</option>`));
+  const visible = state.cases.map((c, i) => ({ c, i })).filter(({ c }) => !state.pickerGroup || c.group === state.pickerGroup);
+  const items = visible.map(({ c, i }) => `<div class="case-item" onclick="openCaseAt(${i})">
+      <span class="case-name">${esc(c.name)}${c.group ? `<span class="case-group-tag">${esc(c.group)}</span>` : ''}</span>
+      <button class="del-btn" title="删除" onclick="event.stopPropagation();deleteCaseAt(${i})">×</button>
+    </div>`).join('');
+  showModal(`打开用例（${visible.length}）`,
+    `<div class="picker-row"><label>分组</label><select onchange="setPickerGroup(this.value)">${opts.join('')}</select></div>
+     <div class="case-list">${items || '<div class="case-empty">该分组下暂无用例</div>'}</div>`,
+    '<button class="secondary" onclick="closeModal()">关闭</button>');
+}
+function openCaseAt(i) {
+  const entry = state.cases[i];
+  if (entry) openCaseByName(entry.name);
+}
+// 打开用例：正文已在启动/刷新时预载，缓存缺失时补拉一次
+async function openCaseByName(name) {
+  try {
+    const entry = state.cases.find(c => c.name === name);
+    let data = entry && entry.data;
+    if (!data) {
+      if (!entry) throw new Error('用例不在清单中：' + name);
+      await fetchCaseInto(entry, true);
+      data = entry.data;
+      if (!data) throw new Error(entry.loadFailed ? '正文加载失败' : 'load failed');
+    }
+    state.caseName = name;
+    state.caseGroup = data.group || 'default';
+    applyConfig(data);
+    closeModal();
+    log(`打开用例 ${name}（分组 ${state.caseGroup}）`);
+    toast('已打开 ' + name);
+    return true;
+  } catch (e) {
+    toast('打开失败：' + e.message, true);
+    log('打开用例失败：' + e.message, true);
+    return false;
+  }
+}
+async function saveCase() {
+  const name = (state.caseName || '').trim();
+  if (!name) { toast('用例名称不能为空', true); return; }
+  const exists = state.cases.some(c => c.name === name);
+  if (exists) confirmDialog(`用例「${name}」已存在，确定覆盖保存？`, () => doSaveCase(name, true), '覆盖保存');
+  else doSaveCase(name, false);
+}
+async function doSaveCase(name, exists) {
+  const cfg = buildConfig();
+  const body = JSON.stringify(cfg, null, 2);
+  try {
+    const r = await api('/goap/case?name=' + encodeURIComponent(name), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body
+    });
+    if (r.code !== 0) throw new Error(r.msg || 'save failed');
+    // 服务端只负责落盘，清单内容与分组由前端自己维护
+    const entry = { name, content: body, data: cfg, group: cfg.group };
+    const i = state.cases.findIndex(c => c.name === name);
+    if (i >= 0) state.cases[i] = entry; else state.cases.push(entry);
+    state.cases.sort((a, b) => a.name.localeCompare(b.name));
+    renderToolbar();
+    toast(`已保存 ${name}${exists ? '（覆盖）' : ''}`);
+    log(`保存用例 ${name}，分组 ${entry.group}`);
+  } catch (e) {
+    toast('保存失败：' + e.message, true);
+  }
+}
+
+function newCase() {
+  confirmDialog('新建会清空当前编辑内容，确定？', () => {
+    state.caseName = 'case1';
+    state.caseGroup = state.caseGroup || 'default';
+    applyConfig({
+      schema: 1, name: 'case1', group: state.caseGroup,
+      facts: {}, actions: [], goals: [],
+      scenes: [{ name: 'default', world: {}, budget: {} }],
+      default_scene: 'default', planner: { max_expand: 500 }, layout: {}
+    });
+    log('新建用例');
+  }, '新建用例');
+}
+function deleteCurrentCase() {
+  if (!state.caseName) return;
+  deleteCaseByName(state.caseName);
+}
+function deleteCaseAt(i) {
+  const entry = state.cases[i];
+  if (entry) deleteCaseByName(entry.name);
+}
+function deleteCaseByName(name) {
+  if (!state.cases.some(c => c.name === name)) { toast('用例在服务器上不存在：' + name, true); return; }
+  confirmDialog(`确定删除服务器上的用例「${name}」？此操作不可恢复。`, async () => {
+    try {
+      const r = await api('/goap/case?name=' + encodeURIComponent(name), { method: 'DELETE' });
+      if (r.code !== 0) throw new Error(r.msg || 'delete failed');
+      state.cases = state.cases.filter(c => c.name !== name);
+      toast('已删除 ' + name);
+      log('删除用例 ' + name);
+      if (state.caseName === name) {
+        state.caseName = 'case1';
+        applyConfig({
+          schema: 1, name: 'case1', group: state.caseGroup,
+          facts: {}, actions: [], goals: [],
+          scenes: [{ name: 'default', world: {}, budget: {} }],
+          default_scene: 'default', planner: { max_expand: 500 }, layout: {}
+        });
+      }
+      renderToolbar();
+      if ($('modal-bg') && document.querySelector('.case-list')) renderCasePicker();
+    } catch (e) {
+      toast('删除失败：' + e.message, true);
+    }
+  }, '删除用例');
+}
+
+/* ============================================================
+ * 弹窗
+ * ============================================================ */
+function showModal(title, bodyHtml, footHtml, width) {
+  closeModal();
+  const layer = document.createElement('div');
+  layer.id = 'modal-bg';
+  layer.className = 'modal-bg';
+  layer.innerHTML = `<div class="modal" style="width:${width || 620}px" onclick="event.stopPropagation()">
+      <div class="modal-head"><h3>${esc(title)}</h3><button class="close" onclick="closeModal()">×</button></div>
+      <div class="modal-body">${bodyHtml}</div>
+      <div class="modal-foot">${footHtml || ''}</div>
+    </div>`;
+  layer.addEventListener('mousedown', e => { if (e.target === layer) closeModal(); });
+  document.body.appendChild(layer);
+}
+function closeModal() {
+  const el = $('modal-bg');
+  if (el) el.remove();
+}
+function confirmDialog(msg, onOk, okText) {
+  const layer = document.createElement('div');
+  layer.id = 'ui-confirm';
+  layer.className = 'modal-bg';
+  layer.style.zIndex = 1500;
+  layer.innerHTML = `<div class="modal" style="width:420px" onclick="event.stopPropagation()">
+      <div class="modal-head"><h3>确认</h3><button class="close" onclick="document.getElementById('ui-confirm').remove()">×</button></div>
+      <div class="modal-body" style="color:#ccc;line-height:1.8">${esc(msg)}</div>
+      <div class="modal-foot">
+        <button class="danger">${esc(okText || '确定')}</button>
+        <button class="secondary" onclick="document.getElementById('ui-confirm').remove()">取消</button>
+      </div>
+    </div>`;
+  layer.querySelector('.danger').onclick = () => { layer.remove(); if (onOk) onOk(); };
+  document.body.appendChild(layer);
+}
+
+/* ============================================================
+ * 启动
+ * ============================================================ */
+$('case-name').addEventListener('input', e => { state.caseName = e.target.value; });
+
+ensureLayout();
+renderAll();
+log('编辑器就绪，服务地址 ' + (API_BASE || location.origin));
+(async function boot() {
+  const ok = await refreshCases(true);
+  await refreshScripts();
+  const ready = state.cases.filter(c => c.data).length;
+  if (ok && state.cases.length) {
+    log(`用例已预载 ${ready}/${state.cases.length} 个（分组/内容随列表一次拉齐）`);
+    await openCaseByName(state.cases[0].name);
+  } else {
+    log('服务端暂无用例，载入内置 craft 示例（未保存）');
+    toast('服务端暂无用例，已载入示例');
+  }
+})();
+</script>
+</body>
+</html>
