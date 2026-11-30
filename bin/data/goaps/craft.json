@@ -178,89 +178,104 @@
   "scenes": [
     {
       "name": "rich",
-      "world": {
-        "gold": 30,
-        "days_left": 5
-      },
+      "world": {},
       "budget": {
         "gold": 30,
         "days_left": 5
       },
       "goal": "kill_monster"
+    },
+    {
+      "name": "pool",
+      "world": {},
+      "budget": {
+        "gold": 10,
+        "days_left": 10
+      },
+      "goal": "kill_monster"
+    },
+    {
+      "name": "avg",
+      "world": {},
+      "budget": {
+        "gold": 17,
+        "days_left": 5
+      },
+      "goal": "kill_monster"
     }
   ],
-  "default_scene": "rich",
+  "default_scene": "pool",
   "planner": {
     "max_expand": 500
   },
   "layout": {
-    "scene:rich": {
-      "x": -760,
-      "y": -740
-    },
-    "goal:kill_monster": {
-      "x": -852,
-      "y": -591
-    },
     "action:buy_knife": {
-      "x": -520,
-      "y": -548
+      "x": -521,
+      "y": -537
     },
     "action:craft_knife": {
-      "x": -520,
-      "y": -452
+      "x": -521,
+      "y": -474
     },
     "action:gather_wood": {
-      "x": -520,
-      "y": -356
+      "x": -523,
+      "y": -343
     },
     "action:buy_wood": {
-      "x": -520,
-      "y": -260
+      "x": -522,
+      "y": -279
     },
     "action:mine_iron_ore": {
       "x": -520,
-      "y": -740
+      "y": -741
     },
     "action:refine_iron": {
-      "x": -520,
-      "y": -644
+      "x": -519,
+      "y": -672
     },
     "action:buy_iron": {
-      "x": -520,
-      "y": -548
+      "x": -521,
+      "y": -602
     },
     "action:kill_monster": {
-      "x": -520,
-      "y": -452
+      "x": -522,
+      "y": -409
     },
     "fact:gold": {
-      "x": 70,
+      "x": -30,
       "y": -740
     },
     "fact:days_left": {
-      "x": 70,
+      "x": -30,
       "y": -670
     },
     "fact:wood": {
-      "x": 70,
+      "x": -30,
       "y": -600
     },
     "fact:iron_ore": {
-      "x": 70,
-      "y": -530
+      "x": -32,
+      "y": -531
     },
     "fact:iron": {
-      "x": 70,
+      "x": -30,
       "y": -460
     },
     "fact:has_knife": {
-      "x": 70,
+      "x": -30,
       "y": -390
     },
     "fact:monster_dead": {
-      "x": 70,
+      "x": -30,
       "y": -320
+    },
+    "scene": {
+      "x": -780,
+      "y": -677
+    },
+    "goal": {
+      "x": -777,
+      "y": -560
     }
   },
   "view": {

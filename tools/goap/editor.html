@@ -29,7 +29,14 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
 #toolbar .xlink:hover{background:#0e639c;color:#fff;border-color:#1177bb}
 #main{flex:1;display:flex;overflow:hidden;min-height:0}
 #left{width:242px;background:#252526;border-right:1px solid #3e3e42;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;flex-shrink:0}
-#center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+#center{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;position:relative}
+/* 求解视图浮条：提示当前处于「只高亮计划路径」的状态，并给出退出入口（Esc 同效） */
+#solve-bar{position:absolute;left:12px;top:12px;z-index:12;display:none;align-items:center;gap:9px;padding:5px 7px 5px 10px;background:#2b2b2e;border:1px solid #F2C14E;border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.45);font-size:11px;color:#F2C14E;max-width:calc(100% - 24px)}
+#solve-bar.on{display:flex}
+#solve-bar .sb-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#solve-bar .sb-hint{color:#85858a;flex-shrink:0}
+#solve-bar button{background:none;border:1px solid #6b5a2a;color:#F2C14E;border-radius:3px;padding:2px 8px;cursor:pointer;font-size:11px;flex-shrink:0}
+#solve-bar button:hover{background:rgba(242,193,78,.18)}
 #props{width:300px;background:#252526;border-left:1px solid #3e3e42;overflow-y:auto;flex-shrink:0}
 /* 抽屉：高度由左栏弹性分配，与其他抽屉共用剩余空间；条目多了内部滚动，不随条目数量变化 */
 .drawer{display:flex;flex-direction:column;border-bottom:1px solid #3e3e42;min-height:0;flex:0 0 auto}
@@ -55,6 +62,11 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
 .list-item .item-del:hover{color:#e2574c;background:rgba(226,87,76,.14)}
 .list-item.selected .item-del{color:#bcd}
 .list-item.selected .item-del:hover{color:#fff;background:rgba(0,0,0,.25)}
+/* 列表项上的克隆按钮（只给场景 / 目标用） */
+.list-item .item-clone{background:none;border:none;color:#6f6f73;cursor:pointer;font-size:12px;line-height:1;padding:1px 3px;flex-shrink:0;border-radius:3px}
+.list-item .item-clone:hover{color:#F2C14E;background:rgba(242,193,78,.16)}
+.list-item.selected .item-clone{color:#bcd}
+.list-item.selected .item-clone:hover{color:#fff;background:rgba(0,0,0,.25)}
 .list-empty{color:#777;padding:8px;font-size:11px;line-height:1.6}
 /* 画布 */
 #canvas-wrap{flex:1;overflow:auto;background:#181818;position:relative;min-height:0}
@@ -77,6 +89,10 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
 .drawer-body::-webkit-scrollbar-corner,#left::-webkit-scrollbar-corner{background:transparent}
 #canvas{display:block;background:#181818}
 .node{cursor:move}
+/* 框选矩形：fixed 定位，直接用 client 坐标，不牵扯 viewBox / 缩放 / 滚动的换算 */
+#band{position:fixed;border:1px dashed #F2C14E;background:rgba(242,193,78,.10);pointer-events:none;z-index:60;display:none}
+#band.on{display:block}
+body.banding{cursor:crosshair}
 .node text{pointer-events:none;font-size:12px;font-family:'Segoe UI',sans-serif}
 .node .sub{font-size:10px;font-family:Consolas,monospace}
 .edge{fill:none;stroke-width:1.5}
@@ -97,7 +113,6 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
 .kv-row select,.kv-row input{background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:3px 5px;min-width:0}
 .kv-row .k{flex:1.25}
 .kv-row .t{width:60px;flex-shrink:0}
-.kv-row .t.badge{color:#9cdcfe;font-family:Consolas,monospace;font-size:10px;padding-left:4px}
 .kv-row .v{flex:1}
 .kv-row button{background:#3e3e42;color:#ccc;border:none;border-radius:3px;width:20px;height:22px;cursor:pointer;flex-shrink:0;padding:0}
 .kv-row button:hover{background:#c93c37;color:#fff}
@@ -153,6 +168,10 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
   <button class="gray" onclick="refreshAll()">刷新</button>
   <button class="del" onclick="deleteCurrentCase()">删除</button>
   <div class="sep"></div>
+  <button class="gray" id="btn-undo" onclick="undo()" disabled title="撤销 (Ctrl+Z)">↶ 撤销</button>
+  <button class="gray" id="btn-redo" onclick="redo()" disabled title="重做 (Ctrl+Shift+Z)">↷ 重做</button>
+  <button class="gray" id="btn-clear-hist" onclick="clearHistory()" title="清空撤销 / 重做历史（画布内容保留，仅丢回溯记录）">清空历史</button>
+  <div class="sep"></div>
   <label>场景</label><select id="scene-sel" onchange="setScene(this.value)" title="画布上显示并参与求解的场景"></select>
   <label>目标</label><select id="goal-sel" onchange="setGoal(this.value)" title="画布上显示并参与求解的目标"></select>
   <button class="run" onclick="solve()">求解</button>
@@ -168,6 +187,11 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
   <div id="left"></div>
   <div id="center">
     <div id="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"><g id="viewport"></g></svg></div>
+    <div id="solve-bar">
+      <span class="sb-text" id="solve-bar-text"></span>
+      <span class="sb-hint">Esc 或点右侧退出高亮</span>
+      <button onclick="exitSolveView()">退出高亮</button>
+    </div>
     <div id="result-panel">
       <div id="result-tabs">
         <button class="tab active" data-tab="plan" onclick="switchTab('plan')">计划步骤</button>
@@ -182,12 +206,33 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
   <div id="props"><div class="empty" id="prop-empty">点击画布节点或左侧列表编辑属性<br>拖拽节点调整位置，Delete 删除</div><div id="prop-content"></div></div>
 </div>
 <div id="toast"></div>
+<div id="band"></div>
 <script>
 /* ============================================================
  * 基础常量与初始工程
  * 用例只存在服务器上（./data/goaps/），编辑器不读本地文件
  * ============================================================ */
 const NODE_W = 148, NODE_H = 52, MARGIN = 320;
+// 节点左侧实心徽标：宽度、类型主色、类型字母（Action / Fact / Goal / Scene）
+const BADGE_W = 36;
+const TYPE_BADGE = {
+  action: { accent: '#2f7fd1', letter: 'A', label: 'Action' },
+  fact:   { accent: '#6c4fd8', letter: 'F', label: 'Fact' },
+  goal:   { accent: '#1f9a63', letter: 'G', label: 'Goal' },
+  scene:  { accent: '#9b5fd4', letter: 'S', label: 'Scene' }
+};
+// 按像素宽度截断文本：CJK 记 1em，其余记 0.55em（够估准，省得每帧去量 DOM）
+function fitText(s, maxPx, fs) {
+  const str = String(s == null ? '' : s);
+  let w = 0, out = '';
+  for (const ch of str) {
+    const cw = /[\u2E80-\u9FFF\uFF00-\uFF60]/.test(ch) ? fs : fs * 0.55;
+    if (w + cw > maxPx) return out.replace(/\s+$/, '') + '…';
+    w += cw;
+    out += ch;
+  }
+  return out;
+}
 const KV_FIELDS = ['preconditions', 'effects', 'produce', 'input', 'consume'];
 const HOOK_FIELDS = ['can_run', 'on_start', 'on_update', 'on_stop', '_check'];
 const GOAL_HOOKS = ['on_achieved', 'on_failed'];
@@ -216,6 +261,7 @@ const state = {
   zoom: 1,
   extent: null,
   result: null,
+  solveView: false,   // 求解视图：画布只高亮计划路径（与 result 分开，见 clearResult / exitSolveView）
   tab: 'plan',
   logs: [],
   scripts: [],
@@ -231,6 +277,133 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const jsq = s => esc(JSON.stringify(String(s)));
 const clone = o => JSON.parse(JSON.stringify(o));
+
+/* ============================================================
+ * 求解结果 / 求解视图
+ * result 是求解数据（下方面板随时可查），solveView 控制画布是否只高亮计划路径。
+ * 拆成两个状态：「退出高亮」就不用丢掉结果；只有「清空面板」或改配置让结果失效时，
+ * 才通过 clearResult() 把两者一起清掉。
+ * ============================================================ */
+function clearResult() {
+  state.result = null;
+  state.solveView = false;
+}
+// 退出求解高亮但保留结果（Esc / 画布左上角的浮条）
+function exitSolveView(silent) {
+  if (!state.solveView) return false;
+  state.solveView = false;
+  renderCanvas(true);
+  if (!silent) toast('已退出求解高亮，结果仍可在下方面板查看');
+  return true;
+}
+
+/* ============================================================
+ * 撤销 / 重做：整份 config 快照式历史
+ * config 是纯数据且体量很小，直接整份存取比逐条写逆操作可靠得多。
+ * histStack[histIdx] 恒为「当前状态」，撤销即前移一格并把快照灌回去。
+ * 连续同类操作（拖拽、方向键连按、连续打字）用 mergeKey + 时间窗合并成一条。
+ * ============================================================ */
+const HISTORY_LIMIT = 100;      // 最多保留的历史步数（超出丢最老的）
+const HISTORY_MERGE_MS = 1200;  // 同 mergeKey 的连续操作合并窗口
+let histStack = [];             // [{ snap, label, mergeKey, time }]
+let histIdx = -1;
+
+function snapshotDoc() {
+  return {
+    config: clone(state.config),
+    scene: state.scene,
+    goal: state.goal,
+    extent: state.extent ? clone(state.extent) : null   // 连画布框一起存，撤销拖动后视口不跳
+  };
+}
+function applyDocSnapshot(s) {
+  state.config = normalize(clone(s.config));
+  ensureLayout();
+  state.scene = s.scene;
+  state.goal = s.goal;
+  state.extent = s.extent ? clone(s.extent) : null;
+  // 选中态收敛：撤销可能把选中的节点删掉/改名了
+  state.selIds = state.selIds.filter(id => { const n = findNode(id); return !!(n && n.obj); });
+  const cur = findNode(state.selected);
+  if (!cur || !cur.obj) state.selected = state.selIds.length ? state.selIds[state.selIds.length - 1] : null;
+  clearResult();    // 文档变了，旧的求解结果作废
+  renderAll();
+}
+// 重置基线（打开/新建用例、启动时调用）：历史清空，当前状态作为唯一一条
+function historyReset(label) {
+  histStack = [{ snap: snapshotDoc(), label: label || '初始状态', mergeKey: '', time: 0 }];
+  histIdx = 0;
+  updateHistoryUI();
+}
+// 两份 config 的求解输入是否一致（忽略节点坐标：拖拽/微移不影响求解结果）
+function sameSolveInputs(a, b) {
+  if (!a || !b) return false;
+  const strip = c => { const o = Object.assign({}, c); delete o.layout; return JSON.stringify(o); };
+  return strip(a) === strip(b);
+}
+// 改动落地后记一条；内容与当前条目相同则不记（例如输入框改回原值）
+function historyCommit(label, mergeKey) {
+  if (histIdx < 0) { historyReset(); return; }
+  const snap = snapshotDoc();
+  const top = histStack[histIdx];
+  if (JSON.stringify(snap) === JSON.stringify(top.snap)) { updateHistoryUI(); return; }
+  // 求解视图下改了求解输入（不只是挪位置）→ 旧计划已过期，自动退出高亮（结果一并作废）
+  if (state.solveView && !sameSolveInputs(top.snap.config, snap.config)) {
+    clearResult();
+    renderCanvas(true);
+  }
+  const now = Date.now();
+  if (mergeKey && mergeKey === top.mergeKey && now - top.time < HISTORY_MERGE_MS) {
+    histStack[histIdx] = { snap, label, mergeKey, time: now };   // 同一次连续操作：覆盖，不新增
+  } else {
+    histStack.length = histIdx + 1;    // 新操作丢弃 redo 分支
+    histStack.push({ snap, label: label || '编辑', mergeKey: mergeKey || '', time: now });
+    if (histStack.length > HISTORY_LIMIT) histStack.shift();
+    histIdx = histStack.length - 1;
+  }
+  updateHistoryUI();
+}
+function undo() {
+  if (histIdx <= 0) { toast('没有可撤销的操作'); return; }
+  const label = histStack[histIdx].label;
+  histIdx--;
+  applyDocSnapshot(histStack[histIdx].snap);
+  updateHistoryUI();
+  toast('撤销：' + label);
+}
+function redo() {
+  if (histIdx >= histStack.length - 1) { toast('没有可重做的操作'); return; }
+  histIdx++;
+  applyDocSnapshot(histStack[histIdx].snap);
+  updateHistoryUI();
+  toast('重做：' + histStack[histIdx].label);
+}
+function updateHistoryUI() {
+  const u = $('btn-undo'), r = $('btn-redo');
+  if (u) {
+    u.disabled = histIdx <= 0;
+    u.title = histIdx > 0 ? `撤销：${histStack[histIdx].label} (Ctrl+Z)` : '没有可撤销的操作 (Ctrl+Z)';
+  }
+  if (r) {
+    const can = histIdx >= 0 && histIdx < histStack.length - 1;
+    r.disabled = !can;
+    r.title = can ? `重做：${histStack[histIdx + 1].label} (Ctrl+Shift+Z)` : '没有可重做的操作 (Ctrl+Shift+Z)';
+  }
+  const c = $('btn-clear-hist');
+  if (c) {
+    c.disabled = histStack.length <= 1;
+    c.title = histStack.length <= 1
+      ? '撤销历史已经是空的'
+      : `清空 ${histStack.length - 1} 步撤销 / 重做历史（画布内容保留）`;
+  }
+}
+// 清空撤销 / 重做历史：把当前状态作为新基线，画布内容不受影响
+function clearHistory() {
+  const n = histStack.length;
+  if (n <= 1) { toast('撤销历史已经是空的'); return; }
+  historyReset('清空历史');
+  toast(`已清空 ${n - 1} 步历史记录（画布内容保留）`);
+}
 
 function toast(msg, bad) {
   const t = $('toast');
@@ -275,6 +448,13 @@ function sceneByName(name) { return (state.config.scenes || []).find(s => s.name
 function goalByName(name) { return (state.config.goals || []).find(g => g.name === name) || null; }
 
 function nodeId(type, name) { return type + ':' + name; }
+// 场景 / 目标在画布上各只有一个槽位：切换显示对象只换内容，坐标永远用同一个键。
+// 动作、事实各自独立占位，槽位键就是它们自己的 id。
+function slotKey(id) {
+  if (id.startsWith('scene:')) return 'scene';
+  if (id.startsWith('goal:')) return 'goal';
+  return id;
+}
 function findNode(id) {
   if (!id) return null;
   const idx = id.indexOf(':');
@@ -300,8 +480,8 @@ function autoLayout() {
   const layout = {};
   let ai = 0, fi = 0;
   const sc = sceneObj(), g = goalObj();
-  if (sc) layout[nodeId('scene', sc.name)] = { x: 30, y: 40 };
-  if (g) layout[nodeId('goal', g.name)] = { x: 30, y: sc ? 150 : 40 };
+  if (sc) layout.scene = { x: 30, y: 40 };
+  if (g) layout.goal = { x: 30, y: sc ? 150 : 40 };
   state.config.actions.forEach(a => {
     layout[nodeId('action', a.name)] = { x: 270 + (ai % 3) * 174, y: 40 + Math.floor(ai / 3) * 96 };
     ai++;
@@ -316,13 +496,14 @@ function ensureLayout() {
   let fy = 40;
   Object.keys(layout).forEach(k => { if (k.startsWith('fact:')) fy = Math.max(fy, layout[k].y + 70); });
   allNodes().forEach(n => {
-    if (!layout[n.id]) {
-      if (n.type === 'fact') { layout[n.id] = { x: 860, y: fy }; fy += 70; }
-      else if (n.type === 'scene') layout[n.id] = { x: 30, y: 40 };
-      else if (n.type === 'goal') layout[n.id] = { x: 30, y: 150 };
+    const key = slotKey(n.id);
+    if (!layout[key]) {
+      if (n.type === 'fact') { layout[key] = { x: 860, y: fy }; fy += 70; }
+      else if (n.type === 'scene') layout[key] = { x: 30, y: 40 };
+      else if (n.type === 'goal') layout[key] = { x: 30, y: 150 };
       else {
         const k = state.config.actions.findIndex(a => a.name === n.name);
-        layout[n.id] = { x: 270 + (Math.max(0, k) % 3) * 174, y: 40 + Math.floor(Math.max(0, k) / 3) * 96 };
+        layout[key] = { x: 270 + (Math.max(0, k) % 3) * 174, y: 40 + Math.floor(Math.max(0, k) / 3) * 96 };
       }
     }
   });
@@ -337,6 +518,19 @@ function normalize(cfg) {
   cfg.goals = cfg.goals || [];
   cfg.scenes = cfg.scenes || [];
   cfg.layout = cfg.layout || {};
+  // 旧存档里场景 / 目标各占自己的 layout 键（scene:rich、goal:kill_monster），
+  // 现在两者在画布上各只有一个固定槽位（scene / goal），这里把旧坐标搬过来并清掉旧键
+  ['scene', 'goal'].forEach(slot => {
+    const prefix = slot + ':';
+    const olds = Object.keys(cfg.layout).filter(k => k.startsWith(prefix));
+    if (!olds.length) return;
+    const prefKey = (slot === 'scene' && cfg.default_scene) ? prefix + cfg.default_scene : null;
+    const pick = (prefKey && olds.indexOf(prefKey) >= 0) ? cfg.layout[prefKey] : cfg.layout[olds[0]];
+    if (!cfg.layout[slot] && pick && typeof pick.x === 'number' && typeof pick.y === 'number') {
+      cfg.layout[slot] = { x: pick.x, y: pick.y };
+    }
+    olds.forEach(k => delete cfg.layout[k]);
+  });
   // view 是编辑器专用的画布框（world 坐标）；字段不合法就当没有，交回按内容自适应
   if (cfg.view && ![cfg.view.minX, cfg.view.minY, cfg.view.w, cfg.view.h]
     .every(n => typeof n === 'number' && isFinite(n))) delete cfg.view;
@@ -379,7 +573,7 @@ function applyConfig(cfg) {
   ensureLayout();
   state.selected = null;
   state.selIds = [];
-  state.result = null;
+  clearResult();
   // 场景 / 目标各自选一个来显示：优先 default_scene，其次场景自带的目标
   const scenes = state.config.scenes;
   state.scene = (state.config.default_scene && scenes.some(s => s.name === state.config.default_scene))
@@ -392,22 +586,42 @@ function applyConfig(cfg) {
   const wrap = $('canvas-wrap');
   wrap.scrollLeft = 0; wrap.scrollTop = 0;
   renderAll();
+  historyReset('打开用例');          // 换文档：撤销历史从头开始，不跨用例
 }
 
 // 工具栏切换场景 / 目标：只影响画布显示与求解用的那个，其余条目留在抽屉里
+// 切换画布显示对象后，把选中态收敛到"现在还看得见"的节点上：
+// 场景/目标被切走后，属性面板改用新的那个，否则面板会停在已经不在画布上的节点里
+function syncSelectionToView() {
+  const visible = new Set(allNodes().map(n => n.id));
+  state.selIds = state.selIds.filter(id => visible.has(id));
+  if (state.selected == null || visible.has(state.selected)) return;
+  const n = findNode(state.selected);
+  let next = null;
+  if (n && n.type === 'scene' && state.scene) next = nodeId('scene', state.scene);
+  else if (n && n.type === 'goal' && state.goal) next = nodeId('goal', state.goal);
+  if (next && !visible.has(next)) next = null;
+  if (next && state.selIds.indexOf(next) < 0) state.selIds = state.selIds.concat(next);
+  state.selected = next || (state.selIds.length ? state.selIds[state.selIds.length - 1] : null);
+}
+
 function setScene(name) {
   state.scene = name;
   const sc = sceneByName(name);
   if (sc && sc.goal && goalByName(sc.goal)) state.goal = sc.goal;
-  state.result = null;
-  renderAll();
+  syncSelectionToView();   // 属性面板跟着切到新场景（连带切换的目标也会跟着换）
+  clearResult();
+  renderAll(true);   // 保留画布范围与滚动位置：切换场景不动节点、不跳视口
+  historyCommit('切换场景 ' + name, 'set-scene');
 }
 function setGoal(name) {
   state.goal = name;
   const sc = sceneObj();
   if (sc) sc.goal = name;      // 场景记下自己的目标，导出的配置与 Lua 的 scene.goal 对齐
-  state.result = null;
-  renderAll();
+  syncSelectionToView();       // 属性面板跟着切到新目标
+  clearResult();
+  renderAll(true);   // 同上：切换目标也不重算画布
+  historyCommit('切换目标 ' + name, 'set-goal');
 }
 
 /* ============================================================
@@ -428,6 +642,7 @@ function renderToolbar() {
     ? cfg.goals.map(g => `<option value="${esc(g.name)}"${g.name === state.goal ? ' selected' : ''}>${esc(g.name)}</option>`).join('')
     : '<option value="">（无目标）</option>';
   $('zoom-rate').textContent = Math.round(state.zoom * 100) + '%';
+  updateHistoryUI();
 }
 
 function drawerHtml(key, title, count, items, addAttr, addDisabled, addTitle) {
@@ -469,26 +684,26 @@ function renderLeft() {
 
   const goalItems = cfg.goals.map(g => {
     const sel = state.selected === nodeId('goal', g.name) ? ' selected' : '';
-    const tag = g.name === state.goal ? '画布中' : 'P' + esc(g.priority);
     return `<div class="list-item${sel}" onclick="selectNode(${jsq(nodeId('goal', g.name))})">
-      <span class="ln">${esc(g.name)}</span><span class="lt">${tag}</span>
+      <span class="ln">${esc(g.name)}</span>
+      <button class="item-clone" title="克隆目标「${esc(g.name)}」（复制期望状态 / 预算 / 优先级 / 钩子）" onclick="event.stopPropagation();cloneNamed('goal',${jsq(g.name)})">⧉</button>
       <button class="item-del" title="删除目标" onclick="event.stopPropagation();deleteNodeById(${jsq(nodeId('goal', g.name))})">×</button></div>`;
   }).join('');
 
   const sceneItems = cfg.scenes.map(s => {
     const sel = state.selected === nodeId('scene', s.name) ? ' selected' : '';
-    const tag = s.name === state.scene ? '画布中' : 'world ' + Object.keys(s.world || {}).length;
     return `<div class="list-item${sel}" onclick="selectNode(${jsq(nodeId('scene', s.name))})">
-      <span class="ln">${esc(s.name)}</span><span class="lt">${tag}</span>
+      <span class="ln">${esc(s.name)}</span>
+      <button class="item-clone" title="克隆场景「${esc(s.name)}」（复制 world / budget / goal）" onclick="event.stopPropagation();cloneNamed('scene',${jsq(s.name)})">⧉</button>
       <button class="item-del" title="删除场景" onclick="event.stopPropagation();deleteNodeById(${jsq(nodeId('scene', s.name))})">×</button></div>`;
   }).join('');
 
   // 抽屉顺序与使用频率一致：动作 / 事实 全量上画布，目标 / 场景 只画当前选中的
   $('left').innerHTML =
     drawerHtml('action', '动作 Action', cfg.actions.length, actionItems, "addNode('action')", false)
-    + drawerHtml('fact', '事实字典', Object.keys(cfg.facts).length, factItems, "addNode('fact')", false)
-    + drawerHtml('goal', '目标', cfg.goals.length, goalItems, "addNode('goal')", false)
-    + drawerHtml('scene', '场景', cfg.scenes.length, sceneItems, "addNode('scene')", false, '克隆当前场景（复制 world / budget / goal）');
+    + drawerHtml('fact', '事实 Fact', Object.keys(cfg.facts).length, factItems, "addNode('fact')", false)
+    + drawerHtml('goal', '目标 Goal', cfg.goals.length, goalItems, "addNode('goal')", false)
+    + drawerHtml('scene', '场景 Scene', cfg.scenes.length, sceneItems, "addNode('scene')", false, '克隆当前场景（复制 world / budget / goal）');
 
   document.querySelectorAll('#left .drawer-body').forEach(b => {
     if (scrolls[b.dataset.drawer]) b.scrollTop = scrolls[b.dataset.drawer];
@@ -534,7 +749,7 @@ function computeExtent() {
   const layout = state.config.layout;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   allNodes().forEach(n => {
-    const p = layout[n.id]; if (!p) return;
+    const p = layout[slotKey(n.id)]; if (!p) return;
     minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
     maxX = Math.max(maxX, p.x + NODE_W); maxY = Math.max(maxY, p.y + NODE_H);
   });
@@ -578,13 +793,13 @@ function renderCanvas(keepExtent) {
 
   const layout = state.config.layout;
   const hit = new Set();
-  if (state.result && state.result.ok) {
+  if (state.solveView && state.result && state.result.ok) {
     state.result.plan.forEach(s => hit.add(nodeId('action', s.name)));
     const g = goalObj();
     if (g && g.name === state.result.goal) hit.add(nodeId('goal', g.name));
   }
   const hasHit = hit.size > 0;
-  const center = id => { const p = layout[id] || { x: 0, y: 0 }; return { x: p.x + NODE_W / 2, y: p.y + NODE_H / 2 }; };
+  const center = id => { const p = layout[slotKey(id)] || { x: 0, y: 0 }; return { x: p.x + NODE_W / 2, y: p.y + NODE_H / 2 }; };
   let html = '';
   edges().forEach(ed => {
     const a = center(ed.from), b = center(ed.to);
@@ -600,7 +815,7 @@ function renderCanvas(keepExtent) {
     html += `<path class="edge" d="M ${a.x} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}" stroke="${color}" opacity="${op}" ${dash}/>`;
   });
   allNodes().forEach(n => {
-    const p = layout[n.id] || { x: 0, y: 0 };
+    const p = layout[slotKey(n.id)] || { x: 0, y: 0 };
     const selected = isSelected(n.id);
     const primary = state.selected === n.id;      // 主选描边更粗，属性面板编辑的是它
     const inHit = hit.has(n.id);
@@ -613,15 +828,35 @@ function renderCanvas(keepExtent) {
     const node = findNode(n.id);
     if (!node || !node.obj) return;
     const sub = nodeSub(n, node);
-    const label = n.type === 'fact' ? 'Fact' : (n.type === 'goal' ? 'Goal' : (n.type === 'scene' ? 'Scene' : 'Action'));
+    const badge = TYPE_BADGE[n.type] || TYPE_BADGE.action;
+    const tx = BADGE_W + 10;              // 右侧文字起点
+    const tw = NODE_W - tx - 8;           // 右侧可用宽度
+    const sw = selected ? (primary ? 3.2 : 2.5) : (inHit ? 2.5 : 1.5);
+    // 左右结构：左侧实心色块 + 类型大字母，右侧名字（加粗突出）+ 摘要，边框最后画保证不被色块盖住
     html += `<g class="node" data-id="${esc(n.id)}" transform="translate(${p.x} ${p.y})" opacity="${op}">
-      <rect width="${NODE_W}" height="${NODE_H}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${selected ? (primary ? 3.2 : 2.5) : (inHit ? 2.5 : 1.5)}"/>
-      <text x="10" y="21" fill="#E6F1FB">${esc(label)}</text>
-      <text x="10" y="38" class="sub" fill="#B5D4F4">${esc(n.name.length > 20 ? n.name.slice(0, 19) + '…' : n.name)}</text>
-      <text x="10" y="49" class="sub" fill="#8ab">${esc(sub.length > 24 ? sub.slice(0, 23) + '…' : sub)}</text>
+      <title>${esc(badge.label)} · ${esc(n.name)}</title>
+      <rect width="${NODE_W}" height="${NODE_H}" rx="6" fill="${fill}"/>
+      <path d="M 0 6 Q 0 0 6 0 L ${BADGE_W} 0 L ${BADGE_W} ${NODE_H} L 6 ${NODE_H} Q 0 ${NODE_H} 0 ${NODE_H - 6} Z" fill="${badge.accent}"/>
+      <text x="${BADGE_W / 2}" y="${NODE_H / 2 + 6}" text-anchor="middle" style="font-size:18px;font-weight:700" fill="#fff" fill-opacity="0.95">${badge.letter}</text>
+      <text x="${tx}" y="23" style="font-size:13px;font-weight:600" fill="#E6F1FB">${esc(fitText(n.name, tw, 13))}</text>
+      <text x="${tx}" y="39" class="sub" fill="#8ab">${esc(fitText(sub, tw, 10))}</text>
+      <rect width="${NODE_W}" height="${NODE_H}" rx="6" fill="none" stroke="${stroke}" stroke-width="${sw}"/>
     </g>`;
   });
   vp.innerHTML = html;
+  updateSolveBar();
+}
+
+// 求解视图浮条：只在 solveView 为真时出现，文案带上目标与步数
+function updateSolveBar() {
+  const bar = $('solve-bar');
+  if (!bar) return;
+  const r = state.result;
+  const on = state.solveView && r;
+  bar.classList.toggle('on', !!on);
+  if (!on) return;
+  const step = r.ok ? `${r.plan.length} 步` : '无解';
+  $('solve-bar-text').textContent = `求解视图 · 目标 ${r.goal} · ${step}`;
 }
 
 /* ============================================================
@@ -655,14 +890,14 @@ function kvRow(field, key, value, opts) {
   const keyOpts = factKeys.map(k => `<option value="${esc(k)}"${k === key ? ' selected' : ''}>${esc(k)}</option>`).join('');
   const unknown = factKeys.includes(key) ? '' : `<option value="${esc(key)}" selected>${esc(key)} ⚠</option>`;
 
-  let typeCell;
+  let typeCell = '';
+  // effects 需要「赋值 / DEL」二选一（DEL 表示把事实置为缺失），其余区块不再显示类型：
+  // 类型已经在事实字典里配好了，这里重复一遍没有信息量
   if (opts.allowDel) {
     typeCell = `<select class="t" data-kv-type="${field}" data-key="${esc(key)}">
-      <option value="value"${isDel ? '' : ' selected'}>${esc(baseType)}</option>
+      <option value="value"${isDel ? '' : ' selected'}>赋值</option>
       <option value="del"${isDel ? ' selected' : ''}>DEL</option>
     </select>`;
-  } else {
-    typeCell = `<span class="t badge" title="类型来自事实字典">${esc(isDel ? 'DEL' : baseType)}</span>`;
   }
 
   let valCell;
@@ -715,8 +950,7 @@ function renderProps() {
       <div class="prop-row"><label>name</label><input data-prop="name" value="${esc(g.name)}"></div>
       <div class="prop-row"><label>priority</label><input type="number" data-prop="priority" value="${esc(g.priority)}"></div>
       <div class="prop-row"><label>enabled</label><select data-prop="enabled"><option value="true"${g.enabled ? ' selected' : ''}>true</option><option value="false"${!g.enabled ? ' selected' : ''}>false</option></select></div>
-      <div class="prop-row"><label>min_runtime</label><input type="number" data-prop="min_runtime" value="${esc(g.min_runtime)}"></div>
-      ${onCanvas ? '' : '<div class="prop-row"><button class="kv-add" onclick="setGoal(' + jsq(g.name) + ')">切到画布上显示</button></div>'}</div>`;
+      <div class="prop-row"><label>min_runtime</label><input type="number" data-prop="min_runtime" value="${esc(g.min_runtime)}"></div></div>`;
     html += kvSection('desired', g.desired, '期望事实 desired（从事实字典选择）');
     html += `<div class="prop-section"><h4>脚本钩子（注册表 id）</h4>${GOAL_HOOKS.map(h => `<div class="prop-row"><label>${h}</label><input data-hook="${h}" value="${esc(g.hooks[h] || '')}" list="script-ids"></div>`).join('')}</div>`;
   } else if (node.type === 'scene') {
@@ -726,8 +960,7 @@ function renderProps() {
       .concat(state.config.goals.map(g => `<option value="${esc(g.name)}"${g.name === s.goal ? ' selected' : ''}>${esc(g.name)}</option>`));
     html += `<div class="prop-section"><h4>场景 Scene${onCanvas ? '（画布中）' : ''}</h4>
       <div class="prop-row"><label>name</label><input data-prop="name" value="${esc(s.name)}"></div>
-      <div class="prop-row"><label>所属目标</label><select data-prop="goal">${goalOpts.join('')}</select></div>
-      ${onCanvas ? '' : '<div class="prop-row"><button class="kv-add" onclick="setScene(' + jsq(s.name) + ')">切到画布上显示</button></div>'}</div>`;
+      <div class="prop-row"><label>所属目标</label><select data-prop="goal">${goalOpts.join('')}</select></div></div>`;
     html += kvSection('world', s.world, '世界初值 world（覆盖事实 init）');
     html += kvSection('budget', s.budget, '预算 budget（数字）', { numeric: true });
   } else {
@@ -794,12 +1027,14 @@ function switchTab(t) { state.tab = t; renderResult(); }
 // 底部四个子面板（计划 / 世界变化 / 诊断 / 日志）共用一个「清空」：一次全清
 function clearPanel() {
   const empty = !state.result && !state.logs.length;
-  state.result = null;
+  clearResult();      // 结果 + 求解视图一起清
   state.logs = [];
   renderResult();
+  renderCanvas(true);   // 若画布正在高亮计划路径，清空后要恢复成普通视图
   if (empty) toast('面板已是空的'); else toast('四个子面板已清空');
 }
-function renderAll() { renderToolbar(); renderLeft(); renderCanvas(); renderProps(); renderResult(); }
+// keepExtent：保留画布范围与滚动位置（切换场景/目标时用，避免视口跟着跳）
+function renderAll(keepExtent) { renderToolbar(); renderLeft(); renderCanvas(keepExtent); renderProps(); renderResult(); }
 
 // 多选：selIds 存全部选中的 id（画布描边、列表高亮、方向键移动都按它），selected 是主选（属性面板编辑的那个）
 function isSelected(id) { return state.selIds.indexOf(id) >= 0; }
@@ -810,6 +1045,28 @@ function setSelection(ids, primary) {
     ? ((primary && list.indexOf(primary) >= 0) ? primary : list[list.length - 1])
     : null;
 }
+// Ctrl/Cmd+左键点节点：追加 / 取消选中（复选），不进入拖拽
+// 主选尽量保持不动（属性面板不跳），只有取消掉主选时才回落到最后一个
+function toggleSelection(id) {
+  if (!id) return;
+  const node = findNode(id);
+  if (!node || !node.obj) return;
+  const list = state.selIds.slice();
+  const i = list.indexOf(id);
+  if (i >= 0) {
+    list.splice(i, 1);
+    setSelection(list, state.selected === id ? null : state.selected);
+    toast(list.length ? `已取消 ${id}，剩 ${list.length} 个选中` : '已取消全部选中');
+  } else {
+    list.push(id);
+    setSelection(list, state.selected || id);
+    toast(`已选中 ${list.length} 个节点`);
+  }
+  renderLeft();
+  renderCanvas(true);   // 选中不改变布局，画布尺寸/滚动保持不动
+  renderProps();
+}
+
 // Ctrl+A：全选画布上的节点（当前场景 + 当前目标 + 全部动作 + 全部事实）
 function selectAll() {
   const ids = allNodes().map(n => n.id);
@@ -827,7 +1084,7 @@ function nudgeSelection(dx, dy) {
   if (!state.selIds.length) return;
   const e = state.extent || computeExtent();
   const layout = state.config.layout;
-  const pts = state.selIds.map(id => layout[id] || (layout[id] = { x: 0, y: 0 }));
+  const pts = state.selIds.map(id => layout[slotKey(id)] || (layout[slotKey(id)] = { x: 0, y: 0 }));
   // 整组一起走：位移取所有选中节点里最受限的那个（不拆散相对位置）
   let minDx = -Infinity, maxDx = Infinity, minDy = -Infinity, maxDy = Infinity;
   pts.forEach(p => {
@@ -842,6 +1099,7 @@ function nudgeSelection(dx, dy) {
   pts.forEach(p => { p.x += ndx; p.y += ndy; });
   state.extent = e;
   renderCanvas(true);
+  historyCommit('移动节点', 'nudge');   // 连按方向键在时间窗内合并成一条
 }
 
 function selectNode(id, drawerKey) {
@@ -888,8 +1146,13 @@ function renameNamed(type, oldName, newName) {
   const cfg = state.config;
   if (!newName || oldName === newName) return false;
   if (cfg.actions.some(a => a.name === newName) || cfg.goals.some(g => g.name === newName) || cfg.scenes.some(s => s.name === newName)) return false;
-  cfg.layout[nodeId(type, newName)] = cfg.layout[nodeId(type, oldName)] || { x: 250, y: 40 };
-  delete cfg.layout[nodeId(type, oldName)];
+  // 场景 / 目标的槽位键固定，改名不动坐标；动作 / 事实要跟着把坐标搬到新键上
+  const oKey = slotKey(nodeId(type, oldName)), nKey = slotKey(nodeId(type, newName));
+  if (oKey !== nKey) {
+    cfg.layout[nKey] = cfg.layout[oKey] || { x: 250, y: 40 };
+    delete cfg.layout[oKey];
+  }
+  if (type === 'scene' || type === 'goal') delete cfg.layout[nodeId(type, oldName)];   // 清旧格式残留
   cfg.scenes.forEach(s => { if (s.goal === oldName) s.goal = newName; });
   if (type === 'goal' && state.goal === oldName) state.goal = newName;
   if (type === 'scene') { if (state.scene === oldName) state.scene = newName; cfg.default_scene = newName; }
@@ -929,12 +1192,38 @@ function addNode(type) {
     drawer = 'scene';
   }
   ensureLayout();
-  // 新建只进列表并选中：画布仍显示原来那个，需要时用顶栏下拉或属性面板的「切到画布上显示」手动切换
+  // 新建只进列表并选中：画布仍显示原来那个，需要时用顶栏下拉手动切换
   // 一条都没有时（新建空工程）才顺手顶上，避免下拉框显示与实际画布不一致
   if (type === 'goal' && !state.goal) state.goal = name;
   if (type === 'scene' && !state.scene) { state.scene = name; cfg.default_scene = name; }
   state.extent = null;   // 新节点的默认坐标可能落在被冻结的旧画布外，强制重算一次
   selectNode(nodeId(type, name), drawer);
+  const TYPE_CN = { fact: '事实', action: '动作', goal: '目标', scene: '场景' };
+  historyCommit('新建' + (TYPE_CN[type] || '节点') + ' ' + name);
+}
+
+// 克隆一条场景 / 目标（列表项右侧 ⧉）
+// 复制全部字段后改名为 xxx_copy。和「＋添加」保持一致：只进列表并选中，
+// 画布仍显示原来那个，需要时用顶栏下拉再切过去。
+function cloneNamed(type, srcName) {
+  if (type !== 'scene' && type !== 'goal') return;
+  const cfg = state.config;
+  const list = type === 'scene' ? cfg.scenes : cfg.goals;
+  const src = list.find(x => x.name === srcName);
+  if (!src) return;
+  // 副本名：xxx → xxx_copy，重名则 xxx_copy2、xxx_copy3…
+  // 已经是副本（xxx_copy / xxx_copy2）时从原体续号，避免叠出 xxx_copy_copy
+  const base = srcName.replace(/_copy\d*$/, '');
+  let name = base + '_copy', i = 2;
+  while (list.some(x => x.name === name)) name = base + '_copy' + (i++);
+  const copy = clone(src);
+  copy.name = name;
+  list.push(copy);
+  // 场景 / 目标在画布上共用固定槽位，副本不需要单独分配坐标
+  ensureLayout();
+  selectNode(nodeId(type, name), type === 'scene' ? 'scene' : 'goal');
+  historyCommit('克隆' + (type === 'scene' ? '场景' : '目标') + ' ' + srcName);
+  toast(`已克隆 ${srcName} → ${name}`);
 }
 
 // 删除指定节点（列表右侧的 × 与画布 Delete 共用）
@@ -955,11 +1244,14 @@ function deleteNodeById(id) {
       cfg.default_scene = state.scene;
     }
   }
-  delete cfg.layout[id];
+  // 场景 / 目标共用槽位，删掉其中一个不释放坐标（下一个同类节点接着用同一位置）
+  if (slotKey(id) !== 'scene' && slotKey(id) !== 'goal') delete cfg.layout[slotKey(id)];
+  delete cfg.layout[id];   // 清掉旧格式的 scene:<name> / goal:<name> 残留
   state.selIds = state.selIds.filter(x => x !== id);
   if (state.selected === id) state.selected = state.selIds.length ? state.selIds[state.selIds.length - 1] : null;
-  state.result = null;
+  clearResult();
   renderAll();
+  historyCommit('删除 ' + id);
   return true;
 }
 
@@ -969,10 +1261,21 @@ function deleteSelected() {
 }
 
 /* 属性面板事件 */
-$('prop-content').addEventListener('input', e => handleProp(e.target, false));
-$('prop-content').addEventListener('change', e => handleProp(e.target, true));
+// 属性修改的合并键：同一节点同一字段的连续输入（打字）合并成一条历史
+function propMergeKey(el) {
+  const d = el.dataset || {};
+  const field = d.prop || d.kvVal || d.kvKey || d.kvType || d.hook || '';
+  return 'prop:' + (state.selected || '') + ':' + field + ':' + (d.key || '');
+}
+$('prop-content').addEventListener('input', e => { handleProp(e.target, false); historyCommit('编辑属性', propMergeKey(e.target)); });
+$('prop-content').addEventListener('change', e => { handleProp(e.target, true); historyCommit('编辑属性', propMergeKey(e.target)); });
 $('prop-content').addEventListener('click', e => {
-  const el = e.target, d = el.dataset;
+  handlePropClick(e.target);
+  historyCommit('编辑属性');
+});
+
+function handlePropClick(el) {
+  const d = el.dataset;
   if (d.kvAdd) {
     const kv = currentKV(d.kvAdd);
     if (!kv) return;
@@ -992,7 +1295,7 @@ $('prop-content').addEventListener('click', e => {
     const kv = currentKV(d.kvRestore);
     if (kv) { kv[d.key] = defaultValForFact(d.key); renderProps(); renderCanvas(true); }
   }
-});
+}
 
 function handleProp(el, changed) {
   const node = findNode(state.selected);
@@ -1057,7 +1360,7 @@ function handleProp(el, changed) {
     // 当前场景改了所属目标：画布上的目标跟着切
     if (node.type === 'scene' && key === 'goal' && node.obj.name === state.scene && v) {
       state.goal = v;
-      state.result = null;
+      clearResult();
       renderAll();
       return;
     }
@@ -1066,32 +1369,113 @@ function handleProp(el, changed) {
 }
 
 /* ============================================================
- * 画布交互：拖拽 / 缩放 / 删除
+ * 画布交互：框选 / 拖拽 / 缩放 / 删除
  * ============================================================ */
+/* 框选：空白处按下拖出矩形，松手选中与矩形相交的节点；按住 Ctrl 叠加到已有选中上。
+ * 命中判断直接用节点 DOM 的 getBoundingClientRect（client 坐标），
+ * 省掉 viewBox / zoom / 滚动条的坐标换算，缩放和滚动状态下都不会偏。 */
+let band = null;   // {x1,y1,x2,y2,additive,moved,base}
+function bandRect(b) {
+  return {
+    left: Math.min(b.x1, b.x2),
+    top: Math.min(b.y1, b.y2),
+    width: Math.abs(b.x2 - b.x1),
+    height: Math.abs(b.y2 - b.y1)
+  };
+}
+function bandStart(e, additive) {
+  band = {
+    x1: e.clientX, y1: e.clientY, x2: e.clientX, y2: e.clientY,
+    additive, moved: false, base: additive ? state.selIds.slice() : []
+  };
+  document.body.classList.add('banding');
+}
+function bandMove(e) {
+  if (!band) return;
+  band.x2 = e.clientX;
+  band.y2 = e.clientY;
+  if (!band.moved && Math.hypot(band.x2 - band.x1, band.y2 - band.y1) > 3) band.moved = true;
+  if (!band.moved) return;   // 还没拖动：不显示矩形，避免点一下闪一下
+  const r = bandRect(band), el = $('band');
+  el.classList.add('on');
+  el.style.left = r.left + 'px';
+  el.style.top = r.top + 'px';
+  el.style.width = r.width + 'px';
+  el.style.height = r.height + 'px';
+}
+// 收尾：隐藏矩形，返回本次框选信息（没有在框选则返回 null）
+function bandEnd() {
+  if (!band) return null;
+  const b = band;
+  band = null;
+  $('band').classList.remove('on');
+  document.body.classList.remove('banding');
+  return { moved: b.moved, additive: b.additive, base: b.base, rect: bandRect(b) };
+}
+// 与矩形相交的节点 id（碰到就算，和主流白板工具一致）
+function nodesInRect(r) {
+  const out = [];
+  document.querySelectorAll('#canvas .node').forEach(el => {
+    const b = el.getBoundingClientRect();
+    if (b.right < r.left || b.left > r.left + r.width ||
+        b.bottom < r.top || b.top > r.top + r.height) return;
+    const id = el.dataset.id;
+    if (id) out.push(id);
+  });
+  return out;
+}
+
 let drag = null;
 $('canvas').addEventListener('mousedown', e => {
+  if (e.button !== 0) return;   // 只处理左键
   const g = e.target.closest('.node');
-  if (!g) { setSelection([]); renderLeft(); renderCanvas(true); renderProps(); return; }
+  const multi = e.ctrlKey || e.metaKey;
+  if (!g) {
+    // 空白处：Ctrl 时保留现有选中（追加框选），否则先清空再框
+    if (!multi) { setSelection([]); renderLeft(); renderCanvas(true); renderProps(); }
+    bandStart(e, multi);
+    e.preventDefault();
+    return;
+  }
   const id = g.dataset.id;
+  if (multi) {   // Ctrl+左键 = 复选，不进入拖拽
+    toggleSelection(id);
+    e.preventDefault();
+    return;
+  }
   selectNode(id);
   // 用屏幕像素换算世界坐标：viewBox 与元素尺寸同比，比例恒为 zoom，重排不抖动
   drag = {
     id,
     startClient: { x: e.clientX, y: e.clientY },
-    origin: Object.assign({}, state.config.layout[id] || { x: 0, y: 0 }),
+    origin: Object.assign({}, state.config.layout[slotKey(id)] || { x: 0, y: 0 }),
     zoom: state.zoom
   };
   e.preventDefault();
 });
 window.addEventListener('mousemove', e => {
+  if (band) { bandMove(e); return; }
   if (!drag) return;
-  state.config.layout[drag.id] = {
+  state.config.layout[slotKey(drag.id)] = {
     x: drag.origin.x + (e.clientX - drag.startClient.x) / drag.zoom,
     y: drag.origin.y + (e.clientY - drag.startClient.y) / drag.zoom
   };
   renderCanvas();
 });
 window.addEventListener('mouseup', () => {
+  const b = bandEnd();
+  if (b) {
+    if (b.moved) {
+      const ids = nodesInRect(b.rect).filter(id => { const n = findNode(id); return !!(n && n.obj); });
+      const list = b.additive ? Array.from(new Set(b.base.concat(ids))) : ids;
+      setSelection(list, list.indexOf(state.selected) >= 0 ? state.selected : null);
+      renderLeft();
+      renderCanvas(true);
+      renderProps();
+      if (list.length) toast(`框选了 ${list.length} 个节点：方向键整体移动（每次 10px，Shift 微调 1px）`);
+    }
+    return;   // 只点了一下空白：mousedown 里已经清过选中
+  }
   if (!drag) return;
   const old = state.extent || computeExtent();
   drag = null;
@@ -1102,6 +1486,7 @@ window.addEventListener('mouseup', () => {
   const wrap = $('canvas-wrap');
   wrap.scrollLeft += (old.minX - next.minX) * state.zoom;
   wrap.scrollTop += (old.minY - next.minY) * state.zoom;
+  historyCommit('移动节点', 'drag');   // 一次拖拽记一条（连拖时按 mergeKey 合并）
 });
 // 方向键：单选/多选都按 selIds 整体平移（10px，Shift 1px 微调；在输入框里方向键仍归输入框）
 const ARROW_DELTA = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -1109,6 +1494,23 @@ window.addEventListener('keydown', e => {
   const el = document.activeElement;
   const typing = el && (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable);
   if (typing) return;
+
+  // Esc 取消正在进行的框选（矩形隐藏，选中保持 mousedown 时的状态）
+  if (e.key === 'Escape' && band) { bandEnd(); return; }
+  // Esc 退出求解高亮（结果仍保留在下方面板，不清数据）
+  if (e.key === 'Escape' && exitSolveView()) return;
+
+  // Ctrl/Cmd+Z 撤销；Ctrl/Cmd+Shift+Z 或 Ctrl/Cmd+Y 重做（输入框内让给浏览器原生撤销）
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    if (e.shiftKey) redo(); else undo();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'y') {
+    e.preventDefault();
+    redo();
+    return;
+  }
 
   // Ctrl/Cmd+A 全选画布节点（不放行浏览器默认的"选中整页文字"）
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
@@ -1190,10 +1592,11 @@ async function solve() {
     });
     log(state.result.ok ? `求解成功：${state.result.plan.length} 步，expanded=${state.result.expanded}` : `无解：${state.result.error}`);
     state.tab = 'plan';
+    state.solveView = true;   // 进入求解视图：画布只高亮计划路径（Esc / 浮条可随时退出，结果不丢）
   } catch (err) {
     log('求解失败：' + err.message, true);
     toast('求解失败：' + err.message, true);
-    state.result = null;
+    clearResult();
     state.tab = 'log';
   }
   renderToolbar();
@@ -1480,6 +1883,7 @@ $('open-robot').href = OTHER_EDITOR;
 
 ensureLayout();
 renderAll();
+historyReset('初始状态');   // 撤销基线：启动时的空白工程
 log('编辑器就绪，服务地址 ' + (API_BASE || location.origin));
 (async function boot() {
   const ok = await refreshCases(true);

@@ -111,6 +111,10 @@ body{font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;height:100vh;dis
 .palette-item span{color:#ccc;font-size:12px}
 /* 画布 */
 #canvas-wrap{flex:1;position:relative;overflow:auto;background:#1e1e1e;min-height:0}
+/* 框选矩形：fixed 定位，直接用 client 坐标，不牵扯 zoom / 滚动的换算 */
+#band{position:fixed;border:1px dashed #4da3ff;background:rgba(77,163,255,.12);pointer-events:none;z-index:60;display:none}
+#band.on{display:block}
+body.banding{cursor:crosshair}
 /* 全局统一细灰滚动条（所有下拉框/面板自动继承；画布在下方单独覆盖为悬停显示） */
 *::-webkit-scrollbar{width:8px;height:8px}
 *::-webkit-scrollbar-thumb{background:#4a4a4e;border-radius:4px}
@@ -302,6 +306,10 @@ body.connecting .node{border-color:#2a6f97}
   <button class="gray" onclick="refreshAll()">刷新</button>
   <button class="del" onclick="deleteCase()">删除</button>
   <div class="sep"></div>
+  <button class="gray" id="btn-undo" onclick="undo()" disabled title="撤销 (Ctrl+Z)">↶ 撤销</button>
+  <button class="gray" id="btn-redo" onclick="redo()" disabled title="重做 (Ctrl+Shift+Z)">↷ 重做</button>
+  <button class="gray" id="btn-clear-hist" onclick="clearHistory()" title="清空撤销 / 重做历史（画布内容保留，仅丢回溯记录）">清空历史</button>
+  <div class="sep"></div>
   <div class="zoom-group">
     <button class="gray" id="zoom-out" onclick="zoomStep(-1)" title="缩小（Ctrl + 鼠标滚轮）">−</button>
     <button class="gray" id="zoom-reset" onclick="zoomSet(1)" title="恢复 100%">100%</button>
@@ -362,6 +370,7 @@ body.connecting .node{border-color:#2a6f97}
 <div id="msg-filter-dd"><div id="msg-filter-list"></div></div>
 <div id="modal-container"></div>
 <div id="toast"></div>
+<div id="band"></div>
 <script>
 // ============================================================
 //  节点类型定义
@@ -477,6 +486,113 @@ let drag = null;    // 节点拖拽 {id, offsetX, offsetY}
 let connDrag = null; // 连线拖拽 {fromId, port, x, y}
 const $ = id => document.getElementById(id);
 
+/* ============================================================
+ * 撤销 / 重做：nodes + connections 整份快照
+ * 图结构逐条写逆操作太容易出错（删节点要连带删连线、SWITCH/RAND 端口还要重排），
+ * 直接整份存取更可靠；节点数量级很小，序列化开销可以忽略。
+ * histStack[histIdx] 恒为「当前状态」，撤销即前移一格并把快照灌回去。
+ * 连续同类操作（拖拽、方向键连按、连续打字）用 mergeKey + 时间窗合并成一条。
+ * ============================================================ */
+const HISTORY_LIMIT = 100;      // 最多保留的历史步数
+const HISTORY_MERGE_MS = 1200;  // 同 mergeKey 的连续操作合并窗口
+let histStack = [];             // [{ snap, label, mergeKey, time }]
+let histIdx = -1;
+
+const deepCopy = o => JSON.parse(JSON.stringify(o));
+
+function snapshotDoc() {
+  return {
+    nodes: deepCopy(state.nodes),
+    connections: state.connections.map(c => ({ from: c.from, port: c.port, to: c.to })),
+    root: state.root,
+    nextId: state.nextId,
+    exec: deepCopy(execOpts)   // 执行面板配置（参数/频率/调试）也属于存档内容
+  };
+}
+function applyDocSnapshot(s) {
+  if (fieldEditorCtx) { fieldEditorCtx = null; closeModal(); }   // 编辑弹窗里的内容已由快照还原
+  state.nodes = deepCopy(s.nodes);
+  state.connections = s.connections.map(c => ({ from: c.from, port: c.port, to: c.to }));
+  state.root = s.root;
+  state.nextId = s.nextId;
+  execOpts.params = deepCopy(s.exec.params || []);
+  execOpts.interval = s.exec.interval;
+  execOpts.debug = !!s.exec.debug;
+  // 选中态收敛：被撤销掉的节点 / 越界的连线不再保持选中
+  state.selIds = state.selIds.filter(id => state.nodes[id]);
+  if (state.selected == null || !state.nodes[state.selected]) {
+    state.selected = state.selIds.length ? state.selIds[state.selIds.length - 1] : null;
+  }
+  if (state.selectedConn != null && state.selectedConn >= state.connections.length) state.selectedConn = null;
+  renderAll();
+  updatePropPanel();
+}
+// 重置基线（打开/新建用例、启动时调用）
+function historyReset(label) {
+  histStack = [{ snap: snapshotDoc(), label: label || '初始状态', mergeKey: '', time: 0 }];
+  histIdx = 0;
+  updateHistoryUI();
+}
+// 改动落地后记一条；内容没变则不记
+function historyCommit(label, mergeKey) {
+  if (histIdx < 0) { historyReset(); return; }
+  if (fieldEditorCtx && mergeKey !== 'field-editor') return;   // 字段编辑弹窗内：等「确定」时整体记一条
+  const snap = snapshotDoc();
+  const top = histStack[histIdx];
+  if (JSON.stringify(snap) === JSON.stringify(top.snap)) { updateHistoryUI(); return; }
+  const now = Date.now();
+  if (mergeKey && mergeKey === top.mergeKey && now - top.time < HISTORY_MERGE_MS) {
+    histStack[histIdx] = { snap, label, mergeKey, time: now };   // 同一次连续操作：覆盖，不新增
+  } else {
+    histStack.length = histIdx + 1;    // 新操作丢弃 redo 分支
+    histStack.push({ snap, label: label || '编辑', mergeKey: mergeKey || '', time: now });
+    if (histStack.length > HISTORY_LIMIT) histStack.shift();
+    histIdx = histStack.length - 1;
+  }
+  updateHistoryUI();
+}
+function undo() {
+  if (histIdx <= 0) { toast('没有可撤销的操作'); return; }
+  const label = histStack[histIdx].label;
+  histIdx--;
+  applyDocSnapshot(histStack[histIdx].snap);
+  updateHistoryUI();
+  toast('撤销：' + label);
+}
+function redo() {
+  if (histIdx >= histStack.length - 1) { toast('没有可重做的操作'); return; }
+  histIdx++;
+  applyDocSnapshot(histStack[histIdx].snap);
+  updateHistoryUI();
+  toast('重做：' + histStack[histIdx].label);
+}
+function updateHistoryUI() {
+  const u = $('btn-undo'), r = $('btn-redo');
+  if (u) {
+    u.disabled = histIdx <= 0;
+    u.title = histIdx > 0 ? `撤销：${histStack[histIdx].label} (Ctrl+Z)` : '没有可撤销的操作 (Ctrl+Z)';
+  }
+  if (r) {
+    const can = histIdx >= 0 && histIdx < histStack.length - 1;
+    r.disabled = !can;
+    r.title = can ? `重做：${histStack[histIdx + 1].label} (Ctrl+Shift+Z)` : '没有可重做的操作 (Ctrl+Shift+Z)';
+  }
+  const c = $('btn-clear-hist');
+  if (c) {
+    c.disabled = histStack.length <= 1;
+    c.title = histStack.length <= 1
+      ? '撤销历史已经是空的'
+      : `清空 ${histStack.length - 1} 步撤销 / 重做历史（画布内容保留）`;
+  }
+}
+// 清空撤销 / 重做历史：把当前状态作为新基线，画布内容不受影响
+function clearHistory() {
+  const n = histStack.length;
+  if (n <= 1) { toast('撤销历史已经是空的'); return; }
+  historyReset('清空历史');
+  toast(`已清空 ${n - 1} 步历史记录（画布内容保留）`);
+}
+
 //画布缩放（作用于 #canvas，节点与连线一起缩放）
 const ZOOM_MIN = 0.2, ZOOM_MAX = 5;
 const ZOOM_STEPS = [0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
@@ -562,10 +678,12 @@ function init() {
   }
 
   canvas.onmousedown = e => {
+    if (e.button !== 0) return;   // 只处理左键
     if (e.target === canvas || e.target === canvasWrap || e.target === svg) {
-      selectNode(null);
-      state.selectedConn = null;
-      renderConnections();
+      const multi = e.ctrlKey || e.metaKey;
+      if (!multi) selectNode(null);   // 空白处：先清空选中（Ctrl 时保留，用于追加框选）
+      bandStart(e, multi);            // 拖出矩形即框选，只点一下就是单纯的取消选中
+      e.preventDefault();
     }
   };
 
@@ -574,6 +692,21 @@ function init() {
     // 焦点在按钮等非输入控件上时仍然生效，免得点过顶栏后方向键失灵
     const ae = document.activeElement;
     if (ae && (/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable)) return;
+
+    // Esc 取消正在进行的框选（矩形隐藏，选中保持 mousedown 时的状态）
+    if (e.key === 'Escape' && band) { bandEnd(); return; }
+
+    // Ctrl/Cmd+Z 撤销；Ctrl/Cmd+Shift+Z 或 Ctrl/Cmd+Y 重做（输入框内让给浏览器原生撤销）
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redo(); else undo();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      redo();
+      return;
+    }
 
     // Ctrl/Cmd+A：全选画布节点（不放行浏览器默认的"选中整页文字"）
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
@@ -586,6 +719,7 @@ function init() {
         state.connections.splice(state.selectedConn, 1);
         state.selectedConn = null;
         renderAll();
+        historyCommit('删除连线');
       } else if (state.selected !== null) {
         deleteNode(state.selected);
       }
@@ -607,6 +741,7 @@ function init() {
   }, { passive: false });
   canvasWrap.addEventListener('scroll', onCanvasScroll);
   updateZoomUI();
+  historyReset('初始状态');   // 撤销基线：启动时的空画布
 }
 
 // ============================================================
@@ -640,6 +775,7 @@ function createNode(type, mouseEvent) {
   if (state.root === null) state.root = id;
   renderAll();
   selectNode(id);
+  historyCommit('新建' + def.label);
 }
 
 // ============================================================
@@ -724,6 +860,7 @@ function renderNodes() {
     el.onmousedown = e => {
       if (e.target.closest('.port-dot')) return;
       e.stopPropagation();
+      if (e.ctrlKey || e.metaKey) { toggleSelection(id); return; }   // Ctrl+左键 = 复选
       const isFirst = state.selected !== id;
       selectNode(id);
       detectCaseDblClick(id, isFirst);
@@ -962,10 +1099,77 @@ function ctrlOffset(x, y, side, d) {
   }
 }
 
-//  拖拽节点
+//  框选 / 拖拽节点
+/* 框选：空白处按下拖出矩形，松手选中与矩形相交的节点；按住 Ctrl 叠加到已有选中上。
+ * 命中判断直接用节点 DOM 的 getBoundingClientRect（client 坐标），
+ * 省掉画布 zoom / 滚动条的坐标换算，缩放和滚动状态下都不会偏。 */
+let band = null;   // {x1,y1,x2,y2,additive,moved,base}
+function bandRect(b) {
+  return {
+    left: Math.min(b.x1, b.x2),
+    top: Math.min(b.y1, b.y2),
+    width: Math.abs(b.x2 - b.x1),
+    height: Math.abs(b.y2 - b.y1)
+  };
+}
+function bandStart(e, additive) {
+  band = {
+    x1: e.clientX, y1: e.clientY, x2: e.clientX, y2: e.clientY,
+    additive, moved: false, base: additive ? state.selIds.slice() : []
+  };
+  document.body.classList.add('banding');
+}
+function bandMove(e) {
+  if (!band) return;
+  band.x2 = e.clientX;
+  band.y2 = e.clientY;
+  if (!band.moved && Math.hypot(band.x2 - band.x1, band.y2 - band.y1) > 3) band.moved = true;
+  if (!band.moved) return;   // 还没拖动：不显示矩形，避免点一下闪一下
+  const r = bandRect(band), el = $('band');
+  el.classList.add('on');
+  el.style.left = r.left + 'px';
+  el.style.top = r.top + 'px';
+  el.style.width = r.width + 'px';
+  el.style.height = r.height + 'px';
+}
+// 收尾：隐藏矩形，返回本次框选信息（没有在框选则返回 null）
+function bandEnd() {
+  if (!band) return null;
+  const b = band;
+  band = null;
+  $('band').classList.remove('on');
+  document.body.classList.remove('banding');
+  return { moved: b.moved, additive: b.additive, base: b.base, rect: bandRect(b) };
+}
+// 与矩形相交的节点 id（碰到就算，和主流白板工具一致）
+function nodesInRect(r) {
+  const out = [];
+  canvas.querySelectorAll('.node').forEach(el => {
+    const b = el.getBoundingClientRect();
+    if (b.right < r.left || b.left > r.left + r.width ||
+        b.bottom < r.top || b.top > r.top + r.height) return;
+    const id = parseInt(el.dataset.id);
+    if (!Number.isNaN(id)) out.push(id);
+  });
+  return out;
+}
+window.addEventListener('mousemove', e => { if (band) bandMove(e); });
+window.addEventListener('mouseup', () => {
+  const b = bandEnd();
+  if (!b || !b.moved) return;   // 只点了一下空白：canvas.onmousedown 里已经清过选中
+  const ids = nodesInRect(b.rect).filter(id => !!state.nodes[id]);
+  const list = b.additive ? Array.from(new Set(b.base.concat(ids))) : ids;
+  setSelection(list, list.indexOf(state.selected) >= 0 ? state.selected : null);
+  state.selectedConn = null;
+  renderAll();
+  updatePropPanel();
+  if (list.length) toast(`框选了 ${list.length} 个节点：方向键整体移动（每次 10px，Shift 微调 1px）`);
+});
+
 function startDragNode(e, id) {
   e.preventDefault();
   e.stopPropagation();
+  if (e.ctrlKey || e.metaKey) { toggleSelection(id); return; }   // Ctrl+左键 = 复选，不进入拖拽
   const isFirst = state.selected !== id;
   selectNode(id);
   detectCaseDblClick(id, isFirst);
@@ -999,14 +1203,15 @@ function onDragMove(e) {
 }
 
 function onDragEnd(e) {
+  const movedNode = !!drag;
   drag = null;
+  let connected = false;
   if (connDrag) {
     const moved = Math.hypot(e.clientX - connDrag.startX, e.clientY - connDrag.startY);
     const el = document.elementFromPoint(e.clientX, e.clientY);
     const nodeEl = el ? el.closest('.node') : null;
     const toId = nodeEl ? parseInt(nodeEl.dataset.id) : null;
     const fromId = connDrag.fromId, port = connDrag.port;
-    let connected = false;
     if (toId && toId !== fromId) {
       state.connections = state.connections.filter(c =>
         !(c.from === fromId && c.port === port)
@@ -1024,6 +1229,9 @@ function onDragEnd(e) {
   }
   document.removeEventListener('mousemove', onDragMove);
   document.removeEventListener('mouseup', onDragEnd);
+  // 一次拖拽 / 一次连线各记一条历史（连续拖同一节点时按 mergeKey 合并）
+  if (movedNode) historyCommit('移动节点', 'drag');
+  else if (connected) historyCommit('连接节点');
 }
 
 //  连线
@@ -1092,6 +1300,25 @@ function setSelection(ids, primary) {
     ? ((primary != null && list.indexOf(primary) >= 0) ? primary : list[list.length - 1])
     : null;
 }
+// Ctrl/Cmd+左键点节点：追加 / 取消选中（复选），不进入拖拽
+// 主选尽量保持不动（属性面板不跳），只有取消掉主选时才回落到最后一个
+function toggleSelection(id) {
+  if (state.nodes[id] == null) return;
+  const list = state.selIds.slice();
+  const i = list.indexOf(id);
+  if (i >= 0) {
+    list.splice(i, 1);
+    setSelection(list, state.selected === id ? null : state.selected);
+    toast(list.length ? `已取消 #${id}，剩 ${list.length} 个选中` : '已取消全部选中');
+  } else {
+    list.push(id);
+    setSelection(list, state.selected != null ? state.selected : id);
+    toast(`已选中 ${list.length} 个节点`);
+  }
+  state.selectedConn = null;
+  renderAll();
+  updatePropPanel();
+}
 // Ctrl+A：全选画布上的所有节点
 function selectAllNodes() {
   const ids = Object.keys(state.nodes).map(Number);
@@ -1117,6 +1344,7 @@ function nudgeSelection(dx, dy) {
   });
   renderPorts();
   renderConnections();
+  historyCommit('移动节点', 'nudge');   // 连按方向键在时间窗内合并成一条
 }
 
 function selectNode(id) {
@@ -1134,6 +1362,7 @@ function deleteNode(id) {
   if (state.selected === id) state.selected = state.selIds.length ? state.selIds[state.selIds.length - 1] : null;
   renderAll();
   updatePropPanel();
+  historyCommit('删除节点');
 }
 
 // 属性面板
@@ -1180,7 +1409,7 @@ function updatePropPanel() {
   }
   html += renderFieldView({key:'before', label:'前置脚本(Lua)', render:'textarea'}, node.data.before || '', id);
   html += renderFieldView({key:'after',  label:'后置脚本(Lua)', render:'textarea'}, node.data.after || '', id);
-  html += `<div class="btn-row"><button onclick="state.root=${id};renderAll()">设为根节点</button></div>`;
+  html += `<div class="btn-row"><button onclick="setRootNode(${id})">设为根节点</button></div>`;
   html += `<div class="btn-row"><button class="danger" onclick="deleteNode(${id})">删除节点</button></div>`;
   content.innerHTML = html;
   if (fieldEditorCtx) renderFieldEditor();
@@ -1462,10 +1691,13 @@ function renderFieldEditor() {
 }
 
 function confirmFieldEditor() {
+  const wasEditing = !!fieldEditorCtx;
   fieldEditorCtx = null;
   closeModal();
   renderAll();
   updatePropPanel();
+  // 弹窗内的逐字修改已在 historyCommit 里被挡下，这里整体记一条
+  if (wasEditing) historyCommit('编辑字段', 'field-editor');
 }
 
 function cancelFieldEditor() {
@@ -1479,13 +1711,19 @@ function cancelFieldEditor() {
   updatePropPanel();
 }
 
-function setField(id, key, val) { state.nodes[id].data[key] = val; renderAll(); }
+function setField(id, key, val) {
+  if (!state.nodes[id]) return;
+  state.nodes[id].data[key] = val;
+  renderAll();
+  historyCommit('编辑' + key, `val:${id}:${key}`);
+}
 function setNodeName(id, val) {
   const node = state.nodes[id];
   if (!node) return;
   node.data.name = String(val || '').trim() || (node.type + '节点');
   renderNodes();
   updatePropPanel();
+  historyCommit('重命名节点', `name:${id}`);
 }
 
 function setNodeExec(id, on) {
@@ -1494,16 +1732,26 @@ function setNodeExec(id, on) {
   node.data.exec = !!on;
   renderNodes();
   updatePropPanel();
+  historyCommit('切换可执行', `exec:${id}`);
+}
+// 设为根节点（属性面板按钮 / 右键菜单共用）
+function setRootNode(id) {
+  if (!state.nodes[id]) return;
+  state.root = id;
+  renderAll();
+  historyCommit('设为根节点');
 }
 function setInputType(id, key, type) {
   if (!state.nodes[id].data[key]) state.nodes[id].data[key] = {};
   state.nodes[id].data[key].type = type;
   renderAll();
+  historyCommit('编辑输入参数', `in:${id}:${key}`);
 }
 function setInputValue(id, key, val) {
   if (!state.nodes[id].data[key]) state.nodes[id].data[key] = {type:'attr'};
   state.nodes[id].data[key].value = val;
   renderAll();
+  historyCommit('编辑输入参数', `in:${id}:${key}`);
 }
 // 按索引定位参数名（避免 DOM 相邻引用与特殊字符转义问题）
 function kvKeyAt(id, field, idx) {
@@ -1517,6 +1765,7 @@ function addKvKey(id, field, renderType) {
   obj[nk] = renderType === 'kv-raw' ? '' : {type:'attr', value:''};
   state.nodes[id].data[field] = obj;
   updatePropPanel(); renderAll();
+  historyCommit('添加参数');
 }
 function renameKvKey(id, field, idx, newName) {
   const obj = state.nodes[id].data[field]; if (!obj) return;
@@ -1525,38 +1774,52 @@ function renameKvKey(id, field, idx, newName) {
   if (obj[newName] !== undefined) { toast('参数名已存在'); updatePropPanel(); return; }
   obj[newName] = obj[oldKey]; delete obj[oldKey];
   updatePropPanel(); renderAll();
+  historyCommit('重命名参数');
 }
 function setKvType(id, field, idx, type) {
   const key = kvKeyAt(id, field, idx); if (!key) return;
   const item = state.nodes[id].data[field][key];
-  if (item && typeof item === 'object') { item.type = type; renderAll(); }
+  if (item && typeof item === 'object') {
+    item.type = type;
+    renderAll();
+    historyCommit('编辑参数', `kv:${id}:${field}:${key}`);
+  }
 }
 function setKvValue(id, field, idx, val) {
   const key = kvKeyAt(id, field, idx); if (!key) return;
   const item = state.nodes[id].data[field][key];
-  if (item && typeof item === 'object') { item.value = val; renderAll(); }
+  if (item && typeof item === 'object') {
+    item.value = val;
+    renderAll();
+    historyCommit('编辑参数', `kv:${id}:${field}:${key}`);
+  }
 }
 function setKvRawValue(id, field, idx, val) {
   const key = kvKeyAt(id, field, idx); if (!key) return;
   state.nodes[id].data[field][key] = val;
   renderAll();
+  historyCommit('编辑参数', `kv:${id}:${field}:${key}`);
 }
 function delKvKey(id, field, idx) {
   const key = kvKeyAt(id, field, idx); if (!key) return;
   delete state.nodes[id].data[field][key];
   updatePropPanel(); renderAll();
+  historyCommit('删除参数');
 }
 function addListItem(id, key) {
   (state.nodes[id].data[key] = state.nodes[id].data[key] || []).push("");
   updatePropPanel(); renderAll();
+  historyCommit('添加命令');
 }
 function setListItem(id, key, i, val) {
   state.nodes[id].data[key][i] = val;
   renderAll();
+  historyCommit('编辑命令', `list:${id}:${key}:${i}`);
 }
 function delListItem(id, key, i) {
   state.nodes[id].data[key].splice(i, 1);
   updatePropPanel(); renderAll();
+  historyCommit('删除命令');
 }
 function branchWeights(node) {
   const n = (node.data._targetKeys || []).length;
@@ -1580,6 +1843,7 @@ function addTarget(id) {
     d._branchWeights.push(1);
   }
   updatePropPanel(); renderAll(); refreshBranchEditor(id);
+  historyCommit('添加分支');
 }
 function removeTarget(id, i) {
   uiConfirm(`确定删除分支${i+1}？`, () => {
@@ -1598,11 +1862,13 @@ function removeTarget(id, i) {
       }
     });
     updatePropPanel(); renderAll(); refreshBranchEditor(id);
+    historyCommit('删除分支');
   }, '删除确认', '删除');
 }
 function updateTargetKey(id, i, val) {
   state.nodes[id].data._targetKeys[i] = val;
   renderAll();
+  historyCommit('编辑分支键', `tk:${id}:${i}`);
 }
 function updateBranchWeight(id, i, val) {
   const d = state.nodes[id].data;
@@ -1610,14 +1876,17 @@ function updateBranchWeight(id, i, val) {
   const w = Number(val);
   d._branchWeights[i] = Number.isFinite(w) && w > 0 ? w : 1;
   renderAll(); updatePropPanel();
+  historyCommit('编辑分支权重', `bw:${id}:${i}`);
 }
 function updateBranchNote(id, i, val) {
   const notes = (state.nodes[id].data._branchNotes = state.nodes[id].data._branchNotes || []);
   notes[i] = val;
+  historyCommit('编辑分支备注', `bn:${id}:${i}`);
 }
 function setBranchType(id, val) {
   state.nodes[id].data._keyType = val;
   updatePropPanel(); renderAll();
+  historyCommit('切换分支键类型');
 }
 
 // 导入/导出
@@ -1775,6 +2044,7 @@ function applyEditorData(data, skipExec) {
   // applyCaseData 内部已用自动布局渲染过，坐标/备注/连线修正后必须重渲染才能生效
   renderAll();
   updatePropPanel();
+  historyReset('打开用例');   // 换文档：撤销历史不跨用例
 }
 
 // 应用导出格式的用例数据（示例加载等内部使用）
@@ -1847,6 +2117,7 @@ function applyCaseData(data) {
   state.selectedConn = null;
   renderAll();
   updatePropPanel();
+  historyReset('打开用例');   // 换文档：撤销历史不跨用例
 }
 
 // ============================================================
@@ -1978,6 +2249,7 @@ function newCase() {
     execOpts.params = [];
     clearCaseNav();   // 新画布 = 新的根，返回栈作废
     renderAll(); updatePropPanel();
+    historyReset('新建用例');
     toast(`已新建 ${state.caseName}`);
   }, '新建用例');
 }
@@ -2121,6 +2393,7 @@ async function doDeleteCase(closeAfter, name) {
       state.selected = null; state.selIds = []; state.selectedConn = null; state.nextId = 1;
       clearCaseNav();   // 当前用例没了，返回栈一并作废
       renderAll();
+      historyReset('删除用例');
     }
     updatePropPanel();
     // 刷新打开对话框（若开着），保持分组过滤视图最新
@@ -2291,7 +2564,7 @@ function renderCaseBack() {
 
 // Esc 返回：弹窗打开时让位给弹窗自己的 ESC 处理；输入框里不拦截（避免打字时误退）
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || !caseNavStack.length || execRootCase) return;
+  if (e.key !== 'Escape' || band || !caseNavStack.length || execRootCase) return;
   const mc = $('modal-container');
   if (document.getElementById('ui-confirm-layer') || (mc && mc.innerHTML.trim())) return;
   const el = e.target;
@@ -2773,6 +3046,7 @@ function addExecParam(key, type, value, locked) {
 function execParamChanged() {
   execOpts.params = collectExecParams();
   updateExecPreview();
+  historyCommit('编辑执行参数', 'exec');
 }
 
 function execOptionChanged() {
@@ -2780,6 +3054,7 @@ function execOptionChanged() {
   execOpts.interval = Number.isNaN(itv) || itv <= 0 ? 1000 : itv;
   execOpts.debug = $('exec-debug').checked;
   updateExecPreview();
+  historyCommit('编辑执行设置', 'exec');
 }
 
 function collectExecParams() {
