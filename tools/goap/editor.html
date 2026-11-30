@@ -209,7 +209,8 @@ function emptyConfig(name, group) {
 
 const state = {
   config: emptyConfig(),
-  selected: null,
+  selected: null,     // 主选（属性面板编辑的那个）
+  selIds: [],         // 全部选中的节点 id（Ctrl+A 全选 / 方向键整体移动都看它）
   scene: 'default',
   goal: '',
   zoom: 1,
@@ -336,6 +337,9 @@ function normalize(cfg) {
   cfg.goals = cfg.goals || [];
   cfg.scenes = cfg.scenes || [];
   cfg.layout = cfg.layout || {};
+  // view 是编辑器专用的画布框（world 坐标）；字段不合法就当没有，交回按内容自适应
+  if (cfg.view && ![cfg.view.minX, cfg.view.minY, cfg.view.w, cfg.view.h]
+    .every(n => typeof n === 'number' && isFinite(n))) delete cfg.view;
   cfg.planner = cfg.planner || { max_expand: 500 };
   // 场景 / 目标允许多个（Lua 侧 scenes 是列表、goals 按 priority 排），编辑器只画当前选中的那个
   if (!cfg.scenes.length) cfg.scenes.push({ name: 'default', world: {}, budget: {} });
@@ -365,12 +369,16 @@ function buildConfig() {
   const out = normalize(cfg);
   // 当前场景即默认场景：Lua 侧不带 opts.scene 时用它
   if (state.scene && out.scenes.some(s => s.name === state.scene)) out.default_scene = state.scene;
+  // 画布框一起存档：不存的话，重新打开时会按节点坐标重算框，整组平移就白挪了
+  const e = state.extent || computeExtent();
+  out.view = { minX: Math.round(e.minX), minY: Math.round(e.minY), w: Math.round(e.w), h: Math.round(e.h) };
   return out;
 }
 function applyConfig(cfg) {
   state.config = normalize(clone(cfg));
   ensureLayout();
   state.selected = null;
+  state.selIds = [];
   state.result = null;
   // 场景 / 目标各自选一个来显示：优先 default_scene，其次场景自带的目标
   const scenes = state.config.scenes;
@@ -531,7 +539,18 @@ function computeExtent() {
     maxX = Math.max(maxX, p.x + NODE_W); maxY = Math.max(maxY, p.y + NODE_H);
   });
   if (!isFinite(minX)) { minX = 0; minY = 0; maxX = 900; maxY = 520; }
-  // 四周留出 MARGIN，向左/上可以继续拖，松手后画布再扩展
+  // 画布框属于文档状态：存档里带了 view 就以它为准，只有内容真的越界才向外扩。
+  // 否则重新打开时按节点坐标重算框，整组平移会被新框原样吃掉，看起来永远停在原处
+  const v = state.config && state.config.view;
+  if (v && [v.minX, v.minY, v.w, v.h].every(n => typeof n === 'number' && isFinite(n))) {
+    let fMinX = v.minX, fMinY = v.minY, fMaxX = v.minX + v.w, fMaxY = v.minY + v.h;
+    if (minX < fMinX) fMinX = minX - MARGIN;
+    if (minY < fMinY) fMinY = minY - MARGIN;
+    if (maxX > fMaxX) fMaxX = maxX + MARGIN;
+    if (maxY > fMaxY) fMaxY = maxY + MARGIN;
+    return { minX: fMinX, minY: fMinY, w: Math.max(1000, fMaxX - fMinX), h: Math.max(640, fMaxY - fMinY) };
+  }
+  // 没有存档框（老用例 / 新建工程）：四周留出 MARGIN，向左/上可以继续拖，松手后画布再扩展
   minX -= MARGIN; minY -= MARGIN; maxX += MARGIN; maxY += MARGIN;
   const w = Math.max(1000, maxX - minX), h = Math.max(640, maxY - minY);
   return { minX, minY, w, h };
@@ -548,9 +567,10 @@ function nodeSub(n, node) {
   return String(node.obj.type) + ' = ' + String(node.obj.init);
 }
 
-function renderCanvas() {
+// keepExtent：不重算画布尺寸（方向键微移时用，画布/滚动条保持不动，和 robot 一样）
+function renderCanvas(keepExtent) {
   const svg = $('canvas'), vp = $('viewport');
-  if (!drag) state.extent = computeExtent();
+  if (!drag && (!keepExtent || !state.extent)) state.extent = computeExtent();
   const e = state.extent || computeExtent();
   svg.setAttribute('viewBox', `${e.minX} ${e.minY} ${e.w} ${e.h}`);
   svg.style.width = (e.w * state.zoom) + 'px';
@@ -581,20 +601,21 @@ function renderCanvas() {
   });
   allNodes().forEach(n => {
     const p = layout[n.id] || { x: 0, y: 0 };
-    const selected = state.selected === n.id;
+    const selected = isSelected(n.id);
+    const primary = state.selected === n.id;      // 主选描边更粗，属性面板编辑的是它
     const inHit = hit.has(n.id);
     const op = hasHit && !inHit && !selected ? '0.4' : '1';
-    let fill = '#0C447C', stroke = selected ? '#EF9F27' : '#85B7EB';
+    let fill = '#0C447C', stroke = selected ? (primary ? '#F2C14E' : '#EF9F27') : '#85B7EB';
     if (n.type === 'goal') fill = '#085041';
     if (n.type === 'fact') fill = '#3C3489';
-    if (n.type === 'scene') { fill = '#4a2f6b'; stroke = selected ? '#EF9F27' : '#c9a6f0'; }
+    if (n.type === 'scene') { fill = '#4a2f6b'; stroke = selected ? (primary ? '#F2C14E' : '#EF9F27') : '#c9a6f0'; }
     if (inHit) stroke = '#EF9F27';
     const node = findNode(n.id);
     if (!node || !node.obj) return;
     const sub = nodeSub(n, node);
     const label = n.type === 'fact' ? 'Fact' : (n.type === 'goal' ? 'Goal' : (n.type === 'scene' ? 'Scene' : 'Action'));
     html += `<g class="node" data-id="${esc(n.id)}" transform="translate(${p.x} ${p.y})" opacity="${op}">
-      <rect width="${NODE_W}" height="${NODE_H}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${selected || inHit ? 2.5 : 1.5}"/>
+      <rect width="${NODE_W}" height="${NODE_H}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${selected ? (primary ? 3.2 : 2.5) : (inHit ? 2.5 : 1.5)}"/>
       <text x="10" y="21" fill="#E6F1FB">${esc(label)}</text>
       <text x="10" y="38" class="sub" fill="#B5D4F4">${esc(n.name.length > 20 ? n.name.slice(0, 19) + '…' : n.name)}</text>
       <text x="10" y="49" class="sub" fill="#8ab">${esc(sub.length > 24 ? sub.slice(0, 23) + '…' : sub)}</text>
@@ -675,6 +696,10 @@ function renderProps() {
   if (!node || !node.obj) { box.innerHTML = ''; empty.style.display = 'block'; return; }
   empty.style.display = 'none';
   let html = '';
+  // 多选时提示一句：属性面板编辑的始终是主选节点
+  if (state.selIds.length > 1) {
+    html += `<div class="prop-section"><div class="muted" style="line-height:1.7">已选中 <b>${state.selIds.length}</b> 个节点：方向键整体移动（每次 10px，Shift 微调 1px），Esc 收回主选。<br>属性面板编辑的是主选节点 <b>${esc(state.selected)}</b>。</div></div>`;
+  }
   if (node.type === 'action') {
     const a = node.obj;
     html += `<div class="prop-section"><h4>动作 Action</h4>
@@ -776,12 +801,55 @@ function clearPanel() {
 }
 function renderAll() { renderToolbar(); renderLeft(); renderCanvas(); renderProps(); renderResult(); }
 
+// 多选：selIds 存全部选中的 id（画布描边、列表高亮、方向键移动都按它），selected 是主选（属性面板编辑的那个）
+function isSelected(id) { return state.selIds.indexOf(id) >= 0; }
+function setSelection(ids, primary) {
+  const list = (ids || []).filter(Boolean);
+  state.selIds = list;
+  state.selected = list.length
+    ? ((primary && list.indexOf(primary) >= 0) ? primary : list[list.length - 1])
+    : null;
+}
+// Ctrl+A：全选画布上的节点（当前场景 + 当前目标 + 全部动作 + 全部事实）
+function selectAll() {
+  const ids = allNodes().map(n => n.id);
+  if (!ids.length) { toast('画布上没有节点'); return; }
+  setSelection(ids, state.selected || ids[0]);   // 没有主选时用第一个，属性面板不至于落到随机的最后一个
+  renderLeft();       // 左栏只标主选那一行，全选只体现在画布描边上
+  renderCanvas(true);   // 选中不改变布局，画布尺寸/滚动条保持不动
+  renderProps();
+  toast(`已全选 ${ids.length} 个节点：方向键整体移动（每次 10px，Shift 微调 1px）`);
+}
+// 方向键微移全部选中节点（单选用同一套代码）
+// 方向键微移：画布尺寸与滚动位置一律冻结（滚动条不动，和 robot 一样），
+// 位移在「当前 viewBox 边界」内夹住，避免节点被裁到画布外；要更大范围就拖拽（松手后画布再扩张）
+function nudgeSelection(dx, dy) {
+  if (!state.selIds.length) return;
+  const e = state.extent || computeExtent();
+  const layout = state.config.layout;
+  const pts = state.selIds.map(id => layout[id] || (layout[id] = { x: 0, y: 0 }));
+  // 整组一起走：位移取所有选中节点里最受限的那个（不拆散相对位置）
+  let minDx = -Infinity, maxDx = Infinity, minDy = -Infinity, maxDy = Infinity;
+  pts.forEach(p => {
+    minDx = Math.max(minDx, e.minX - p.x);
+    maxDx = Math.min(maxDx, e.minX + e.w - NODE_W - p.x);
+    minDy = Math.max(minDy, e.minY - p.y);
+    maxDy = Math.min(maxDy, e.minY + e.h - NODE_H - p.y);
+  });
+  const ndx = Math.max(minDx, Math.min(maxDx, dx));
+  const ndy = Math.max(minDy, Math.min(maxDy, dy));
+  if (!ndx && !ndy) return;   // 已经贴边，不动
+  pts.forEach(p => { p.x += ndx; p.y += ndy; });
+  state.extent = e;
+  renderCanvas(true);
+}
+
 function selectNode(id, drawerKey) {
-  state.selected = id;
+  setSelection(id ? [id] : []);
   if (drawerKey) expandDrawer(drawerKey);
   renderToolbar();   // 新建/重命名后工具栏的场景、目标下拉要跟着变
   renderLeft();
-  renderCanvas();
+  renderCanvas(true);   // 选中不改变布局：不重算画布，否则会把方向键挪过的节点弹回原位
   renderProps();
   if (drawerKey) setTimeout(() => {
     const el = document.querySelector('#left .list-item.selected');
@@ -865,6 +933,7 @@ function addNode(type) {
   // 一条都没有时（新建空工程）才顺手顶上，避免下拉框显示与实际画布不一致
   if (type === 'goal' && !state.goal) state.goal = name;
   if (type === 'scene' && !state.scene) { state.scene = name; cfg.default_scene = name; }
+  state.extent = null;   // 新节点的默认坐标可能落在被冻结的旧画布外，强制重算一次
   selectNode(nodeId(type, name), drawer);
 }
 
@@ -887,7 +956,8 @@ function deleteNodeById(id) {
     }
   }
   delete cfg.layout[id];
-  if (state.selected === id) state.selected = null;
+  state.selIds = state.selIds.filter(x => x !== id);
+  if (state.selected === id) state.selected = state.selIds.length ? state.selIds[state.selIds.length - 1] : null;
   state.result = null;
   renderAll();
   return true;
@@ -910,17 +980,17 @@ $('prop-content').addEventListener('click', e => {
     if (unused === undefined) { toast('事实字典里的都用上了', true); return; }
     const t = factTypeOf(unused);
     kv[unused] = d.kvNumeric ? 0 : defaultValForFact(unused);
-    renderProps(); renderCanvas();
+    renderProps(); renderCanvas(true);
     return;
   }
   if (d.kvDel) {
     const kv = currentKV(d.kvDel);
-    if (kv) { delete kv[d.key]; renderProps(); renderCanvas(); }
+    if (kv) { delete kv[d.key]; renderProps(); renderCanvas(true); }
     return;
   }
   if (d.kvRestore) {
     const kv = currentKV(d.kvRestore);
-    if (kv) { kv[d.key] = defaultValForFact(d.key); renderProps(); renderCanvas(); }
+    if (kv) { kv[d.key] = defaultValForFact(d.key); renderProps(); renderCanvas(true); }
   }
 });
 
@@ -937,14 +1007,14 @@ function handleProp(el, changed) {
     if (kv[newKey] !== undefined) { toast('该事实已在列表中', true); renderProps(); return; }
     kv[newKey] = kv[oldKey];
     delete kv[oldKey];
-    renderProps(); renderCanvas();
+    renderProps(); renderCanvas(true);
     return;
   }
   if (d.kvType && changed) {
     const kv = currentKV(d.kvType);
     if (!kv) return;
     kv[d.key] = el.value === 'del' ? '$del' : defaultValForFact(d.key);
-    renderProps(); renderCanvas();
+    renderProps(); renderCanvas(true);
     return;
   }
   if (d.kvVal) {
@@ -953,7 +1023,7 @@ function handleProp(el, changed) {
     const numeric = el.closest('.kv-row') && el.type === 'number';
     const type = numeric ? 'number' : factTypeOf(d.key, kv[d.key]);
     kv[d.key] = parseVal(type, el.value);
-    renderCanvas();
+    renderCanvas(true);
     return;
   }
   if (d.hook) { node.obj.hooks[d.hook] = el.value; return; }
@@ -992,7 +1062,7 @@ function handleProp(el, changed) {
       return;
     }
   }
-  renderCanvas();
+  renderCanvas(true);
 }
 
 /* ============================================================
@@ -1001,7 +1071,7 @@ function handleProp(el, changed) {
 let drag = null;
 $('canvas').addEventListener('mousedown', e => {
   const g = e.target.closest('.node');
-  if (!g) { state.selected = null; renderLeft(); renderCanvas(); renderProps(); return; }
+  if (!g) { setSelection([]); renderLeft(); renderCanvas(true); renderProps(); return; }
   const id = g.dataset.id;
   selectNode(id);
   // 用屏幕像素换算世界坐标：viewBox 与元素尺寸同比，比例恒为 zoom，重排不抖动
@@ -1033,8 +1103,32 @@ window.addEventListener('mouseup', () => {
   wrap.scrollLeft += (old.minX - next.minX) * state.zoom;
   wrap.scrollTop += (old.minY - next.minY) * state.zoom;
 });
+// 方向键：单选/多选都按 selIds 整体平移（10px，Shift 1px 微调；在输入框里方向键仍归输入框）
+const ARROW_DELTA = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 window.addEventListener('keydown', e => {
-  if (e.key === 'Delete' && state.selected && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) deleteSelected();
+  const el = document.activeElement;
+  const typing = el && (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.isContentEditable);
+  if (typing) return;
+
+  // Ctrl/Cmd+A 全选画布节点（不放行浏览器默认的"选中整页文字"）
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    selectAll();
+    return;
+  }
+  if (e.key === 'Escape' && state.selIds.length > 1) {   // 多选时 Esc 收回主选
+    setSelection(state.selected ? [state.selected] : []);
+    renderLeft(); renderCanvas(true); renderProps();
+    return;
+  }
+  if (e.key === 'Delete' && state.selected) { deleteSelected(); return; }
+
+  const d = ARROW_DELTA[e.key];
+  if (d && state.selIds.length) {
+    e.preventDefault();
+    const step = e.shiftKey ? 1 : 10;   // 默认 10px（1px 肉眼几乎看不出来），Shift 微调
+    nudgeSelection(d[0] * step, d[1] * step);
+  }
 });
 $('canvas-wrap').addEventListener('wheel', e => {
   if (!e.ctrlKey) return;
@@ -1103,7 +1197,7 @@ async function solve() {
     state.tab = 'log';
   }
   renderToolbar();
-  renderCanvas();
+  renderCanvas(true);
   renderResult();
 }
 

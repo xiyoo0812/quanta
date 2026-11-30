@@ -131,6 +131,8 @@ body{font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;height:100vh;dis
 .node{position:absolute;min-width:155px;max-width:280px;background:#2d2d30;border:1px solid #55555a;border-radius:6px;overflow:visible;box-shadow:0 2px 10px rgba(0,0,0,.35);user-select:none;transition:border-color .1s;z-index:1}
 .node:hover{border-color:#6a6a6e;z-index:4}
 .node.selected{border-color:#007acc;box-shadow:0 0 0 1px #007acc,0 2px 10px rgba(0,0,0,.35);z-index:2}
+/* 多选时主选（属性面板编辑的那个）用金色描边区分 */
+.node.selected.primary{border-color:#e3b341;box-shadow:0 0 0 1px #e3b341,0 2px 10px rgba(0,0,0,.35)}
 /* 执行状态徽标 */
 .node.exec-running{border-color:#e3b341;box-shadow:0 0 0 1px #e3b341,0 2px 10px rgba(0,0,0,.35)}
 .node.exec-ok{border-color:#4caf50;box-shadow:0 0 0 1px #4caf50,0 2px 10px rgba(0,0,0,.35)}
@@ -464,7 +466,8 @@ let state = {
   caseGroup: "default",   // 用例分组（保存进存档，下拉选项从所有用例的分组属性收集）
   nodes: {},          // {id: {type, x, y, data:{...}}}
   connections: [],    // [{from, port, to}]
-  selected: null,     // 选中的节点id
+  selected: null,     // 主选节点id（属性面板 / 连线面板看它）
+  selIds: [],         // 全部选中的节点id（Ctrl+A 全选、方向键整体移动都按它）
   selectedConn: null, // 选中的连线index
   root: null,
   nextId: 1,
@@ -567,7 +570,18 @@ function init() {
   };
 
   document.onkeydown = e => {
-    if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement === document.body) {
+    // 焦点在输入框 / 下拉里时，所有快捷键都归控件（方向键改数值、Ctrl+A 选文字）；
+    // 焦点在按钮等非输入控件上时仍然生效，免得点过顶栏后方向键失灵
+    const ae = document.activeElement;
+    if (ae && (/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) || ae.isContentEditable)) return;
+
+    // Ctrl/Cmd+A：全选画布节点（不放行浏览器默认的"选中整页文字"）
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+      e.preventDefault();
+      selectAllNodes();
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
       if (state.selectedConn !== null) {
         state.connections.splice(state.selectedConn, 1);
         state.selectedConn = null;
@@ -575,6 +589,14 @@ function init() {
       } else if (state.selected !== null) {
         deleteNode(state.selected);
       }
+      return;
+    }
+    // 方向键：单选/多选都整体平移（10px，Shift 1px 微调）
+    const d = ARROW_DELTA[e.key];
+    if (d && state.selIds.length) {
+      e.preventDefault();
+      const step = e.shiftKey ? 1 : 10;
+      nudgeSelection(d[0] * step, d[1] * step);
     }
   };
 
@@ -635,7 +657,7 @@ function renderNodes() {
     const id = parseInt(idStr);
     const def = NODE_TYPES[node.type];
     const el = document.createElement('div');
-    el.className = 'node' + (state.selected === id ? ' selected' : '');
+    el.className = 'node' + (isSelected(id) ? ' selected' : '') + (state.selected === id && state.selIds.length > 1 ? ' primary' : '');
     el.style.left = node.x + 'px';
     el.style.top = node.y + 'px';
     el.dataset.id = id;
@@ -1055,13 +1077,50 @@ function enterSubCaseFromNode(id) {
 
 function selectConnection(idx) {
   state.selected = null;
+  state.selIds = [];
   state.selectedConn = (idx >= 0 && idx < state.connections.length) ? idx : null;
   renderAll();
   updatePropPanel();
 }
 
+// 多选：selIds 存全部选中的节点，selected 是主选（属性面板编辑的那个）
+function isSelected(id) { return state.selIds.indexOf(id) >= 0; }
+function setSelection(ids, primary) {
+  const list = (ids || []).filter(id => state.nodes[id]);
+  state.selIds = list;
+  state.selected = list.length
+    ? ((primary != null && list.indexOf(primary) >= 0) ? primary : list[list.length - 1])
+    : null;
+}
+// Ctrl+A：全选画布上的所有节点
+function selectAllNodes() {
+  const ids = Object.keys(state.nodes).map(Number);
+  if (!ids.length) { toast('画布上没有节点'); return; }
+  setSelection(ids, state.selected != null ? state.selected : ids[0]);
+  state.selectedConn = null;
+  renderAll();
+  updatePropPanel();
+  toast(`已全选 ${ids.length} 个节点：方向键整体移动（每次 10px，Shift 微调 1px）`);
+}
+const ARROW_DELTA = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+// 方向键微移全部选中节点；画布是固定 4000×3000，限制在内部免得出界找不回来
+function nudgeSelection(dx, dy) {
+  if (!state.selIds.length) return;
+  state.selIds.forEach(id => {
+    const node = state.nodes[id];
+    if (!node) return;
+    const el = canvas.querySelector(`.node[data-id="${id}"]`);
+    const w = el ? el.offsetWidth : 160, h = el ? el.offsetHeight : 60;
+    node.x = Math.min(Math.max(0, node.x + dx), canvas.offsetWidth - w);
+    node.y = Math.min(Math.max(0, node.y + dy), canvas.offsetHeight - h);
+    if (el) { el.style.left = node.x + 'px'; el.style.top = node.y + 'px'; }
+  });
+  renderPorts();
+  renderConnections();
+}
+
 function selectNode(id) {
-  state.selected = id;
+  setSelection(id == null ? [] : [id]);
   state.selectedConn = null;
   renderAll();
   updatePropPanel();
@@ -1071,7 +1130,8 @@ function deleteNode(id) {
   delete state.nodes[id];
   state.connections = state.connections.filter(c => c.from !== id && c.to !== id);
   if (state.root === id) state.root = Object.keys(state.nodes)[0] ? parseInt(Object.keys(state.nodes)[0]) : null;
-  if (state.selected === id) state.selected = null;
+  state.selIds = state.selIds.filter(x => x !== id);
+  if (state.selected === id) state.selected = state.selIds.length ? state.selIds[state.selIds.length - 1] : null;
   renderAll();
   updatePropPanel();
 }
@@ -1095,6 +1155,10 @@ function updatePropPanel() {
   const node = state.nodes[id];
   const def = NODE_TYPES[node.type];
   let html = `<h2><div class="dot" style="background:${def.color}"></div>${escapeHtml(node.data.name || def.label)} <span style="color:#666">#${id}</span></h2>`;
+  // 多选时提示：方向键整体移动；属性面板编辑的仍是主选节点
+  if (state.selIds.length > 1) {
+    html += `<div class="field"><div style="color:#888;font-size:11px;line-height:1.7">已选中 <b style="color:#e3b341">${state.selIds.length}</b> 个节点：方向键整体移动（每次 10px，Shift 微调 1px），点空白处或点单个节点回到单选。属性面板编辑的是主选节点 #${id}。</div></div>`;
+  }
   // 节点名称：原地编辑
   html += `<div class="field"><label>节点名称</label>
     <input type="text" value="${escapeAttr(node.data.name || '')}" placeholder="${node.type}节点" onchange="setNodeName(${id}, this.value)"></div>`;
@@ -1779,6 +1843,7 @@ function applyCaseData(data) {
     }
   }
   state.selected = null;
+  state.selIds = [];
   state.selectedConn = null;
   renderAll();
   updatePropPanel();
@@ -1909,7 +1974,7 @@ function newCase() {
     state.caseName = 'case1';
     $('case-name').value = state.caseName;
     state.nodes = {}; state.connections = []; state.root = null;
-    state.selected = null; state.selectedConn = null; state.nextId = 1;
+    state.selected = null; state.selIds = []; state.selectedConn = null; state.nextId = 1;
     execOpts.params = [];
     clearCaseNav();   // 新画布 = 新的根，返回栈作废
     renderAll(); updatePropPanel();
@@ -2053,7 +2118,7 @@ async function doDeleteCase(closeAfter, name) {
     // 顶栏删除的是当前打开的用例：清空画布
     if (closeAfter) {
       state.nodes = {}; state.connections = []; state.root = null;
-      state.selected = null; state.selectedConn = null; state.nextId = 1;
+      state.selected = null; state.selIds = []; state.selectedConn = null; state.nextId = 1;
       clearCaseNav();   // 当前用例没了，返回栈一并作废
       renderAll();
     }
@@ -2201,7 +2266,7 @@ function popCaseStack(frame) {
   const i = caseNavStack.lastIndexOf(frame);
   if (i < 0) return;
   caseNavStack.length = i;          // 连同该级一起弹出
-  state.selected = null; state.selectedConn = null;   // 选中态属于子用例画布，返回时清掉
+  state.selected = null; state.selIds = []; state.selectedConn = null;   // 选中态属于子用例画布，返回时清掉
   restoreCaseView(frame.view);
   renderCaseBack();
   toast(`已返回「${frame.name}」`);
