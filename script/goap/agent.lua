@@ -1,36 +1,40 @@
 -- agent.lua
--- 运行时：目标仲裁 + A* 规划 + 动作状态机 + 事件驱动重规划（带节流）
-local World = require("goap.world")
-local Planner = require("goap.planner")
-local Action = require("goap.action")
-local Goal = require("goap.goal")
-local condition = require("goap.condition")
-local util = require("goap.util")
+local tcopy     = table.copy
+local tconcat   = table.concat
 
-local Agent = {}
-Agent.__index = Agent
+local condition = import("goap/condition.lua")
 
-function Agent.new(opts)
-    opts = opts or {}
-    local self = setmetatable({}, Agent)
-    self.world = opts.world or World.new()
-    self.actions = opts.actions or {}
+local Goal      = import("goap/goal.lua")
+local Planner   = import("goap/planner.lua")
+
+local Agent = class()
+local prop = property(Agent)
+prop:reader("world", nil)
+prop:reader("plan", {})
+prop:reader("goals", {})
+prop:reader("actions", {})
+prop:reader("planner_opts", {})
+prop:reader("current_action", nil)
+prop:reader("active_goal", nil)
+prop:reader("planner", nil)
+prop:reader("status", "idle")
+prop:reader("plan_index", 0)
+prop:reader("_step_remaining", 0)
+prop:reader("last_replan", -math.huge)
+prop:reader("dirty", false)
+prop:reader("goal_start_time", 0)
+prop:reader("retry_count", 0)
+prop:reader("max_retries", 3)
+prop:reader("replan_cooldown", 0.1)
+prop:reader("time", 0)
+
+function Agent:__init(opts)
+    self.world = opts.world
+    self.actions = opts.actions
     self.planner_opts = { max_expand = opts.max_expand or 200 }
-    self.planner = Planner.new(self.actions, self.planner_opts)
-    self.goals = {}
-    self.active_goal = nil
-    self.plan = {}
-    self.plan_index = 0
-    self.current_action = nil
-    self._step_remaining = 0
-    self.status = "idle"
-    self.dirty = false
-    self.time = 0
-    self.last_replan = -math.huge
-    self.replan_cooldown = opts.replan_cooldown or 0.1
-    self.max_retries = opts.max_retries or 3
-    self.retry_count = 0
-    self.goal_start_time = 0
+    self.planner = Planner(self.actions, self.planner_opts)
+    self.replan_cooldown = opts.replan_cooldown
+    self.max_retries = opts.max_retries
 
     self._on_change = function(key, old, value) self:_handle_change(key, old, value) end
     self.world:watch_all(self._on_change)
@@ -38,7 +42,7 @@ function Agent.new(opts)
 end
 
 function Agent:add_goal(config)
-    local goal = getmetatable(config) == Goal and config or Goal.new(config)
+    local goal = Goal(config)
     self.goals[#self.goals + 1] = goal
     self.dirty = true
     return goal
@@ -56,13 +60,6 @@ function Agent:remove_goal(goal)
         end
     end
     return false
-end
-
-function Agent:register_action(config)
-    local action = getmetatable(config) == Action and config or Action.new(config)
-    self.actions[#self.actions + 1] = action
-    self.planner = Planner.new(self.actions, self.planner_opts)
-    return action
 end
 
 function Agent:tick(dt)
@@ -264,10 +261,10 @@ function Agent:dump()
     return {
         status = self.status,
         goal = self.active_goal and self.active_goal.name or nil,
-        plan = table.concat(names, " -> "),
+        plan = tconcat(names, " -> "),
         current = self.current_action and self.current_action.name or nil,
         dirty = self.dirty,
-        records = util.copy(self.world.records),
+        records = tcopy(self.world.records),
     }
 end
 

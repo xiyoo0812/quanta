@@ -1,29 +1,14 @@
 -- world.lua
--- 世界状态：键值事实表 + 变更通知 + 快照
-local util = require("goap.util")
+local tcopy = table.copy
 
-local World = {}
-World.__index = World
-
-function World.new()
-    local self = setmetatable({}, World)
-    self.records = {}
-    self.listeners = {}
-    self.all_listeners = {}
-    return self
-end
+local World = class()
+local prop = property(World)
+prop:reader("records", {})
+prop:reader("listeners", {})
+prop:reader("all_listeners", {})
 
 function World:get(key)
     return self.records[key]
-end
-
-function World:check(key, value)
-    local v = self.records[key]
-    if value == nil or value == util.DEL then return v == nil end
-    if type(value) == "number" then
-        return type(v) == "number" and v >= value
-    end
-    return v == value
 end
 
 -- 值变化才写回并通知。value 为 nil 表示删除事实。
@@ -36,11 +21,11 @@ function World:set(key, value)
 end
 
 function World:snapshot()
-    return util.copy(self.records)
+    return tcopy(self.records)
 end
 
 function World:restore(snap)
-    self.records = util.copy(snap or {})
+    self.records = tcopy(snap or {})
 end
 
 function World:watch(key, cb)
@@ -65,9 +50,13 @@ end
 function World:_notify(key, old, value)
     local set = self.listeners[key]
     if set then
-        for cb in pairs(util.copy(set)) do cb(key, old, value) end
+        for cb in pairs(tcopy(set)) do
+            cb(key, old, value)
+        end
     end
-    for cb in pairs(util.copy(self.all_listeners)) do cb(key, old, value) end
+    for cb in pairs(tcopy(self.all_listeners)) do
+        cb(key, old, value)
+    end
 end
 
 return World

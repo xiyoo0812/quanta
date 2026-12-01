@@ -1,28 +1,21 @@
 -- goap.lua
--- GOAP 单例管理器
--- 职责：
---   1. load(config) 加载编辑器导出的工程配置（table 或 json 字符串）
---   2. run(goal, opts) 按目标求解动作路径，附带模拟执行轨迹与诊断
---   3. create_agent(opts) 用已加载配置构建运行时 Agent
--- 同时保留 World/Condition/Action/Goal/Planner/Agent 类型导出与工厂方法，
--- 旧代码 goap.new_world() / goap.Condition 等调用方式继续可用。
-local util      = require("goap.util")
 
-local World     = require("goap.world")
-local Condition = require("goap.condition")
-local Action    = require("goap.action")
-local Goal      = require("goap.goal")
-local Planner   = require("goap.planner")
-local Agent     = require("goap.agent")
-
+local type      = type
 local pairs     = pairs
 local ipairs    = ipairs
-local type      = type
 local tostring  = tostring
+local tcopy     = table.copy
 local sformat   = string.format
 
-local DEL       = util.DEL
-local DEL_TOKEN = "$del"
+local ACTION_HOOKS = { "on_start", "on_update", "on_stop", "can_run", "_check" }
+local GOAL_HOOKS   = { "on_achieved", "on_failed" }
+
+local World     = import("goap/world.lua")
+local Condition = import("goap/condition.lua")
+local Action    = import("goap/action.lua")
+local Goal      = import("goap/goal.lua")
+local Planner   = import("goap/planner.lua")
+local Agent     = import("goap/agent.lua")
 
 local GoapMgr = singleton()
 local prop = property(GoapMgr)
@@ -43,28 +36,6 @@ prop:reader("scripts", {})
 prop:reader("diagnostics", {})
 prop:reader("loaded", false)
 
--- 类型与常量导出（实例通过 __index 访问）
-GoapMgr.World = World
-GoapMgr.Condition = Condition
-GoapMgr.Action = Action
-GoapMgr.Goal = Goal
-GoapMgr.Planner = Planner
-GoapMgr.Agent = Agent
-GoapMgr.DEL = DEL
-
-----------------------------------------------------------------------
--- 编辑器配置编解码
-----------------------------------------------------------------------
-local function decode_value(v)
-    if v == DEL_TOKEN then return DEL end
-    return v
-end
-
-local function encode_value(v)
-    if v == DEL then return DEL_TOKEN end
-    return v
-end
-
 local function warn(diags, fmt, ...)
     diags[#diags + 1] = { level = "warning", msg = sformat(fmt, ...) }
 end
@@ -73,40 +44,17 @@ local function diagerr(diags, fmt, ...)
     diags[#diags + 1] = { level = "error", msg = sformat(fmt, ...) }
 end
 
--- 把编辑器键值表转成运行时表（$del -> DEL 哨兵）
-local function decode_map(src, diags, where)
-    local r = {}
-    if type(src) ~= "table" then return r end
-    for k, v in pairs(src) do
-        if type(k) ~= "string" then
-            warn(diags, "%s: fact key must be a string (%s)", where, tostring(k))
-        else
-            r[k] = decode_value(v)
-        end
-    end
-    return r
-end
-
-local function encode_map(src)
-    local r = {}
-    for k, v in pairs(src or {}) do r[k] = encode_value(v) end
-    return r
-end
-
 -- 脚本钩子只存 id，加载时从注册表取函数；也允许测试直接传函数
 local function resolve_hook(id, scripts, diags, where)
     if id == nil or id == "" then return nil end
     if type(id) == "function" then return id end
     local func = scripts[id]
     if type(func) ~= "function" then
-        warn(diags, "%s: script '%s' is not registered", where, tostring(id))
+        warn(diags, "%s: script '%s' is not registered", where, id)
         return nil
     end
     return func
 end
-
-local ACTION_HOOKS = { "on_start", "on_update", "on_stop", "can_run", "_check" }
-local GOAL_HOOKS   = { "on_achieved", "on_failed" }
 
 local function build_action(raw, scripts, diags)
     if type(raw) ~= "table" or type(raw.name) ~= "string" or raw.name == "" then
@@ -116,22 +64,22 @@ local function build_action(raw, scripts, diags)
     local cfg = {
         name = raw.name,
         cost = raw.cost or 1,
-        preconditions = decode_map(raw.preconditions, diags, where),
-        effects       = decode_map(raw.effects, diags, where),
-        produce       = decode_map(raw.produce, diags, where),
-        input         = decode_map(raw.input, diags, where),
-        consume       = decode_map(raw.consume, diags, where),
+        preconditions = tcopy(raw.preconditions),
+        effects       = tcopy(raw.effects),
+        produce       = tcopy(raw.produce),
+        input         = tcopy(raw.input),
+        consume       = tcopy(raw.consume),
     }
     local hooks = raw.hooks or {}
     for _, key in ipairs(ACTION_HOOKS) do
         cfg[key] = resolve_hook(hooks[key], scripts, diags, where .. "." .. key)
     end
-    -- _check 作为运行时谓词，写入 preconditions（Action.new 会处理 can_run）
+    -- _check 作为运行时谓词，写入 preconditions（Action 会处理 can_run）
     if cfg._check and cfg.preconditions[Condition.PREDICATE] == nil then
         cfg.preconditions[Condition.PREDICATE] = cfg._check
     end
     cfg._check = nil
-    return Action.new(cfg)
+    return Action(cfg)
 end
 
 local function build_goal(raw, scripts, diags)
@@ -142,8 +90,8 @@ local function build_goal(raw, scripts, diags)
     local cfg = {
         name        = raw.name,
         priority    = raw.priority or 0,
-        desired     = decode_map(raw.desired, diags, where),
-        budget      = decode_map(raw.budget, diags, where),
+        desired     = tcopy(raw.desired),
+        budget      = tcopy(raw.budget),
         min_runtime = raw.min_runtime or 0,
         enabled     = raw.enabled ~= false,
     }
@@ -151,44 +99,14 @@ local function build_goal(raw, scripts, diags)
     for _, key in ipairs(GOAL_HOOKS) do
         cfg[key] = resolve_hook(hooks[key], scripts, diags, where .. "." .. key)
     end
-    return Goal.new(cfg), cfg
+    return Goal(cfg), cfg
 end
 
-----------------------------------------------------------------------
--- 生命周期
-----------------------------------------------------------------------
 function GoapMgr:__init()
-    self.config = nil
-    self.facts = {}
-    self.actions = {}
-    self.action_map = {}
-    self.goals = {}
-    self.goal_map = {}
-    self.goal_templates = {}
-    self.scenes = {}
-    self.scene_list = {}
-    self.scene = nil
-    self.default_scene = nil
-    self.planner = nil
-    self.world = nil
-    self.scripts = {}
-    self.diagnostics = {}
-    self.loaded = false
 end
 
--- 注册脚本钩子：load 时按 id 解析，避免把函数写进可序列化配置
 function GoapMgr:register_script(id, func)
-    if type(id) == "table" then
-        for k, f in pairs(id) do self.scripts[k] = f end
-        return true
-    end
-    if type(id) ~= "string" or type(func) ~= "function" then return false end
     self.scripts[id] = func
-    return true
-end
-
-function GoapMgr:register_scripts(map)
-    return self:register_script(map)
 end
 
 -- 静态校验：只产生告警，不阻断加载
@@ -271,11 +189,11 @@ function GoapMgr:load(config)
         elseif type(def) == "table" then
             facts[k] = {
                 type = def.type or type(def.init),
-                init = decode_value(def.init),
+                init = def.init,
                 desc = def.desc or "",
             }
         else
-            facts[k] = { type = type(def), init = decode_value(def), desc = "" }
+            facts[k] = { type = type(def), init = def, desc = "" }
         end
     end
 
@@ -338,7 +256,7 @@ function GoapMgr:load(config)
     self.scene_list = scene_list
     self.default_scene = default_scene
     self.scene = scenes[default_scene]
-    self.planner = Planner.new(actions, config.planner or {})
+    self.planner = Planner(actions, config.planner or {})
     self.world = self:make_world(default_scene)
     self.loaded = true
     self:validate(diags)
@@ -346,21 +264,21 @@ function GoapMgr:load(config)
     return true, diags
 end
 
--- 按场景构造世界：优先场景 world，缺省时用 facts.init，overrides 用于临时覆盖
+-- 按场景构造世界：场景 world 非空时以它为准（完整快照），为空时退回 facts.init。
+-- overrides 最后覆盖（opts.world）。
 function GoapMgr:make_world(scene_name, overrides)
-    local world = World.new()
+    local world = World()
     local scene = self.scenes[scene_name or self.default_scene]
-    if scene then
-        for k, v in pairs(scene.world or {}) do
-            if v ~= DEL_TOKEN then world:set(k, decode_value(v)) end
-        end
+    local has_world = scene and next(scene.world or {}) ~= nil
+    if has_world then
+        for k, v in pairs(scene.world) do world:set(k, v) end
     else
         for k, def in pairs(self.facts) do
-            if def.init ~= nil and def.init ~= DEL then world:set(k, def.init) end
+            if def.init ~= nil then world:set(k, def.init) end
         end
     end
     for k, v in pairs(overrides or {}) do
-        if v == DEL_TOKEN then world:set(k, nil) else world:set(k, decode_value(v)) end
+        world:set(k, v)
     end
     return world
 end
@@ -383,6 +301,17 @@ end
 -- 无解诊断：给编辑器提示可能原因
 function GoapMgr:diagnose(world, desired, budget)
     local hints = {}
+    -- 优先报告 planner 记录的确切预算缺口（哪个资源、限额、需要多少）
+    local bs = self.planner and self.planner.last_budget_short
+    if bs then
+        if bs.limit == "function" then
+            hints[#hints + 1] = sformat("budget for '%s' is not enough (needs %s)",
+                tostring(bs.resource), tostring(bs.need))
+        else
+            hints[#hints + 1] = sformat("budget for '%s' is not enough: limit %s, need %s (short %s)",
+                tostring(bs.resource), tostring(bs.limit), tostring(bs.need), tostring(bs.gap))
+        end
+    end
     for k in pairs(desired or {}) do
         local covered = false
         for _, a in ipairs(self.actions) do
@@ -436,8 +365,8 @@ function GoapMgr:run(goal, opts)
         ok           = plan ~= nil,
         goal         = goal_name,
         scene        = scene_name,
-        budget       = encode_map(budget),
-        desired      = encode_map(g.desired),
+        budget       = tcopy(budget),
+        desired      = tcopy(g.desired),
         world_before = world:snapshot(),
         plan         = {},
         spent        = spent or {},
@@ -446,6 +375,7 @@ function GoapMgr:run(goal, opts)
         max_expand   = self.planner.max_expand,
         diagnostics  = self.diagnostics,
         error        = nil,
+        budget_short = self.planner.last_budget_short,   -- 无解时指出具体缺哪个预算
     }
     if not plan then
         result.error = "no plan found"
@@ -460,11 +390,11 @@ function GoapMgr:run(goal, opts)
             name            = step.name,
             repeat_count    = times,
             cost            = (action.cost or 1) * times,
-            preconditions   = encode_map(action.preconditions),
-            effects         = encode_map(action.effects),
-            produce         = encode_map(action.produce),
-            input           = encode_map(action.input),
-            consume         = encode_map(action.consume),
+            preconditions   = tcopy(action.preconditions),
+            effects         = tcopy(action.effects),
+            produce         = tcopy(action.produce),
+            input           = tcopy(action.input),
+            consume         = tcopy(action.consume),
         }
     end
 
@@ -499,7 +429,7 @@ function GoapMgr:create_agent(opts)
     local scene_name = opts.scene or self.default_scene
     local scene = self.scenes[scene_name]
     local world = self:make_world(scene_name, opts.world)
-    local agent = Agent.new {
+    local agent = Agent {
         world   = world,
         actions = self.actions,
         max_expand = opts.max_expand or (self.config.planner or {}).max_expand or 200,
@@ -548,17 +478,6 @@ function GoapMgr:summary()
     }
 end
 
-----------------------------------------------------------------------
--- 兼容旧 API 的工厂方法
-----------------------------------------------------------------------
-function GoapMgr:new_world() return World.new() end
-function GoapMgr:new_action(config) return Action.new(config) end
-function GoapMgr:new_goal(config) return Goal.new(config) end
-function GoapMgr:new_planner(actions, opts) return Planner.new(actions, opts) end
-function GoapMgr:new_agent(opts) return Agent.new(opts) end
+quanta.goap_mgr = GoapMgr()
 
--- 单例注册：quanta.goap_mgr 供服务侧取用，_G.goap 保持旧调用方式
-local mgr = GoapMgr()
-if _G.quanta then _G.quanta.goap_mgr = mgr end
-_G.goap = mgr
-return mgr
+return GoapMgr()

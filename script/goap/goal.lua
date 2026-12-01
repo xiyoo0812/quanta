@@ -1,14 +1,21 @@
 -- goal.lua
--- 目标定义：desired 事实 + 优先级 + 运行时守卫
-local condition = require("goap.condition")
 
-local Goal = {}
-Goal.__index = Goal
+local condition = import("goap/condition.lua")
 
-function Goal.new(config)
-    config = config or {}
-    local self = setmetatable({}, Goal)
-    self.name = config.name or "anonymous"
+local Goal = class()
+local prop = property(Goal)
+prop:reader("name", "anonymous")
+prop:reader("priority", 0)
+prop:reader("desired", {})
+prop:reader("budget", nil)
+prop:reader("enabled", nil)
+prop:reader("min_runtime", nil)
+prop:reader("on_achieved", nil)
+prop:reader("on_failed", nil)
+prop:reader("_unreachable", nil)   -- Agent 在无解时打标，世界变化后清除
+
+function Goal:__init(config)
+    self.name = config.name
     self.priority = config.priority or 0
     self.desired = config.desired or {}
     self.budget = config.budget or nil

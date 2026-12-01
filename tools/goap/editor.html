@@ -1294,7 +1294,13 @@ function renderResult() {
   if (!r) { box.innerHTML = '<div class="muted">点击「求解」调用 Lua 侧 planner，结果会显示在这里。</div>'; return; }
   if (state.tab === 'plan') {
     if (!r.ok) {
-      box.innerHTML = `<div class="bad">无解：${esc(r.error || 'no plan found')}</div>` + (r.hints || []).map(h => `<div class="delta-line">· ${esc(h)}</div>`).join('');
+      // 无解：预算不足时置顶高亮具体缺口（哪个资源、限额、还差多少），其余 hints 附在后面
+      const bs = r.budget_short;
+      const bsLine = bs
+        ? `<div class="bad" style="font-weight:700">预算不足：${esc(bs.resource)} 限额 ${esc(bs.limit)}，需要 ${esc(bs.need)}${typeof bs.gap === 'number' && bs.gap > 0 ? '（差 ' + esc(bs.gap) + '）' : ''}</div>`
+        : '';
+      box.innerHTML = `<div class="bad">无解：${esc(r.error || 'no plan found')}</div>` + bsLine
+        + (r.hints || []).map(h => `<div class="delta-line">· ${esc(h)}</div>`).join('');
       return;
     }
     box.innerHTML = `<div class="muted" style="margin-bottom:6px">目标 ${esc(r.goal)} · 场景 ${esc(r.scene)} · ${r.plan.length} 步${state.solveView ? ' · 点 ◀/▶ 逐步演进' : ''}</div>` +
@@ -1887,7 +1893,12 @@ async function solve() {
     ['plan', 'trace', 'hints', 'diagnostics'].forEach(k => {
       if (!Array.isArray(state.result[k])) state.result[k] = [];
     });
-    log(state.result.ok ? `求解成功：${state.result.plan.length} 步，expanded=${state.result.expanded}` : `无解：${state.result.error}`);
+    if (state.result.ok) {
+      log(`求解成功：${state.result.plan.length} 步，expanded=${state.result.expanded}`);
+    } else {
+      const bs = state.result.budget_short;
+      log(`无解：${state.result.error}${bs ? `（预算不足：${bs.resource} 限额 ${bs.limit}，需要 ${bs.need}）` : ''}`, true);
+    }
     state.tab = 'plan';
     state.solveView = true;   // 进入求解表演模式（Esc / 浮条 exit 可随时退出，结果不丢）
     state.playStep = -1;      // 从初始世界开始，点播放/前进一步才演进

@@ -1,15 +1,18 @@
 -- action.lua
--- 动作定义：静态数据 + 运行时脚本钩子
-local util = require("goap.util")
-local condition = require("goap.condition")
+local condition = import("goap/condition.lua")
 
-local Action = {}
-Action.__index = Action
+local Action = class()
+local prop = property(Action)
+prop:reader("name", "anonymous")
+prop:reader("cost", 1)
+prop:reader("preconditions", {})
+prop:reader("effects", {})
+prop:reader("consume", {})
+prop:reader("produce", {})
+prop:reader("input", {})
 
-function Action.new(config)
-    config = config or {}
-    local self = setmetatable({}, Action)
-    self.name = config.name or "anonymous"
+function Action:__init(config)
+    self.name = config.name
     self.cost = config.cost or 1
     self.preconditions = config.preconditions or {}
     self.effects = config.effects or {}
@@ -36,11 +39,7 @@ end
 
 function Action:apply_effects(world)
     for k, v in pairs(self.effects) do
-        if v == util.DEL then
-            world:set(k, nil)
-        else
-            world:set(k, v)
-        end
+        world:set(k, v)
     end
 end
 

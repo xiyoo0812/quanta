@@ -389,7 +389,7 @@ end
 function AccordMgr:do_goap_load(url, body, params)
     if type(body) ~= "table" then return { code = -1, msg = "invalid body" } end
     local ok, err = goap_mgr:load(body.config or body)
-    if not ok then return { code = -1, msg = tostring(err) } end
+    if not ok then return { code = -1, msg = err } end
     return { code = 0, msg = "success", data = goap_mgr:summary() }
 end
 
@@ -402,14 +402,19 @@ function AccordMgr:do_goap_plan(url, body, params)
     if not config then return { code = -1, msg = "config required" } end
     if not goal then return { code = -1, msg = "goal required" } end
     local ok, err = goap_mgr:load(config)
-    if not ok then return { code = -1, msg = tostring(err) } end
+    if not ok then return { code = -1, msg = err } end
     local pok, res = pcall(goap_mgr.run, goap_mgr, goal, opts)
     if not pok then return { code = -1, msg = "plan failed: " .. tostring(res) } end
-    return {
-        code = res.ok and 0 or -1,
-        msg = res.ok and "success" or (res.error or "no plan found"),
-        data = res,
-    }
+    local msg = "success"
+    if not res.ok then
+        local bs = res.budget_short
+        if bs then
+            msg = sformat("no plan: budget '%s' not enough (limit %s, need %s)", bs.resource, bs.limit, bs.need)
+        else
+            msg = res.error or "no plan found"
+        end
+    end
+    return { code = 0, msg = msg, data = res }
 end
 
 quanta.accord_mgr = AccordMgr()

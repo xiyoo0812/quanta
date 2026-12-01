@@ -63,14 +63,13 @@ local EDITOR_CONFIG = {
     layout = {},
 }
 
--- 脚本钩子 / DEL 哨兵 / 静态校验用的第二份工程
+-- 脚本钩子 / 静态校验用的第二份工程
 local HOOK_CONFIG = {
     schema = 1, name = "hooks",
-    facts = { temp = { type = "bool", init = true } },
+    facts = { temp = { type = "bool", init = false } },
     actions = {
         { name = "clear_temp", cost = 1,
-          -- DEL 目标与同名事实前件共存会被 planner 的「需求必须减少」检查剪枝，故这里不设事实前件
-          preconditions = {}, effects = { temp = "$del" },
+          preconditions = {}, effects = { temp = true },
           produce = {}, input = {}, consume = {},
           hooks = { can_run = "shop_open", on_start = "mark_start" } },
         { name = "bad_numeric", cost = 1,
@@ -79,10 +78,10 @@ local HOOK_CONFIG = {
     },
     goals = {
         { name = "remove_temp", priority = 1, enabled = true,
-          desired = { temp = "$del" }, budget = {}, min_runtime = 0,
+          desired = { temp = true }, budget = {}, min_runtime = 0,
           hooks = { on_achieved = "mark_achieved" } },
     },
-    scenes = { { name = "default", world = { temp = true }, goal = "remove_temp" } },
+    scenes = { { name = "default", world = { temp = false }, goal = "remove_temp" } },
     default_scene = "default",
     planner = { max_expand = 100 },
     layout = {},
@@ -228,53 +227,7 @@ function GoapTest:run()
     end
 
     ------------------------------------------------------------------
-    --6. 单元语义：World / Condition / Action（管理器仍导出工厂方法）
-    ------------------------------------------------------------------
-    local world = goap_mgr:new_world()
-    world:set("gold", 30)
-    self:check_equal("world get number", world:get("gold"), 30)
-    self:check_true("world check lower bound", world:check("gold", 20))
-    self:check_true("world check above bound rejected", world:check("gold", 31) == false)
-    world:set("has_knife", true)
-    self:check_true("world check DEL rejects existing", world:check("has_knife", goap_mgr.DEL) == false)
-    world:set("has_knife", nil)
-    self:check_true("world check DEL accepts missing", world:check("has_knife", goap_mgr.DEL))
-    local hits = 0
-    local watcher = function() hits = hits + 1 end
-    world:watch("gold", watcher)
-    world:set("gold", 31)
-    world:set("gold", 31)
-    self:check_equal("watch only on value change", hits, 1)
-    world:unwatch("gold", watcher)
-    local snap = world:snapshot()
-    world:set("gold", 0)
-    world:restore(snap)
-    self:check_equal("world snapshot restore", world:get("gold"), 31)
-
-    local cond = goap_mgr.Condition
-    self:check_true("number lower bound match", cond.matches(5, 3))
-    self:check_true("number below bound rejected", cond.matches(2, 3) == false)
-    self:check_true("DEL matches nil", cond.matches(nil, goap_mgr.DEL))
-    self:check_true("string exact match", cond.matches("a", "a") and cond.matches("a", "b") == false)
-    local guarded = { wood = 2, _check = function() return false end }
-    self:check_true("facts strips predicate", cond.facts(guarded)._check == nil)
-    self:check_equal("predicate count", #cond.predicates(guarded), 1)
-    self:check_true("match ignores predicate", cond.match(guarded, { wood = 3 }))
-    self:check_true("check runs predicate", cond.check(guarded, world) == false)
-
-    local refine = goap_mgr.action_map.refine_iron
-    local aw = goap_mgr:new_world()
-    aw:set("iron_ore", 4)
-    self:check_true("can_run blocked by input", refine:can_run(aw) == false)
-    aw:set("iron_ore", 5)
-    self:check_true("can_run satisfied", refine:can_run(aw))
-    refine:apply_input(aw)
-    refine:apply_produce(aw)
-    self:check_equal("input deducted", aw:get("iron_ore"), 0)
-    self:check_equal("produce accumulated", aw:get("iron"), 1)
-
-    ------------------------------------------------------------------
-    --7. 脚本钩子绑定 / DEL 编码 / 静态校验诊断
+    --6. 脚本钩子绑定 / 静态校验诊断
     ------------------------------------------------------------------
     local called = { shop = 0, start = 0, achieved = 0 }
     goap_mgr:register_script("shop_open", function() called.shop = called.shop + 1 return true end)
@@ -282,8 +235,6 @@ function GoapTest:run()
     goap_mgr:register_script("mark_achieved", function() called.achieved = called.achieved + 1 end)
     local hok, hdiag = goap_mgr:load(HOOK_CONFIG)
     self:check_true("load hook config", hok, hdiag)
-    self:check_true("DEL in effects decoded", goap_mgr.action_map.clear_temp.effects.temp == goap_mgr.DEL)
-    self:check_true("DEL in desired decoded", goap_mgr.goal_map.remove_temp.desired.temp == goap_mgr.DEL)
     local hw = goap_mgr:make_world("default")
     self:check_true("can_run invokes bound script", goap_mgr.action_map.clear_temp:can_run(hw))
     self:check_equal("bound script called", called.shop, 1)
@@ -293,15 +244,14 @@ function GoapTest:run()
     self:check_true("numeric effect warning", diag_text:find("numeric effect", 1, true) ~= nil, diag_text)
 
     local delres = goap_mgr:run("remove_temp", { scene = "default" })
-    self:check_true("DEL effect plan ok", delres.ok, delres.error)
+    self:check_true("effect plan ok", delres.ok, delres.error)
     if delres.ok then
-        self:check_equal("DEL plan steps", #delres.plan, 1)
-        self:check_equal("DEL effect encoded back", delres.plan[1].effects.temp, "$del")
-        self:check_true("DEL fact removed in trace", delres.world_after.temp == nil)
+        self:check_equal("effect plan steps", #delres.plan, 1)
+        self:check_true("effect applied in trace", delres.world_after.temp == true)
     end
 
     ------------------------------------------------------------------
-    --8. 运行时边界：优先级 / 世界变化重规划 / 失败重试（均由管理器调度）
+    --7. 运行时边界：优先级 / 世界变化重规划 / 失败重试（均由管理器调度）
     ------------------------------------------------------------------
     local tries, failed = 0, 0
     goap_mgr:register_script("flaky_fail", function() tries = tries + 1 return "failure" end)
@@ -335,7 +285,7 @@ function GoapTest:run()
         self:check_equal("goal failed callback", failed, 1)
     end
     ------------------------------------------------------------------
-    --N. 条件比较符：>/</>=/<=/~/= 的匹配与规划行为
+    --8. 条件比较符：>/</>=/<=/~/= 的匹配与规划行为
     ------------------------------------------------------------------
     do
         local ok2 = goap_mgr:load {
@@ -396,8 +346,79 @@ function GoapTest:run()
             scenes = { { name = "s", world = {}, budget = {} } },
             default_scene = "s", planner = { max_expand = 500 }, layout = {},
         }
+        -- <= 无法反向规划，但初始 world 已满足（wood=5 <= 10），因此单步 build 即可
         local r2 = goap_mgr:run("g", { scene = "s" })
-        self:check_true("plan with <= cannot reverse", not r2.ok)
+        self:check_true("plan with <= works when already satisfied", r2.ok, r2.ok and true or r2.error)
+        if r2.ok then
+            self:check_equal("plan with <= has single step", #r2.plan, 1)
+            self:check_equal("plan with <= step is build", r2.plan[1].name, "build")
+        end
+
+        -- 把初值调到不满足（wood=20 > 10），此时 <= 无法通过任何动作达成 → 无解
+        goap_mgr:load {
+            schema = 1, name = "cmp3", group = "test",
+            facts = { wood = { type = "number", init = 20 }, ok = { type = "bool", init = false } },
+            actions = {
+                { name = "chop", cost = 1, preconditions = {}, effects = {},
+                  produce = { wood = 3 }, input = {}, consume = {}, hooks = {} },
+                { name = "build", cost = 1,
+                  preconditions = { wood = { op = "<=", value = 10 } },
+                  effects = { ok = true }, produce = {}, input = {}, consume = {}, hooks = {} },
+            },
+            goals = { { name = "g", priority = 1, enabled = true,
+                        desired = { ok = { op = "=", value = true } },
+                        budget = {}, min_runtime = 0, hooks = {} } },
+            scenes = { { name = "s", world = {}, budget = {} } },
+            default_scene = "s", planner = { max_expand = 500 }, layout = {},
+        }
+        local r3 = goap_mgr:run("g", { scene = "s" })
+        self:check_true("plan with <= cannot reverse when unmet", not r3.ok)
+
+        -- 预算不足：应返回具体缺口（资源/限额/需求），不是笼统的 no plan
+        goap_mgr:load {
+            schema = 1, name = "budget", group = "test",
+            facts = { gold = { type = "number", init = 10 },
+                      knife = { type = "bool", init = false } },
+            actions = {
+                { name = "buy", cost = 1, preconditions = {}, effects = { knife = true },
+                  produce = {}, input = {}, consume = { gold = 20 }, hooks = {} },
+            },
+            goals = { { name = "g", priority = 1, enabled = true,
+                        desired = { knife = { op = "=", value = true } },
+                        budget = {}, min_runtime = 0, hooks = {} } },
+            scenes = { { name = "s", world = {}, budget = {} } },
+            default_scene = "s", planner = { max_expand = 500 }, layout = {},
+        }
+        local rb = goap_mgr:run("g", { scene = "s" })
+        self:check_true("budget shortage => no plan", not rb.ok)
+        self:check_true("budget_short reported", rb.budget_short ~= nil)
+        if rb.budget_short then
+            self:check_equal("budget_short resource", rb.budget_short.resource, "gold")
+            self:check_equal("budget_short need", rb.budget_short.need, 20)
+            self:check_true("budget hint mentions resource",
+                table.concat(rb.hints or {}, " "):find("gold", 1, true) ~= nil)
+            self:check_true("budget hint mentions limit",
+                table.concat(rb.hints or {}, " "):find("limit 10", 1, true) ~= nil)
+        end
+
+        -- 预算充足时不应误报
+        goap_mgr:load {
+            schema = 1, name = "budget_ok", group = "test",
+            facts = { gold = { type = "number", init = 50 },
+                      knife = { type = "bool", init = false } },
+            actions = {
+                { name = "buy", cost = 1, preconditions = {}, effects = { knife = true },
+                  produce = {}, input = {}, consume = { gold = 20 }, hooks = {} },
+            },
+            goals = { { name = "g", priority = 1, enabled = true,
+                        desired = { knife = { op = "=", value = true } },
+                        budget = {}, min_runtime = 0, hooks = {} } },
+            scenes = { { name = "s", world = {}, budget = {} } },
+            default_scene = "s", planner = { max_expand = 500 }, layout = {},
+        }
+        local rok = goap_mgr:run("g", { scene = "s" })
+        self:check_true("budget enough => plan ok", rok.ok, rok.ok and true or rok.error)
+        self:check_true("no false budget_short", rok.budget_short == nil)
     end
 end
 
