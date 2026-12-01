@@ -1,5 +1,6 @@
 #pragma once
 #include <map>
+#include <array>
 #include <vector>
 #include <ranges>
 #include <string_view>
@@ -26,9 +27,9 @@ namespace luapb{
     enum class field_type : uint8_t {
         TYPE_DOUBLE     = 1,   // double
         TYPE_FLOAT      = 2,   // float
-        TYPE_INT64      = 3,   // int64/sint64
+        TYPE_INT64      = 3,   // int64
         TYPE_UINT64     = 4,   // uint64
-        TYPE_INT32      = 5,   // int32/sint32
+        TYPE_INT32      = 5,   // int32
         TYPE_FIXED64    = 6,   // fixed64
         TYPE_FIXED32    = 7,   // fixed32
         TYPE_BOOL       = 8,   // bool
@@ -45,6 +46,12 @@ namespace luapb{
         MAX_TYPE        = 19   // 枚举最大值
     };
     using enum field_type;
+    
+    constexpr auto field_names = std::array {
+        "unknw", "double", "float", "int64", "uint64", "int32", "fixed64",
+        "fixed32", "bool", "string", "group", "message", "bytes", "uint32",
+        "enum", "sfixed32", "sfixed64","sint32", "sint64", "max_type"
+    };
 
     constexpr int pb_tag(uint32_t fieldnum, wiretype wiretype) {
         return (fieldnum << 3) | ((uint8_t)wiretype);
@@ -795,10 +802,10 @@ namespace luapb{
         auto message = find_message(msg_name);
         if (message) {
             auto view = message->sfields | views::transform([](const auto& pair) {
-                return make_pair(pair.first, static_cast<int>(pair.second->type));
+                return make_pair(pair.first, field_names[(int)pair.second->type]);
             });
-            return luakit::variadic_return(L, map<string_view, int>(view.begin(), view.end()));
+            return luakit::variadic_return(L, map<string_view, string_view>(view.begin(), view.end()));
         }
-        return luakit::variadic_return(L, map<string_view, int>());
+        return luakit::variadic_return(L, map<string_view, string_view>());
     }
 }

@@ -17,28 +17,6 @@ local make_dir      = quanta.make_dir
 local read_file     = quanta.read_file
 local write_file    = quanta.write_file
 
-local field_type = {
-    [1] =  "double",
-    [2] =  "float",
-    [3] =  "int64/sint64",
-    [4] =  "uint64",
-    [5] =  "int32/sint32",
-    [6] =  "fixed64",
-    [7] =  "fixed32",
-    [8] =  "bool",
-    [9] =  "string",
-    [10] =  "group",
-    [11] =  "message",
-    [12] =  "bytes",
-    [13] =  "uint32",
-    [14] =  "enum",
-    [15] =  "sfixed32",
-    [16] =  "sfixed64",
-    [17] =  "sint32",
-    [18] =  "sint64"
-}
-
--- 用例存档目录（工作目录为 bin/）
 local ROBOT_CASE_DIR = "./data/cases/"
 local GOAP_CASE_DIR  = "./data/goaps/"
 
@@ -112,7 +90,7 @@ function AccordMgr:load_protos()
             local values = {}
             local fields = pfields(full_name)
             for name, type in pairs(fields) do
-                values[name] = field_type[type]
+                values[name] = type
             end
             self.protos[msg_name] = {
                 msg_id = msg_id,
