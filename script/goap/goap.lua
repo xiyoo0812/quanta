@@ -68,6 +68,10 @@ end
 local function warn(diags, fmt, ...)
     diags[#diags + 1] = { level = "warning", msg = sformat(fmt, ...) }
 end
+-- 配置错误（比 warning 更严重，前端会红色显示）
+local function diagerr(diags, fmt, ...)
+    diags[#diags + 1] = { level = "error", msg = sformat(fmt, ...) }
+end
 
 -- 把编辑器键值表转成运行时表（$del -> DEL 哨兵）
 local function decode_map(src, diags, where)
@@ -207,6 +211,20 @@ function GoapMgr:validate(diags)
         for k, v in pairs(a.effects or {}) do
             if type(v) == "number" then
                 warn(diags, "%s: numeric effect '%s' cannot satisfy numeric needs, use produce", where, k)
+            end
+        end
+    end
+    -- 场景预算不能超过该事实的初始可用量：预算 10 金但初始只有 5 金属于配置错误
+    for _, scene_name in ipairs(self.scene_list) do
+        local scene = self.scenes[scene_name]
+        for k, limit in pairs(scene.budget or {}) do
+            if type(limit) == "number" then
+                local init = self.facts[k] and self.facts[k].init
+                if scene.world and scene.world[k] ~= nil then init = scene.world[k] end  -- 场景 world 覆盖 fact init
+                if type(init) == "number" and limit > init then
+                    diagerr(diags, "scene %s: budget '%s'=%s exceeds initial value %s",
+                        tostring(scene_name), tostring(k), tostring(limit), tostring(init))
+                end
             end
         end
     end

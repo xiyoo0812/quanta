@@ -1,22 +1,49 @@
 -- condition.lua
--- 条件模型：boolean/string 精确相等，number 表示数量下限，DEL 表示事实缺失；
--- _check 谓词只作为运行时守卫，不参与规划反推。
+-- 条件模型：支持比较运算符，例如 { wood = 2 }（兼容旧写法，等价于 { wood = { op = ">=", value = 2 } }）；
+-- 条件值可写成 { op = ">"|"<"|">="|"<="|"~="|"=", value = x } 以表达更精确的约束；
+-- DEL 表示事实缺失；_check 谓词只作为运行时守卫，不参与规划反推。
 local util = require("goap.util")
 local M = {}
 
 local PREDICATE = "_check"
 M.PREDICATE = PREDICATE
 
--- 统一的值匹配规则：
---   number -> actual >= expected（数量下限，nil 视为 0）
---   DEL    -> actual == nil
---   其他   -> 精确相等（boolean / string 等旧语义不变）
-function M.matches(actual, expected)
-    if expected == util.DEL then return actual == nil end
-    if type(expected) == "number" then
-        return type(actual) == "number" and actual >= expected
+-- 允许的比较符；数字类型可用全部，其它类型只允许 = / ~=
+M.OPS = { ">", "<", ">=", "<=", "~=", "=" }
+M.OPS_NUMBER = { ">", "<", ">=", "<=", "~=", "=" }
+M.OPS_OTHER = { "=", "~=" }
+
+-- 规范化条件值：{ op=..., value=... } 原样返回；裸数字 -> {op=">=", value=n}；其余 -> {op="=", value=v}
+function M.normalize(expected)
+    if type(expected) == "table" and expected.op ~= nil then
+        return { op = tostring(expected.op), value = expected.value }
     end
-    return actual == expected
+    if expected == util.DEL then return { op = "=", value = util.DEL } end
+    if type(expected) == "number" then return { op = ">=", value = expected } end
+    return { op = "=", value = expected }
+end
+
+-- 比较运算：actual/expect 都是数字时按 op 比较
+local function compare(actual, op, expect)
+    if op == "=" then return actual == expect end
+    if op == "~=" then return actual ~= expect end
+    if type(actual) ~= "number" or type(expect) ~= "number" then return false end
+    if op == ">" then return actual > expect end
+    if op == "<" then return actual < expect end
+    if op == ">=" then return actual >= expect end
+    if op == "<=" then return actual <= expect end
+    return false
+end
+
+-- 统一的值匹配规则（支持 { op, value } 或裸值）
+function M.matches(actual, expected)
+    local n = M.normalize(expected)
+    if n.value == util.DEL then
+        -- DEL 语义：事实缺失。= 表示缺失，~= 表示存在
+        local missing = actual == nil
+        return n.op == "~=" and not missing or n.op ~= "~=" and missing
+    end
+    return compare(actual, n.op, n.value)
 end
 
 function M.is_predicate(key)
@@ -63,7 +90,23 @@ function M.check(cond, world)
     return true
 end
 
--- 对普通事实表求值（忽略谓词），用于规划模拟
+-- 规划反推用的「需求量化」：>= 和 = 可折算成数量下限，其它比较符无法反向规划
+-- 返回 { kind = "min"|"exact"|"del"|"opaque", value = n }
+function M.need_of(expected)
+    local n = M.normalize(expected)
+    if n.value == util.DEL then return { kind = "del" } end
+    if type(n.value) == "number" then
+        if n.op == ">=" then return { kind = "min", value = n.value } end
+        if n.op == "=" then return { kind = "exact", value = n.value } end
+        if n.op == ">" then return { kind = "min", value = n.value + 1 } end   -- 严格大于 n 等价于 >= n+1（整数域）
+        return { kind = "opaque" }        -- < / <= / ~= 无法反向规划
+    end
+    -- 非数字（bool / string）：= 是精确值，~= 无法反推
+    if n.op == "=" then return { kind = "exact", value = n.value } end
+    return { kind = "opaque" }
+end
+
+-- 对 World 对象求值（含谓词），用于运行时守卫
 function M.match(cond, records)
     if type(cond) ~= "table" then return true end
     for k, v in pairs(cond) do

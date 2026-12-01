@@ -7,6 +7,10 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;height:100vh;display:flex;flex-direction:column;overflow:hidden;background:#1e1e1e;color:#ccc}
 button,input,select,textarea{font-family:inherit;font-size:12px}
+/* 数字输入去掉右侧上下箭头（spinner），对齐整体扁平风格 */
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 #toolbar{height:46px;background:#252526;display:flex;align-items:center;padding:0 10px;gap:6px;border-bottom:1px solid #3e3e42;flex-shrink:0;flex-wrap:nowrap;overflow-x:auto}
 #toolbar button{background:#0e639c;color:#fff;border:none;padding:5px 10px;border-radius:3px;cursor:pointer;white-space:nowrap;flex-shrink:0}
 #toolbar button:hover{background:#1177bb}
@@ -34,9 +38,18 @@ button,input,select,textarea{font-family:inherit;font-size:12px}
 #solve-bar{position:absolute;left:12px;top:12px;z-index:12;display:none;align-items:center;gap:9px;padding:5px 7px 5px 10px;background:#2b2b2e;border:1px solid #F2C14E;border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.45);font-size:11px;color:#F2C14E;max-width:calc(100% - 24px)}
 #solve-bar.on{display:flex}
 #solve-bar .sb-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#solve-bar .sb-hint{color:#85858a;flex-shrink:0}
 #solve-bar button{background:none;border:1px solid #6b5a2a;color:#F2C14E;border-radius:3px;padding:2px 8px;cursor:pointer;font-size:11px;flex-shrink:0}
 #solve-bar button:hover{background:rgba(242,193,78,.18)}
+#solve-bar .pb{display:flex;align-items:center;gap:3px}
+#solve-bar .pb button{min-width:26px;height:22px;padding:0 5px;font-size:12px;line-height:1;color:#e8e8ec;border-color:#5a5a5e;background:#333336}
+#solve-bar .pb button:hover:not(:disabled){background:#0e639c;border-color:#1177bb;color:#fff}
+#solve-bar .pb button:disabled{opacity:.32;cursor:not-allowed}
+#solve-bar .pb button.on{background:#2ea043;border-color:#3fb950;color:#fff}
+/* 退出按钮：圆角描边 + 叉号图标，悬停填充柔和红，比原来的方块字更清爽 */
+#solve-bar .pb button.exit{min-width:auto;padding:0 9px 0 7px;gap:4px;display:inline-flex;align-items:center;border-color:#544;color:#b9b9c0;background:transparent;font-size:11px;letter-spacing:.3px}
+#solve-bar .pb button.exit:hover:not(:disabled){background:rgba(226,87,76,.16);border-color:#e2574c;color:#ff8f84}
+#solve-bar .pb button.exit svg{width:10px;height:10px;flex-shrink:0;opacity:.9}
+#solve-bar .sep{width:1px;height:16px;background:#5a5a5e;margin:0 3px}
 #props{width:300px;background:#252526;border-left:1px solid #3e3e42;overflow-y:auto;flex-shrink:0}
 /* 抽屉：高度由左栏弹性分配，与其他抽屉共用剩余空间；条目多了内部滚动，不随条目数量变化 */
 .drawer{display:flex;flex-direction:column;border-bottom:1px solid #3e3e42;min-height:0;flex:0 0 auto}
@@ -100,6 +113,8 @@ body.banding{cursor:crosshair}
 #result-tabs{display:flex;gap:2px;padding:3px 8px;background:#252526;border-bottom:1px solid #2a2a2c;flex-shrink:0}
 .tab{background:none;border:none;color:#999;padding:3px 10px;cursor:pointer;font-size:11px;border-radius:3px}
 .tab.active{background:#0e639c;color:#fff}
+.delta-line.current,.plan-step.current{background:rgba(242,193,78,.14);border-left:2px solid #F2C14E}
+.plan-step .op{font-family:Consolas,monospace;font-size:11px;font-weight:700;margin-left:8px}
 #result-tabs .tab-clear{margin-left:auto;background:none;border:none;color:#999;cursor:pointer;font-size:11px;padding:3px 8px;border-radius:3px}
 #result-tabs .tab-clear:hover{color:#fff;background:#3e3e42}
 #result-body{flex:1;overflow:auto;padding:8px 10px;font-size:12px;line-height:1.6}
@@ -113,12 +128,10 @@ body.banding{cursor:crosshair}
 .kv-row select,.kv-row input{background:#1e1e1e;color:#ccc;border:1px solid #464647;border-radius:3px;padding:3px 5px;min-width:0}
 .kv-row .k{flex:1.25}
 .kv-row .t{width:60px;flex-shrink:0}
+.kv-row .op{width:52px;flex-shrink:0;text-align:center;font-family:Consolas,monospace}
 .kv-row .v{flex:1}
 .kv-row button{background:#3e3e42;color:#ccc;border:none;border-radius:3px;width:20px;height:22px;cursor:pointer;flex-shrink:0;padding:0}
 .kv-row button:hover{background:#c93c37;color:#fff}
-.kv-row .del-tag{flex:1;color:#e3b341;font-family:Consolas,monospace;font-size:11px;padding-left:4px}
-.kv-row button.restore{background:#0e639c}
-.kv-row button.restore:hover{background:#1177bb}
 .kv-add{background:#0e639c;color:#fff;border:none;border-radius:3px;padding:3px 8px;cursor:pointer;font-size:11px;margin-top:3px}
 .plan-step{display:flex;gap:10px;align-items:center;padding:4px 8px;margin-bottom:4px;background:#252526;border-left:2px solid #ba7517;border-radius:3px}
 .plan-step .idx{color:#888;width:20px}
@@ -186,19 +199,37 @@ body.banding{cursor:crosshair}
 <div id="main">
   <div id="left"></div>
   <div id="center">
-    <div id="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg"><g id="viewport"></g></svg></div>
+    <div id="canvas-wrap"><svg id="canvas" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="arw-need"    viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5a9fd4"/></marker>
+        <marker id="arw-cost"    viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#e5484d"/></marker>
+        <marker id="arw-input"   viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#f0883e"/></marker>
+        <marker id="arw-effect"  viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#a371f7"/></marker>
+        <marker id="arw-produce" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3fb950"/></marker>
+        <marker id="arw-goal"    viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#e3b341"/></marker>
+        <marker id="arw-init"    viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#9b7bd4"/></marker>
+        <marker id="arw-scene"   viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#5a8f7b"/></marker>
+        <marker id="arw-chain"   viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#F0883E"/></marker>
+      </defs>
+      <g id="viewport"></g></svg></div>
     <div id="solve-bar">
+      <span class="pb">
+        <button id="pb-first" title="回到初始" onclick="playFirst()">|◀</button>
+        <button id="pb-prev"  title="后退一步" onclick="playPrev()">◀</button>
+        <button id="pb-play"  title="播放 / 暂停（每秒一步）" onclick="playToggle()">▶</button>
+        <button id="pb-next"  title="前进一步" onclick="playNext()">▶|</button>
+        <button id="pb-last"  title="演进到最后一步" onclick="playLast()">▶||</button>
+        <span class="sep"></span>
+        <button id="pb-exit" class="exit" title="退出求解表演（结果保留在下方面板）" onclick="exitSolveView()"><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1 1 L9 9 M9 1 L1 9"/></svg>退出</button>
+      </span>
       <span class="sb-text" id="solve-bar-text"></span>
-      <span class="sb-hint">Esc 或点右侧退出高亮</span>
-      <button onclick="exitSolveView()">退出高亮</button>
     </div>
     <div id="result-panel">
       <div id="result-tabs">
         <button class="tab active" data-tab="plan" onclick="switchTab('plan')">计划步骤</button>
-        <button class="tab" data-tab="trace" onclick="switchTab('trace')">世界变化</button>
         <button class="tab" data-tab="diag" onclick="switchTab('diag')">诊断统计</button>
         <button class="tab" data-tab="log" onclick="switchTab('log')">日志</button>
-        <button class="tab-clear" id="panel-clear" onclick="clearPanel()" title="一键清空计划步骤 / 世界变化 / 诊断统计 / 日志">清空</button>
+        <button class="tab-clear" id="panel-clear" onclick="clearPanel()" title="一键清空计划步骤 / 诊断统计 / 日志">清空</button>
       </div>
       <div id="result-body"></div>
     </div>
@@ -234,6 +265,11 @@ function fitText(s, maxPx, fs) {
   return out;
 }
 const KV_FIELDS = ['preconditions', 'effects', 'produce', 'input', 'consume'];
+// 连线配色：cost 红 / input 橙 / effect 紫 / produce 绿（FACT→ACTION 用前两者，ACTION→FACT 用后两者）
+const EDGE_COLORS = {
+  need: '#5a9fd4', cost: '#e5484d', input: '#f0883e', effect: '#a371f7',
+  produce: '#3fb950', goal: '#e3b341', init: '#9b7bd4', scene: '#5a8f7b'
+};
 const HOOK_FIELDS = ['can_run', 'on_start', 'on_update', 'on_stop', '_check'];
 const GOAL_HOOKS = ['on_achieved', 'on_failed'];
 const ACCORD_ORIGIN = 'http://127.0.0.1:10401';   // 与 bin/goap.bat / bin/robot.bat 一致，写死不配置
@@ -261,7 +297,11 @@ const state = {
   zoom: 1,
   extent: null,
   result: null,
-  solveView: false,   // 求解视图：画布只高亮计划路径（与 result 分开，见 clearResult / exitSolveView）
+  solveView: false,   // 求解表演模式（与 result 分开，见 clearResult / exitSolveView）
+  playStep: -1,       // 当前播放到的步骤：-1 = 初始世界，0..n-1 = 已执行到第 i 步
+  playing: false,     // 是否正在自动播放（stop / 到最后一步会置 false）
+  playTimer: null,
+  showHighlight: false,  // 表演高亮开关：stop / 回到开始 / 退出时关掉，步进/播放时打开
   tab: 'plan',
   logs: [],
   scripts: [],
@@ -281,21 +321,75 @@ const clone = o => JSON.parse(JSON.stringify(o));
 /* ============================================================
  * 求解结果 / 求解视图
  * result 是求解数据（下方面板随时可查），solveView 控制画布是否只高亮计划路径。
- * 拆成两个状态：「退出高亮」就不用丢掉结果；只有「清空面板」或改配置让结果失效时，
- * 才通过 clearResult() 把两者一起清掉。
+ * solveView 控制是否处于表演模式，result 是求解数据。退出表演不丢结果；
+ * 只有「清空面板」或改配置让结果失效时才通过 clearResult() 把两者一起清掉。
  * ============================================================ */
 function clearResult() {
+  stopPlay();
   state.result = null;
   state.solveView = false;
+  state.playStep = -1;
+  state.showHighlight = false;
 }
-// 退出求解高亮但保留结果（Esc / 画布左上角的浮条）
+// 退出求解表演模式但保留结果（Esc / 浮条上的 exit）
 function exitSolveView(silent) {
   if (!state.solveView) return false;
+  stopPlay();
   state.solveView = false;
+  state.showHighlight = false;
   renderCanvas(true);
-  if (!silent) toast('已退出求解高亮，结果仍可在下方面板查看');
+  if (!silent) toast('已退出求解表演，结果仍可在下方面板查看');
   return true;
 }
+
+/* ---------------- 求解表演：逐步推进、播放、世界快照 ---------------- */
+function planLen() { return state.result && Array.isArray(state.result.plan) ? state.result.plan.length : 0; }
+function snapAt(i) {
+  const r = state.result;
+  if (!r) return {};
+  if (i < 0) return r.world_before || {};
+  const tr = r.trace || [];
+  return (tr[i] && tr[i].world_after) || {};
+}
+function curWorldNow() { return snapAt(state.playStep); }
+function prevWorldNow() { return snapAt(state.playStep - 1); }
+function setPlayStep(i) {
+  const n = planLen();
+  const old = state.playStep;
+  state.playStep = Math.max(-1, Math.min(n - 1, i));
+  if (state.playStep >= 0) state.showHighlight = true;
+  updateSolveBar();
+  renderCanvas(true);
+  renderResult();
+}
+function stopPlay(silent, clearHi) {
+  if (state.playTimer) { clearInterval(state.playTimer); state.playTimer = null; }
+  if (clearHi) state.showHighlight = false;   // 用户主动 stop：连高亮一起清掉
+  if (!state.playing) { renderCanvas(true); return; }
+  state.playing = false;
+  updateSolveBar();
+  if (!silent) toast('已停止播放（停在当前步）');
+}
+function playTick() {
+  if (!state.playing || !state.result) return;
+  const n = planLen();
+  if (state.playStep >= n - 1) { stopPlay(true); updateSolveBar(); return; }
+  setPlayStep(state.playStep + 1);
+  if (state.playStep >= n - 1) { stopPlay(true); updateSolveBar(); toast('已演进到最后一步'); }
+}
+function playToggle() {
+  if (!state.solveView || !state.result || !planLen()) return;
+  if (state.playing) { stopPlay(); return; }
+  if (state.playStep >= planLen() - 1) state.playStep = -1;   // 播完后再按播放：从头来
+  state.playing = true;
+  updateSolveBar();
+  playTick();
+  if (state.playing) state.playTimer = setInterval(playTick, 1000);
+}
+function playFirst() { stopPlay(true, true); setPlayStep(-1); state.showHighlight = false; renderCanvas(true); }
+function playPrev()  { stopPlay(true); setPlayStep(state.playStep - 1); }
+function playNext()  { stopPlay(true); setPlayStep(state.playStep + 1); }
+function playLast()  { stopPlay(true); setPlayStep(planLen() - 1); }
 
 /* ============================================================
  * 撤销 / 重做：整份 config 快照式历史
@@ -347,7 +441,7 @@ function historyCommit(label, mergeKey) {
   const snap = snapshotDoc();
   const top = histStack[histIdx];
   if (JSON.stringify(snap) === JSON.stringify(top.snap)) { updateHistoryUI(); return; }
-  // 求解视图下改了求解输入（不只是挪位置）→ 旧计划已过期，自动退出高亮（结果一并作废）
+  // 表演中改了求解输入（不只是挪位置）→ 旧计划已过期，自动清掉结果
   if (state.solveView && !sameSolveInputs(top.snap.config, snap.config)) {
     clearResult();
     renderCanvas(true);
@@ -475,22 +569,6 @@ function allNodes() {
   return list;
 }
 
-// 新节点自动排位：场景/目标固定在左侧同一个槽位，动作按 3 列网格、事实在右侧单列往下叠
-function autoLayout() {
-  const layout = {};
-  let ai = 0, fi = 0;
-  const sc = sceneObj(), g = goalObj();
-  if (sc) layout.scene = { x: 30, y: 40 };
-  if (g) layout.goal = { x: 30, y: sc ? 150 : 40 };
-  state.config.actions.forEach(a => {
-    layout[nodeId('action', a.name)] = { x: 270 + (ai % 3) * 174, y: 40 + Math.floor(ai / 3) * 96 };
-    ai++;
-  });
-  Object.keys(state.config.facts).forEach(k => {
-    layout[nodeId('fact', k)] = { x: 860, y: 40 + fi++ * 70 };
-  });
-  state.config.layout = layout;
-}
 function ensureLayout() {
   const layout = state.config.layout;
   let fy = 40;
@@ -724,15 +802,26 @@ function edges() {
   const g = goalObj(), sc = sceneObj();
   cfg.actions.forEach(a => {
     const aid = nodeId('action', a.name);
+    // FACT → ACTION
+    Object.keys(a.consume || {}).forEach(k => {
+      if (cfg.facts[k] !== undefined) list.push({ from: nodeId('fact', k), to: aid, kind: 'cost', value: a.consume[k] });
+    });
+    Object.keys(a.input || {}).forEach(k => {
+      if (cfg.facts[k] !== undefined) list.push({ from: nodeId('fact', k), to: aid, kind: 'input', value: a.input[k] });
+    });
+    Object.keys(a.preconditions || {}).forEach(k => {
+      if (cfg.facts[k] !== undefined) list.push({ from: nodeId('fact', k), to: aid, kind: 'need', value: normCond(a.preconditions[k]) });
+    });
+    // ACTION → FACT
+    Object.keys(a.effects || {}).forEach(k => {
+      if (cfg.facts[k] !== undefined) list.push({ from: aid, to: nodeId('fact', k), kind: 'effect', value: a.effects[k] });
+    });
+    Object.keys(a.produce || {}).forEach(k => {
+      if (cfg.facts[k] !== undefined) list.push({ from: aid, to: nodeId('fact', k), kind: 'produce', value: a.produce[k] });
+    });
     const produced = Object.assign({}, a.effects || {}, a.produce || {});
     if (g) Object.keys(g.desired || {}).forEach(k => {
       if (produced[k] !== undefined) list.push({ from: aid, to: nodeId('goal', g.name), kind: 'goal' });
-    });
-    ['preconditions', 'input'].forEach(f => Object.keys(a[f] || {}).forEach(k => {
-      if (cfg.facts[k] !== undefined) list.push({ from: nodeId('fact', k), to: aid, kind: 'need' });
-    }));
-    Object.keys(a.consume || {}).forEach(k => {
-      if (cfg.facts[k] !== undefined) list.push({ from: nodeId('fact', k), to: aid, kind: 'cost' });
     });
   });
   if (sc) {
@@ -771,6 +860,61 @@ function computeExtent() {
   return { minX, minY, w, h };
 }
 
+// tooltip 全文：把节点的完整配置摊开（name/cost/各 KV 表 / budget 等）
+function fullTip(n, node) {
+  const o = node.obj, fv = v => (v === true ? 'true' : (v === false ? 'false' : String(v)));
+  const lines = [badgeLabel(n.type) + ' · ' + n.name];
+  if (n.type === 'action' || n.type === 'scene' || n.type === 'goal') {
+    // 全部事实变化项（不截断），无配置则不显示该项
+    factOps(n.type, o).forEach(it => lines.push(opText(it)));
+  } else {
+    lines.push('type ' + fv(o.type) + '   init ' + fv(o.init));
+  }
+  return lines.join('\n');
+}
+function badgeLabel(t) { return (TYPE_BADGE[t] || {}).label || t; }
+
+// 统一的「事实 ± 数量」条目：cost/input 为负、produce/effect 为正；顺序 pro → eff → con → input
+// 数量按 repeat 倍数展开（计划步骤用），节点/tooltip 用 times=1
+function factOps(kind, facts, times) {
+  const t = times || 1, out = [];
+  const add = (src, sign, kd) => Object.keys(src || {}).forEach(k => {
+    if (state.config.facts[k] === undefined) return;
+    let v = src[k];
+    // 条件结构 {op,value}：显示成「op 值」
+    if (v && typeof v === 'object' && v.op !== undefined) {
+      const inner = v.value;
+      const txt = inner === true ? 'T' : (inner === false ? 'F' : String(inner));
+      out.push({ k, sign, v: v.op + ' ' + txt, kd });
+      return;
+    }
+    if (typeof v === 'number') {
+      const n = sign < 0 ? -v * t : v * t;
+      out.push({ k, sign, v: (n > 0 ? '+' : '') + n, kd });
+    } else if (v === true || v === false) {
+      // 布尔类型用 =T / =F（赋值语义，不是加减）
+      out.push({ k, sign, v: '=' + (v ? 'T' : 'F'), kd });
+    } else {
+      out.push({ k, sign, v: (sign < 0 ? '-' : '+') + String(v), kd });
+    }
+  });
+  if (kind === 'action') {
+    add(facts.produce, 1, 'produce');
+    add(facts.effects, 1, 'effect');
+    add(facts.consume, -1, 'cost');
+    add(facts.input, -1, 'input');
+  } else if (kind === 'scene') {
+    add(facts.budget, 1, 'produce');
+  } else if (kind === 'goal') {
+    add(facts.desired, 1, 'effect');
+  }
+  return out;
+}
+// 渲染成「+wood 3」这样的文本项（同色）
+function opText(o) {
+  return o.k + ' ' + o.v;   // v 已带符号（数字正数补 +，负数自带 -；布尔为 +T/-F）
+}
+
 function nodeSub(n, node) {
   if (n.type === 'action') {
     const bits = [];
@@ -783,6 +927,39 @@ function nodeSub(n, node) {
 }
 
 // keepExtent：不重算画布尺寸（方向键微移时用，画布/滚动条保持不动，和 robot 一样）
+// 事实在当前步的「真实值」：Lua 的 world_after 记的是相对空世界的累积变化量，
+// 编辑器里展示要加上事实字典的初值（30 花掉 7 → 23），而不是直接显示 -7。
+function factValues() {
+  const cfg = state.config, world = curWorldNow(), prev = prevWorldNow();
+  const out = {};
+  Object.keys(cfg.facts).forEach(k => {
+    const init = cfg.facts[k].init;
+    const d = world ? world[k] : undefined;
+    const dPrev = prev ? prev[k] : undefined;
+    let real = init, delta = 0, hasDelta = false;
+    if (typeof d === 'number' && typeof init === 'number') { real = init + d; delta = d - (typeof dPrev === 'number' ? dPrev : 0); hasDelta = true; }
+    else if (d !== undefined) { real = d; hasDelta = state.playStep >= 0; }
+    out[k] = { real, delta, hasDelta, changed: state.playStep >= 0 && String(d) !== String(dPrev) };
+  });
+  return out;
+}
+// 到当前步为止参与表演的节点集合（执行过的动作 + 它们依赖的事实 + 目标 + 场景）
+function performedNodes() {
+  const set = new Set();
+  const r = state.result;
+  if (!r || state.playStep < 0) return set;
+  r.plan.slice(0, state.playStep + 1).forEach(st => {
+    set.add(nodeId('action', st.name));
+    const a = state.config.actions.find(x => x.name === st.name);
+    if (a) ['preconditions', 'input', 'consume', 'effects', 'produce'].forEach(f =>
+      Object.keys(a[f] || {}).forEach(k => set.add(nodeId('fact', k))));
+  });
+  const g = goalObj(), sc = sceneObj();
+  if (g && g.name === r.goal) set.add(nodeId('goal', g.name));
+  if (sc) set.add(nodeId('scene', sc.name));
+  return set;
+}
+
 function renderCanvas(keepExtent) {
   const svg = $('canvas'), vp = $('viewport');
   if (!drag && (!keepExtent || !state.extent)) state.extent = computeExtent();
@@ -792,71 +969,191 @@ function renderCanvas(keepExtent) {
   svg.style.height = (e.h * state.zoom) + 'px';
 
   const layout = state.config.layout;
-  const hit = new Set();
-  if (state.solveView && state.result && state.result.ok) {
-    state.result.plan.forEach(s => hit.add(nodeId('action', s.name)));
-    const g = goalObj();
-    if (g && g.name === state.result.goal) hit.add(nodeId('goal', g.name));
+  const r = state.result;
+  const inShow = !!(state.solveView && r);          // 是否处于求解表演模式
+  const canShow = inShow && r.ok && planLen() > 0;  // 有可执行步骤才能表演
+  const hi = canShow && state.showHighlight;        // 是否处于「高亮表演」状态（stop / 回到开始会关掉）
+  const step = hi && state.playStep >= 0 ? r.plan[state.playStep] : null;
+  const liveAction = step ? nodeId('action', step.name) : null;
+  // 当前步依赖的事实（ FACT 也要高亮）
+  const liveFacts = new Set();
+  if (liveAction) {
+    const a = state.config.actions.find(x => x.name === step.name);
+    if (a) ['preconditions', 'input', 'consume'].forEach(f =>
+      Object.keys(a[f] || {}).forEach(k => liveFacts.add(nodeId('fact', k))));
   }
-  const hasHit = hit.size > 0;
+  const performed = hi ? performedNodes() : new Set();
+  const fv = hi ? factValues() : {};   // 表演中 FACT 显示当前世界值（无跳字特效）
+
   const center = id => { const p = layout[slotKey(id)] || { x: 0, y: 0 }; return { x: p.x + NODE_W / 2, y: p.y + NODE_H / 2 }; };
-  let html = '';
+  // 在四个边中选「离对方最近」的那条，取该边中点作为连线锚点：
+  // 水平距离占优 → 用左/右边中点；垂直距离占优 → 用上/下边中点
+  const edgeAnchor = (from, to) => {
+    const dx = to.x - from.x, dy = to.y - from.y;
+    if (Math.abs(dx) >= Math.abs(dy)) return { x: from.x + Math.sign(dx) * NODE_W / 2, y: from.y };
+    return { x: from.x, y: from.y + Math.sign(dy) * NODE_H / 2 };
+  };
+  // 实线：取两节点最近边的中点，直线相连
+  const arrowLine = (fromId, toId) => {
+    const a = center(fromId), c = center(toId);
+    const s = edgeAnchor(a, c), e = edgeAnchor(c, a);
+    return { s, e, d: `M ${s.x} ${s.y} L ${e.x} ${e.y}` };
+  };
+  // 虚线（续线）：起止同样用边中点，中间走贝塞尔曲线
+  const arrowCurve = (fromId, toId) => {
+    const a = center(fromId), c = center(toId);
+    const s = edgeAnchor(a, c), e = edgeAnchor(c, a);
+    const mx = (s.x + e.x) / 2;
+    return `M ${s.x} ${s.y} C ${mx} ${s.y}, ${mx} ${e.y}, ${e.x} ${e.y}`;
+  };
+  let edgesHtml = '', topHtml = '';   // topHtml：当前步相关的实线箭头，最后画，保证在最顶层
+  const valText = v => (v === true ? 'T' : (v === false ? 'F' : String(v)));
   edges().forEach(ed => {
-    const a = center(ed.from), b = center(ed.to);
-    const active = hasHit && (ed.kind === 'init' || ed.kind === 'scene' ? true : hit.has(ed.to));
-    let color = '#378ADD';
-    if (ed.kind === 'need') color = '#BA7517';
-    else if (ed.kind === 'cost') color = '#639922';
-    else if (ed.kind === 'init') color = '#9b7bd4';
-    else if (ed.kind === 'scene') color = '#5a8f7b';
-    const dash = ed.kind === 'goal' ? '' : 'stroke-dasharray="5 4"';
-    const op = hasHit && !active ? '0.2' : '0.8';
-    const mx = (a.x + b.x) / 2;
-    html += `<path class="edge" d="M ${a.x} ${a.y} C ${mx} ${a.y}, ${mx} ${b.y}, ${b.x} ${b.y}" stroke="${color}" opacity="${op}" ${dash}/>`;
+    const color = EDGE_COLORS[ed.kind] || '#888';
+    const isLive = !!(hi && (ed.from === liveAction || ed.to === liveAction));
+    // 表演状态只画当前步相关的实线箭头，虚线（续线）一律不画
+    if (hi && !isLive) return;
+    const marker = `marker-end="url(#arw-${ed.kind})"`;
+    if (isLive) {
+      // 当前步：直线 + 箭头 + 数值标在中点
+      const { s, e, d } = arrowLine(ed.from, ed.to);
+      const mx = (s.x + e.x) / 2, my = (s.y + e.y) / 2;
+      let label = '';
+      if (ed.value !== undefined) {
+        // 消费/投入(cost/input)一律显示 -，产出/效果(produce/effect)显示 +
+        let raw = ed.value;
+        const neg = ed.kind === 'cost' || ed.kind === 'input' || ed.kind === 'need';
+        const times = step ? (step.repeat_count || 1) : 1;
+        let v;
+        if (raw && typeof raw === 'object' && raw.op !== undefined) {
+          // 条件边：直接显示「op 值」，不按次数放大
+          const inner = raw.value;
+          v = raw.op + ' ' + (inner === true ? 'T' : (inner === false ? 'F' : String(inner)));
+        } else if (typeof raw === 'number') v = (neg ? '-' : '+') + Math.abs(raw * times);
+        else v = (neg ? '-' : '=') + valText(raw);   // 布尔/字符串：= 前缀
+        const wt = Math.max(30, String(v).length * 8 + 10);
+        label = `<rect x="${mx - wt / 2}" y="${my - 11}" width="${wt}" height="15" rx="3" fill="#1b1b1c" stroke="${color}" stroke-width="1"/>`
+          + `<text x="${mx}" y="${my}" text-anchor="middle" font-size="11" font-weight="700" fill="${color}">${esc(v)}</text>`;
+      }
+      topHtml += `<path class="edge" d="${d}" stroke="${color}" stroke-width="2.6" opacity="1" ${marker}/>${label}`;
+    } else {
+      // 非表演态：虚线（续线）用贝塞尔曲线
+      edgesHtml += `<path class="edge" d="${arrowCurve(ed.from, ed.to)}" stroke="${color}" stroke-width="1.6" opacity="0.75" stroke-dasharray="5 4" ${marker}/>`;
+    }
   });
+
+  let nodesHtml = '';
   allNodes().forEach(n => {
     const p = layout[slotKey(n.id)] || { x: 0, y: 0 };
     const selected = isSelected(n.id);
-    const primary = state.selected === n.id;      // 主选描边更粗，属性面板编辑的是它
-    const inHit = hit.has(n.id);
-    const op = hasHit && !inHit && !selected ? '0.4' : '1';
+    const primary = state.selected === n.id;
+    const done = performed.has(n.id);          // 参与过表演
+    const current = n.id === liveAction || liveFacts.has(n.id);  // 当前步高亮（动作 + 它依赖的 FACT）
+    // 未参与的节点变暗；参与过的恢复亮度；当前步最亮
+    const op = hi ? (current ? '1' : (done ? '0.95' : '0.26')) : '1';
     let fill = '#0C447C', stroke = selected ? (primary ? '#F2C14E' : '#EF9F27') : '#85B7EB';
     if (n.type === 'goal') fill = '#085041';
     if (n.type === 'fact') fill = '#3C3489';
     if (n.type === 'scene') { fill = '#4a2f6b'; stroke = selected ? (primary ? '#F2C14E' : '#EF9F27') : '#c9a6f0'; }
-    if (inHit) stroke = '#EF9F27';
+    if (hi && done) stroke = '#EF9F27';        // 参与过的节点统一橙色描边
+    if (current) { stroke = '#F2C14E'; fill = n.type === 'fact' ? '#5a3a9e' : (n.type === 'goal' ? '#0d5c3d' : '#1a4f86'); }
     const node = findNode(n.id);
     if (!node || !node.obj) return;
     const sub = nodeSub(n, node);
     const badge = TYPE_BADGE[n.type] || TYPE_BADGE.action;
-    const tx = BADGE_W + 10;              // 右侧文字起点
-    const tw = NODE_W - tx - 8;           // 右侧可用宽度
-    const sw = selected ? (primary ? 3.2 : 2.5) : (inHit ? 2.5 : 1.5);
-    // 左右结构：左侧实心色块 + 类型大字母，右侧名字（加粗突出）+ 摘要，边框最后画保证不被色块盖住
-    html += `<g class="node" data-id="${esc(n.id)}" transform="translate(${p.x} ${p.y})" opacity="${op}">
-      <title>${esc(badge.label)} · ${esc(n.name)}</title>
+    const tx = BADGE_W + 10, tw = NODE_W - tx - 8;
+    const sw = current ? 3.2 : (selected ? 2.8 : (hi && done ? 2.2 : 1.5));
+    let line2;
+    const fmtVal = raw => raw === undefined ? '∅' : (raw === true ? 'T' : (raw === false ? 'F' : String(raw)));
+    if (n.type === 'fact') {
+      const fk = node.key, info = fv[fk];
+      const raw = info ? info.real : node.obj.init;   // 表演中显示当前值，非表演显示配置初值
+      const val = fmtVal(raw);
+      const col = raw === undefined ? '#777' : '#F2C14E';   // FACT 当前值金色
+      line2 = `<text x="${tx}" y="43" style="font-size:16px;font-weight:700" fill="${col}">${esc(fitText(val, tw, 16))}</text>`;
+    } else if (n.type === 'scene') {
+      // 场景：预算以「+gold 30」形式展示（绿色），无配置则不显示
+      const ops = factOps('scene', node.obj);
+      if (!ops.length) {
+        line2 = '';
+      } else {
+        line2 = ops.slice(0, 2).map((it, idx) => `<text x="${tx}" y="${35 + idx * 13}" style="font-size:10.5px;font-weight:700" fill="#3fb950">${esc(fitText(opText(it), tw + 2, 10.5))}</text>`).join('');
+        if (ops.length > 2) line2 += `<text x="${tx + tw - 2}" y="48" text-anchor="end" style="font-size:10px" fill="#8ab">+${ops.length - 2}</text>`;
+      }
+    } else if (n.type === 'action') {
+      // ACTION 节点：关联事实「±名称 数量」，颜色随类型（produce绿/effect紫/cost红/input橙），不显示 cost
+      const ops = factOps('action', node.obj);
+      if (!ops.length) {
+        line2 = '';
+      } else {
+        const hasMark0 = hi && state.playStep >= 0 && r.plan.slice(0, state.playStep + 1).some(p => p.name === n.name);
+        line2 = ops.slice(0, 2).map((it, idx) =>
+          `<text x="${tx}" y="${35 + idx * 13}" style="font-size:11px;font-weight:700" fill="${EDGE_COLORS[it.kd]}">${esc(fitText(opText(it), tw - (hasMark0 ? 4 : 16), 11))}</text>`).join('');
+        if (ops.length > 2 && !hasMark0) line2 += `<text x="${tx + tw - 2}" y="48" text-anchor="end" style="font-size:10px" fill="#8ab">+${ops.length - 2}</text>`;
+      }
+      // 表演中：动作上显示「① ×N」；已执行过的步骤一直保留（累积显示）
+      if (hi && state.playStep >= 0) {
+        const marks = [];
+        for (let si = 0; si <= state.playStep; si++) {
+          if (r.plan[si].name === n.name) marks.push({ sn: si + 1, rc: r.plan[si].repeat_count || 1 });
+        }
+        if (marks.length) {
+          // 从右往左排：每组「圆圈(紫底白字序号) + 右侧 ×N」
+          let rx = NODE_W - 6;
+          line2 += marks.slice().reverse().map(m => {
+            const label = '×' + m.rc;
+            const lw = label.length * 8;
+            const cx = rx - lw - 10;          // 圆在文字左侧
+            const g = `<g><circle cx="${cx}" cy="13" r="10" fill="#a371f7"/>`
+              + `<text x="${cx}" y="17.5" text-anchor="middle" style="font-size:12px;font-weight:800" fill="#fff">${m.sn}</text>`
+              + `<text x="${cx + 13}" y="17.5" style="font-size:13px;font-weight:800" fill="#a371f7">${label}</text></g>`;
+            rx = cx - 13 - lw - 6;            // 下一组往左让位
+            return g;
+          }).reverse().join('');
+        }
+      }
+    } else {
+      line2 = `<text x="${tx}" y="39" class="sub" fill="#8ab">${esc(fitText(sub, tw, 10))}</text>`;
+    }
+    nodesHtml += `<g class="node" data-id="${esc(n.id)}" transform="translate(${p.x} ${p.y})" opacity="${op}">
+      <title>${esc(fullTip(n, node))}</title>
       <rect width="${NODE_W}" height="${NODE_H}" rx="6" fill="${fill}"/>
       <path d="M 0 6 Q 0 0 6 0 L ${BADGE_W} 0 L ${BADGE_W} ${NODE_H} L 6 ${NODE_H} Q 0 ${NODE_H} 0 ${NODE_H - 6} Z" fill="${badge.accent}"/>
       <text x="${BADGE_W / 2}" y="${NODE_H / 2 + 6}" text-anchor="middle" style="font-size:18px;font-weight:700" fill="#fff" fill-opacity="0.95">${badge.letter}</text>
       <text x="${tx}" y="23" style="font-size:13px;font-weight:600" fill="#E6F1FB">${esc(fitText(n.name, tw, 13))}</text>
-      <text x="${tx}" y="39" class="sub" fill="#8ab">${esc(fitText(sub, tw, 10))}</text>
+      ${line2}
       <rect width="${NODE_W}" height="${NODE_H}" rx="6" fill="none" stroke="${stroke}" stroke-width="${sw}"/>
     </g>`;
   });
-  vp.innerHTML = html;
+  vp.innerHTML = edgesHtml + nodesHtml + topHtml;
   updateSolveBar();
 }
 
-// 求解视图浮条：只在 solveView 为真时出现，文案带上目标与步数
+// 求解表演浮条：只在 solveView 为真时出现，5 个播放键 + 退出按钮，文案只显示「当前步/总步数」
 function updateSolveBar() {
   const bar = $('solve-bar');
   if (!bar) return;
   const r = state.result;
-  const on = state.solveView && r;
-  bar.classList.toggle('on', !!on);
+  const on = !!(state.solveView && r);
+  bar.classList.toggle('on', on);
   if (!on) return;
-  const step = r.ok ? `${r.plan.length} 步` : '无解';
-  $('solve-bar-text').textContent = `求解视图 · 目标 ${r.goal} · ${step}`;
+  const n = planLen();
+  const cur = state.playStep;
+  const label = r.ok ? (cur < 0 ? `0/${n}` : `${cur + 1}/${n}`) : '';
+  const txt = $('solve-bar-text');
+  if (txt) txt.textContent = label;
+  const dis = (id, v) => { const el = $(id); if (el) el.disabled = v; };
+  // 播放中只留播放键（此时是暂停）可点，其余操作键全部禁用，避免干扰自动演进；
+  // 暂停/播完后按边界规则恢复。Esc 仍可退出表演（exitSolveView 内部会 stopPlay）。
+  const busy = state.playing;
+  dis('pb-first', busy || cur < 0);
+  dis('pb-prev',  busy || cur < 0);
+  dis('pb-next',  busy || n === 0 || cur >= n - 1);
+  dis('pb-last',  busy || n === 0 || cur >= n - 1);
+  dis('pb-exit',  busy);
+  dis('pb-play',  n === 0);
+  const pp = $('pb-play');
+  if (pp) { pp.textContent = state.playing ? '❚❚' : '▶'; pp.classList.toggle('on', state.playing); }
 }
 
 /* ============================================================
@@ -865,7 +1162,6 @@ function updateSolveBar() {
 function factTypeOf(key, value) {
   const f = state.config.facts[key];
   if (f && f.type) return f.type;
-  if (value === '$del') return 'del';
   if (typeof value === 'number') return 'number';
   if (typeof value === 'boolean') return 'bool';
   return 'string';
@@ -875,47 +1171,53 @@ function defaultValForFact(key) {
   return t === 'number' ? 0 : (t === 'bool' ? true : '');
 }
 function parseVal(type, raw) {
-  if (type === 'del') return '$del';
   if (type === 'number') { const n = Number(raw); return isNaN(n) ? 0 : n; }
   if (type === 'bool') return raw === 'true';
   return String(raw);
 }
+
+// 条件值结构：{ op, value }；裸值按老语义归一（数字 >=，其它 =）
+const CMP_OPS = ['>', '<', '>=', '<=', '~=', '='];
+function normCond(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v) && v.op !== undefined) {
+    return { op: String(v.op), value: v.value };
+  }
+  if (typeof v === 'number') return { op: '>=', value: v };
+  return { op: '=', value: v };
+}
+// 数字类型可选全部比较符，其它类型只有 = / ~=
+function opsFor(type) { return type === 'number' ? CMP_OPS : ['=', '~=']; }
 
 function kvRow(field, key, value, opts) {
   opts = opts || {};
   const cfg = state.config;
   const factKeys = Object.keys(cfg.facts);
   const baseType = cfg.facts[key] ? cfg.facts[key].type : factTypeOf(key, value);
-  const isDel = value === '$del';
   const keyOpts = factKeys.map(k => `<option value="${esc(k)}"${k === key ? ' selected' : ''}>${esc(k)}</option>`).join('');
   const unknown = factKeys.includes(key) ? '' : `<option value="${esc(key)}" selected>${esc(key)} ⚠</option>`;
 
-  let typeCell = '';
-  // effects 需要「赋值 / DEL」二选一（DEL 表示把事实置为缺失），其余区块不再显示类型：
-  // 类型已经在事实字典里配好了，这里重复一遍没有信息量
-  if (opts.allowDel) {
-    typeCell = `<select class="t" data-kv-type="${field}" data-key="${esc(key)}">
-      <option value="value"${isDel ? '' : ' selected'}>赋值</option>
-      <option value="del"${isDel ? ' selected' : ''}>DEL</option>
-    </select>`;
-  }
+  // 条件类字段（preconditions / desired）带比较符下拉；其它字段（world/budget/consume/...）只赋值
+  const cond = normCond(value);
+  const isCond = !!opts.cond;
+  const opCell = isCond
+    ? `<select class="op" data-kv-op="${field}" data-key="${esc(key)}">${opsFor(baseType).map(o => `<option value="${o}"${o === cond.op ? ' selected' : ''}>${o}</option>`).join('')}</select>`
+    : '';
+  const cellVal = isCond ? cond.value : value;
 
   let valCell;
-  if (isDel) {
-    valCell = `<span class="del-tag">$del</span><button class="restore" title="恢复赋值" data-kv-restore="${field}" data-key="${esc(key)}">↺</button>`;
-  } else if (opts.numeric || baseType === 'number') {
-    valCell = `<input class="v" type="number" value="${esc(value)}" data-kv-val="${field}" data-key="${esc(key)}">`;
+  if (opts.numeric || baseType === 'number') {
+    valCell = `<input class="v" type="number" value="${esc(cellVal)}" data-kv-val="${field}" data-key="${esc(key)}">`;
   } else if (baseType === 'bool') {
     valCell = `<select class="v" data-kv-val="${field}" data-key="${esc(key)}">
-      <option value="true"${value === true ? ' selected' : ''}>true</option>
-      <option value="false"${value === false ? ' selected' : ''}>false</option></select>`;
+      <option value="true"${cellVal === true ? ' selected' : ''}>true</option>
+      <option value="false"${cellVal === false ? ' selected' : ''}>false</option></select>`;
   } else {
-    valCell = `<input class="v" type="text" value="${esc(value)}" data-kv-val="${field}" data-key="${esc(key)}">`;
+    valCell = `<input class="v" type="text" value="${esc(cellVal)}" data-kv-val="${field}" data-key="${esc(key)}">`;
   }
 
   return `<div class="kv-row">
     <select class="k" data-kv-key="${field}" data-key="${esc(key)}">${unknown}${keyOpts}</select>
-    ${typeCell}${valCell}
+    ${opCell}${valCell}
     <button data-kv-del="${field}" data-key="${esc(key)}" title="删除">×</button>
   </div>`;
 }
@@ -940,8 +1242,8 @@ function renderProps() {
     html += `<div class="prop-section"><h4>动作 Action</h4>
       <div class="prop-row"><label>name</label><input data-prop="name" value="${esc(a.name)}"></div>
       <div class="prop-row"><label>cost</label><input type="number" data-prop="cost" value="${esc(a.cost)}"></div></div>`;
-    const titles = { preconditions: '前置条件 preconditions', effects: '效果 effects（精确赋值）', produce: '产出 produce（数量累加）', input: '投入 input（物品消耗）', consume: '预算消耗 consume' };
-    KV_FIELDS.forEach(f => html += kvSection(f, a[f], titles[f], { allowDel: f === 'effects', numeric: f === 'consume' || f === 'produce' || f === 'input' }));
+    const titles = { preconditions: '前置条件 preconditions', effects: '效果 effects（赋值）', produce: '产出 produce（数量累加）', input: '投入 input（物品消耗）', consume: '预算消耗 consume' };
+    KV_FIELDS.forEach(f => html += kvSection(f, a[f], titles[f], { numeric: f === 'consume' || f === 'produce' || f === 'input', cond: f === 'preconditions' }));
     html += `<div class="prop-section"><h4>脚本钩子（注册表 id）</h4>${HOOK_FIELDS.map(h => `<div class="prop-row"><label>${h}</label><input data-hook="${h}" value="${esc(a.hooks[h] || '')}" list="script-ids"></div>`).join('')}</div>`;
   } else if (node.type === 'goal') {
     const g = node.obj;
@@ -951,7 +1253,7 @@ function renderProps() {
       <div class="prop-row"><label>priority</label><input type="number" data-prop="priority" value="${esc(g.priority)}"></div>
       <div class="prop-row"><label>enabled</label><select data-prop="enabled"><option value="true"${g.enabled ? ' selected' : ''}>true</option><option value="false"${!g.enabled ? ' selected' : ''}>false</option></select></div>
       <div class="prop-row"><label>min_runtime</label><input type="number" data-prop="min_runtime" value="${esc(g.min_runtime)}"></div></div>`;
-    html += kvSection('desired', g.desired, '期望事实 desired（从事实字典选择）');
+    html += kvSection('desired', g.desired, '期望事实 desired（带比较符，从事实字典选择）', { cond: true });
     html += `<div class="prop-section"><h4>脚本钩子（注册表 id）</h4>${GOAL_HOOKS.map(h => `<div class="prop-row"><label>${h}</label><input data-hook="${h}" value="${esc(g.hooks[h] || '')}" list="script-ids"></div>`).join('')}</div>`;
   } else if (node.type === 'scene') {
     const s = node.obj;
@@ -981,14 +1283,6 @@ function renderProps() {
 /* ============================================================
  * 结果面板
  * ============================================================ */
-function diffText(before, after) {
-  const keys = Array.from(new Set([...Object.keys(before || {}), ...Object.keys(after || {})])).sort();
-  return keys.map(k => {
-    const a = before ? before[k] : undefined, b = after ? after[k] : undefined;
-    if (String(a) === String(b)) return '';
-    return `${k}: ${a === undefined ? '∅' : a} → ${b === undefined ? '∅' : b}`;
-  }).filter(Boolean).join(' | ') || '(无变化)';
-}
 function renderResult() {
   const box = $('result-body');
   document.querySelectorAll('#result-tabs .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === state.tab));
@@ -1003,35 +1297,30 @@ function renderResult() {
       box.innerHTML = `<div class="bad">无解：${esc(r.error || 'no plan found')}</div>` + (r.hints || []).map(h => `<div class="delta-line">· ${esc(h)}</div>`).join('');
       return;
     }
-    box.innerHTML = `<div class="muted" style="margin-bottom:6px">目标 ${esc(r.goal)} · 场景 ${esc(r.scene)} · ${r.plan.length} 步</div>` +
-      r.plan.map((s, i) => `<div class="plan-step"><span class="idx">${i + 1}</span><span class="nm">${esc(s.name)}</span><span class="rp">× ${s.repeat_count}</span><span class="cost">cost ${s.cost}</span><span class="cost muted">${esc(Object.keys(s.consume || {}).map(k => k + '-' + s.consume[k]).join(', ') || '无消耗')}</span></div>`).join('') +
+    box.innerHTML = `<div class="muted" style="margin-bottom:6px">目标 ${esc(r.goal)} · 场景 ${esc(r.scene)} · ${r.plan.length} 步${state.solveView ? ' · 点 ◀/▶ 逐步演进' : ''}</div>` +
+      r.plan.map((s, i) => {
+        const ops = factOps('action', s, s.repeat_count || 1);   // 全部变化 × 执行次数
+        const opHtml = ops.map(it => `<span class="op" style="color:${EDGE_COLORS[it.kd]}">${esc(opText(it))}</span>`).join('');
+        return `<div class="plan-step${state.solveView && i === state.playStep ? ' current' : ''}"><span class="idx">${i + 1}</span><span class="nm">${esc(s.name)}</span><span class="rp">× ${s.repeat_count}</span>${opHtml}</div>`;
+      }).join('') +
       `<div class="delta-line" style="margin-top:6px">累计消耗 spent: <b>${esc(JSON.stringify(r.spent || {}))}</b></div>`;
-  } else if (state.tab === 'trace') {
-    if (!r.ok) { box.innerHTML = '<div class="muted">无有效计划</div>'; return; }
-    let prev = r.world_before || {};
-    let html = `<div class="delta-line">初始 world: <b>${esc(JSON.stringify(prev))}</b></div>`;
-    (r.trace || []).forEach(t => {
-      html += `<div class="delta-line">[${t.step}] <b>${esc(t.name)}</b> ×${t.repeat_count} → ${esc(diffText(prev, t.world_after))}</div>`;
-      prev = t.world_after;
-    });
-    box.innerHTML = html;
   } else {
     const ds = r.diagnostics || [];
     box.innerHTML = `<div class="delta-line">ok=<b>${r.ok}</b> · expanded=<b>${r.expanded}</b> / max_expand=<b>${r.max_expand}</b> · scene=<b>${esc(r.scene)}</b></div>` +
       (r.hints || []).map(h => `<div class="bad">· ${esc(h)}</div>`).join('') +
-      (ds.length ? '<div class="muted" style="margin-top:6px">配置静态校验：</div>' + ds.map(d => `<div class="delta-line">· [${esc(d.level)}] ${esc(d.msg)}</div>`).join('') : '<div class="good" style="margin-top:6px">配置静态校验：无告警</div>');
+      (ds.length ? '<div class="muted" style="margin-top:6px">配置静态校验：</div>' + ds.map(d => `<div class="delta-line${d.level === 'error' ? ' bad' : ''}">· [${esc(d.level)}] ${esc(d.msg)}</div>`).join('') : '<div class="good" style="margin-top:6px">配置静态校验：无告警</div>');
   }
 }
 function switchTab(t) { state.tab = t; renderResult(); }
 
-// 底部四个子面板（计划 / 世界变化 / 诊断 / 日志）共用一个「清空」：一次全清
+// 底部三个子面板（计划 / 诊断 / 日志）共用一个「清空」：一次全清
 function clearPanel() {
   const empty = !state.result && !state.logs.length;
   clearResult();      // 结果 + 求解视图一起清
   state.logs = [];
   renderResult();
   renderCanvas(true);   // 若画布正在高亮计划路径，清空后要恢复成普通视图
-  if (empty) toast('面板已是空的'); else toast('四个子面板已清空');
+  if (empty) toast('面板已是空的'); else toast('三个子面板已清空');
 }
 // keepExtent：保留画布范围与滚动位置（切换场景/目标时用，避免视口跟着跳）
 function renderAll(keepExtent) { renderToolbar(); renderLeft(); renderCanvas(keepExtent); renderProps(); renderResult(); }
@@ -1264,7 +1553,7 @@ function deleteSelected() {
 // 属性修改的合并键：同一节点同一字段的连续输入（打字）合并成一条历史
 function propMergeKey(el) {
   const d = el.dataset || {};
-  const field = d.prop || d.kvVal || d.kvKey || d.kvType || d.hook || '';
+  const field = d.prop || d.kvVal || d.kvKey || d.kvOp || d.hook || '';
   return 'prop:' + (state.selected || '') + ':' + field + ':' + (d.key || '');
 }
 $('prop-content').addEventListener('input', e => { handleProp(e.target, false); historyCommit('编辑属性', propMergeKey(e.target)); });
@@ -1282,7 +1571,10 @@ function handlePropClick(el) {
     const unused = Object.keys(state.config.facts).find(k => kv[k] === undefined);
     if (unused === undefined) { toast('事实字典里的都用上了', true); return; }
     const t = factTypeOf(unused);
-    kv[unused] = d.kvNumeric ? 0 : defaultValForFact(unused);
+    const base = defaultValForFact(unused);
+    // 条件字段（preconditions / desired）用 {op, value} 结构，默认数字 >= 其余 =
+    const isCondField = d.kvAdd === 'preconditions' || d.kvAdd === 'desired';
+    kv[unused] = isCondField ? { op: t === 'number' ? '>=' : '=', value: base } : base;
     renderProps(); renderCanvas(true);
     return;
   }
@@ -1313,19 +1605,24 @@ function handleProp(el, changed) {
     renderProps(); renderCanvas(true);
     return;
   }
-  if (d.kvType && changed) {
-    const kv = currentKV(d.kvType);
+  if (d.kvOp && changed) {
+    const kv = currentKV(d.kvOp);
     if (!kv) return;
-    kv[d.key] = el.value === 'del' ? '$del' : defaultValForFact(d.key);
+    const cur = normCond(kv[d.key]);
+    kv[d.key] = { op: el.value, value: cur.value };
     renderProps(); renderCanvas(true);
     return;
   }
   if (d.kvVal) {
     const kv = currentKV(d.kvVal);
     if (!kv) return;
-    const numeric = el.closest('.kv-row') && el.type === 'number';
+    const row = el.closest('.kv-row');
+    const numeric = row && el.type === 'number';
     const type = numeric ? 'number' : factTypeOf(d.key, kv[d.key]);
-    kv[d.key] = parseVal(type, el.value);
+    const v = parseVal(type, el.value);
+    // 有条件符下拉的字段保持 {op, value} 结构，其余字段直接写值
+    const opSel = row && row.querySelector('[data-kv-op]');
+    kv[d.key] = opSel ? { op: opSel.value, value: v } : v;
     renderCanvas(true);
     return;
   }
@@ -1497,7 +1794,7 @@ window.addEventListener('keydown', e => {
 
   // Esc 取消正在进行的框选（矩形隐藏，选中保持 mousedown 时的状态）
   if (e.key === 'Escape' && band) { bandEnd(); return; }
-  // Esc 退出求解高亮（结果仍保留在下方面板，不清数据）
+  // Esc 退出求解表演（结果仍保留在下方面板，不清数据）
   if (e.key === 'Escape' && exitSolveView()) return;
 
   // Ctrl/Cmd+Z 撤销；Ctrl/Cmd+Shift+Z 或 Ctrl/Cmd+Y 重做（输入框内让给浏览器原生撤销）
@@ -1592,8 +1889,10 @@ async function solve() {
     });
     log(state.result.ok ? `求解成功：${state.result.plan.length} 步，expanded=${state.result.expanded}` : `无解：${state.result.error}`);
     state.tab = 'plan';
-    state.solveView = true;   // 进入求解视图：画布只高亮计划路径（Esc / 浮条可随时退出，结果不丢）
-  } catch (err) {
+    state.solveView = true;   // 进入求解表演模式（Esc / 浮条 exit 可随时退出，结果不丢）
+    state.playStep = -1;      // 从初始世界开始，点播放/前进一步才演进
+    state.playing = false;
+    } catch (err) {
     log('求解失败：' + err.message, true);
     toast('求解失败：' + err.message, true);
     clearResult();
@@ -1602,6 +1901,8 @@ async function solve() {
   renderToolbar();
   renderCanvas(true);
   renderResult();
+  // 求解成功且有步骤：直接自动播放（每秒一步，到最后一步自动停），无需再点播放键
+  if (state.result && state.result.ok && planLen()) playToggle();
 }
 
 /* ============================================================

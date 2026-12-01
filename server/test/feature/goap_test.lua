@@ -334,6 +334,71 @@ function GoapTest:run()
         self:check_equal("retry count reaches max", tries, 2)
         self:check_equal("goal failed callback", failed, 1)
     end
+    ------------------------------------------------------------------
+    --N. 条件比较符：>/</>=/<=/~/= 的匹配与规划行为
+    ------------------------------------------------------------------
+    do
+        local ok2 = goap_mgr:load {
+            schema = 1, name = "cmp", group = "test",
+            facts = {
+                wood = { type = "number", init = 5 },
+                lv   = { type = "number", init = 3 },
+                ok   = { type = "bool",   init = false },
+            },
+            actions = {
+                { name = "chop", cost = 1, preconditions = {}, effects = {},
+                  produce = { wood = 3 }, input = {}, consume = {}, hooks = {} },
+                { name = "build", cost = 1,
+                  preconditions = { wood = { op = ">=", value = 10 } },
+                  effects = { ok = true }, produce = {}, input = {}, consume = {}, hooks = {} },
+            },
+            goals = { { name = "g", priority = 1, enabled = true,
+                        desired = { ok = { op = "=", value = true } },
+                        budget = {}, min_runtime = 0, hooks = {} } },
+            scenes = { { name = "s", world = {}, budget = {} } },
+            default_scene = "s", planner = { max_expand = 500 }, layout = {},
+        }
+        self:check_true("cmp config loaded", ok2)
+
+        -- 裸值兼容：wood = 2 等价于 >= 2
+        local cond = import("goap/condition.lua")
+        self:check_true("bare number keeps >= semantics", cond.matches(3, 2))
+        self:check_true("bare number below need", not cond.matches(1, 2))
+
+        -- 各比较符的匹配语义
+        self:check_true("op >= pass",  cond.matches(10, { op = ">=", value = 10 }))
+        self:check_true("op > pass",   cond.matches(11, { op = ">",  value = 10 }))
+        self:check_true("op > reject", not cond.matches(10, { op = ">", value = 10 }))
+        self:check_true("op < pass",   cond.matches(9,  { op = "<",  value = 10 }))
+        self:check_true("op <= pass",  cond.matches(10, { op = "<=", value = 10 }))
+        self:check_true("op ~= pass",  cond.matches(11, { op = "~=", value = 10 }))
+        self:check_true("op ~= reject", not cond.matches(10, { op = "~=", value = 10 }))
+        self:check_true("op = bool pass", cond.matches(true, { op = "=", value = true }))
+        self:check_true("op ~= bool pass", cond.matches(false, { op = "~=", value = true }))
+
+        -- 规划：>= 能反推（chop 累加），<= 不能
+        local r1 = goap_mgr:run("g", { scene = "s" })
+        self:check_true("plan with >= works", r1.ok, r1.ok and true or r1.error)
+
+        goap_mgr:load {
+            schema = 1, name = "cmp2", group = "test",
+            facts = { wood = { type = "number", init = 5 }, ok = { type = "bool", init = false } },
+            actions = {
+                { name = "chop", cost = 1, preconditions = {}, effects = {},
+                  produce = { wood = 3 }, input = {}, consume = {}, hooks = {} },
+                { name = "build", cost = 1,
+                  preconditions = { wood = { op = "<=", value = 10 } },
+                  effects = { ok = true }, produce = {}, input = {}, consume = {}, hooks = {} },
+            },
+            goals = { { name = "g", priority = 1, enabled = true,
+                        desired = { ok = { op = "=", value = true } },
+                        budget = {}, min_runtime = 0, hooks = {} } },
+            scenes = { { name = "s", world = {}, budget = {} } },
+            default_scene = "s", planner = { max_expand = 500 }, layout = {},
+        }
+        local r2 = goap_mgr:run("g", { scene = "s" })
+        self:check_true("plan with <= cannot reverse", not r2.ok)
+    end
 end
 
 return GoapTest

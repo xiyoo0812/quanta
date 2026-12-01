@@ -148,8 +148,13 @@ function Planner:_reverse_apply(needs, action)
 
     for k, amount in pairs(produce) do
         local need = new_needs[k]
-        if type(need) == "number" and need > 0 and amount > 0 then
-            local n = math.ceil(need / amount)
+        local nd = need ~= nil and condition.need_of(need) or nil
+        if nd and nd.kind == "min" and nd.value > 0 and amount > 0 then
+            local n = math.ceil(nd.value / amount)
+            times = times and math.max(times, n) or n
+            contributed[k] = true
+        elseif nd and nd.kind == "exact" and amount > 0 then
+            local n = math.ceil(nd.value / amount)
             times = times and math.max(times, n) or n
             contributed[k] = true
         end
@@ -158,12 +163,19 @@ function Planner:_reverse_apply(needs, action)
     for k, v in pairs(effects) do
         local need = new_needs[k]
         if need ~= nil then
+            local nd = condition.need_of(need)
             if v == util.DEL then
-                if need ~= util.DEL then return nil end
-            elseif type(need) == "number" then
-                return nil
-            elseif need ~= v then
-                return nil
+                -- 效果是删除：需求必须是「缺失」才可能被满足
+                if nd.kind ~= "del" then return nil end
+            elseif nd.kind == "del" then
+                return nil                      -- 需求是缺失，但效果是赋值，不可能
+            elseif nd.kind == "opaque" then
+                return nil                      -- >/</<=/~= 无法反向规划
+            elseif nd.kind == "exact" then
+                if nd.value ~= v then return nil end
+            elseif nd.kind == "min" then
+                -- 效果把值设为 v，若 v 不满足下限就不可能（除非其它动作产出）
+                if type(v) == "number" and v < nd.value then return nil end
             end
             times = times and math.max(times, 1) or 1
             contributed[k] = true
@@ -172,12 +184,15 @@ function Planner:_reverse_apply(needs, action)
 
     if not times then return nil end
 
-    -- 扣掉已满足的需求
+    -- 扣掉已满足的需求（produce 累加）
     for k, amount in pairs(produce) do
         local need = new_needs[k]
-        if type(need) == "number" then
-            local left = need - amount * times
-            if left <= 0 then new_needs[k] = nil else new_needs[k] = left end
+        if need ~= nil then
+            local nd = condition.need_of(need)
+            if nd.kind == "min" or nd.kind == "exact" then
+                local left = nd.value - amount * times
+                if left <= 0 then new_needs[k] = nil else new_needs[k] = left end
+            end
         end
     end
     for k in pairs(contributed) do
@@ -186,10 +201,26 @@ function Planner:_reverse_apply(needs, action)
 
     -- 前件与物品消耗按次数放大，加入新的需求集
     for k, v in pairs(condition.facts(action.preconditions)) do
-        if type(v) == "number" then
-            new_needs[k] = (new_needs[k] or 0) + v * times
+        local nd = condition.need_of(v)
+        if nd.kind == "min" then
+            -- 数值下限：按执行次数放大需求
+            new_needs[k] = (new_needs[k] or 0) + nd.value * times
+        elseif nd.kind == "exact" then
+            if type(nd.value) == "number" then
+                new_needs[k] = (new_needs[k] or 0) + nd.value * times
+            else
+                -- 非数字（bool/string）：精确值，不参与算术
+                if new_needs[k] ~= nil and new_needs[k] ~= nd.value then return nil end
+                new_needs[k] = nd.value
+            end
+        elseif nd.kind == "del" then
+            if new_needs[k] ~= nil then return nil end
+            new_needs[k] = util.DEL
         else
-            if new_needs[k] ~= nil and new_needs[k] ~= v then return nil end
+            -- opaque（>/</<=/~=）：保留原始条件，交给最终 satisfied 校验
+            if new_needs[k] ~= nil and condition.normalize(new_needs[k]).op ~= condition.normalize(v).op then
+                return nil
+            end
             new_needs[k] = v
         end
     end
