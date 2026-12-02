@@ -1,6 +1,8 @@
 -- timer_test.lua
 local sformat       = string.format
 
+local TIMER_POLL_MS = 50
+
 local timer_mgr     = quanta.get("timer_mgr")
 local thread_mgr    = quanta.get("thread_mgr")
 
@@ -48,7 +50,7 @@ function TimerTest:run()
     end, "tag-once")
     self:report("once returns id", type(once_id) == "number" and once_id > 0, once_id, ">0")
     if timer_mgr.timers[once_id] then timer_mgr.timers[once_id].tag = "TimerTest" end
-    thread_mgr:sleep(500)
+    self:wait_until(function() return once_fired >= 1 end, nil, TIMER_POLL_MS)
     self:report("once fired once", once_fired == 1, once_fired, 1)
     self:report("once arg passed", once_arg == "tag-once", once_arg, "tag-once")
     self:report("once escape_ms number", type(once_escape) == "number", once_escape, "number")
@@ -62,7 +64,7 @@ function TimerTest:run()
     end)
     self:report("loop returns id", type(loop_id) == "number" and loop_id > 0, loop_id, ">0")
     if timer_mgr.timers[loop_id] then timer_mgr.timers[loop_id].tag = "TimerTest" end
-    thread_mgr:sleep(500)
+    self:wait_until(function() return loop_count >= 2 end, nil, TIMER_POLL_MS)
     self:report("loop fired multiple", loop_count >= 2, loop_count, ">=2")
     local before_stop = loop_count
     timer_mgr:unregister(loop_id)
@@ -78,7 +80,7 @@ function TimerTest:run()
     end)
     self:report("register returns id", type(reg_id) == "number" and reg_id > 0, reg_id, ">0")
     if timer_mgr.timers[reg_id] then timer_mgr.timers[reg_id].tag = "TimerTest" end
-    thread_mgr:sleep(600)
+    self:wait_until(function() return reg_count >= 3 end, nil, TIMER_POLL_MS)
     self:report("register fired 3 times", reg_count == 3, reg_count, 3)
 
     ------------------------------------------------------------------
@@ -92,7 +94,7 @@ function TimerTest:run()
     end, "T-once")
     self:report("Timer.once sets timer_id", type(tobj.timer_id) == "number" and tobj.timer_id > 0, tobj.timer_id, ">0")
     if timer_mgr.timers[tobj.timer_id] then timer_mgr.timers[tobj.timer_id].tag = "TimerTest" end
-    thread_mgr:sleep(500)
+    self:wait_until(function() return t_fired >= 1 end, nil, TIMER_POLL_MS)
     self:report("Timer.once fired", t_fired == 1 and t_arg == "T-once", sformat("{}/{}", t_fired, t_arg), "1/T-once")
 
     local lobj = Timer()
@@ -100,7 +102,7 @@ function TimerTest:run()
     lobj:loop(200, function() l_count = l_count + 1 end)
     if timer_mgr.timers[lobj.timer_id] then timer_mgr.timers[lobj.timer_id].tag = "TimerTest" end
     lobj:change_period(60)
-    thread_mgr:sleep(400)
+    self:wait_until(function() return l_count >= 2 end, nil, TIMER_POLL_MS)
     self:report("Timer.change_period faster", l_count >= 2, l_count, ">=2")
     lobj:unregister()
     local stopped_at = l_count

@@ -6,10 +6,6 @@ local event_mgr     = quanta.get("event_mgr")
 local thread_mgr    = quanta.get("thread_mgr")
 local discover      = quanta.get("discover")
 
---等待被调用的最长时间(毫秒), 需覆盖对端 rpc 用例的就绪等待+若干轮调用
-local WAIT_MS       = quanta.enum("PeriodTime", "SECOND_10_MS")
-local POLL_MS       = quanta.enum("PeriodTime", "SLOW_MS")
-
 --预期至少收到的调用次数(对端会发: 普通 call、大包 call、send notice)
 local EXPECT_ECHO   = 1
 local EXPECT_NOTICE = 1
@@ -44,21 +40,6 @@ function AssistRpc:on_service_ready(quanta_id, service_name, info)
     self.readys[service_name] = self.readys[service_name] or {}
     self.readys[service_name][quanta_id] = info
     log_info("[assist][on_service_ready] service={} id={}", service_name, quanta_id)
-end
-
-------------------------------------------------------------------
--- 工具
-------------------------------------------------------------------
-
-function AssistRpc:wait_until(func, timeout_ms)
-    local deadline = quanta.clock_ms + (timeout_ms or WAIT_MS)
-    while quanta.clock_ms < deadline do
-        if func() then
-            return true
-        end
-        thread_mgr:sleep(POLL_MS)
-    end
-    return false
 end
 
 function AssistRpc:run()

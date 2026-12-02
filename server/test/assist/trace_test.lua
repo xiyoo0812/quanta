@@ -6,9 +6,8 @@ local event_mgr     = quanta.get("event_mgr")
 local thread_mgr    = quanta.get("thread_mgr")
 local discover      = quanta.get("discover")
 
---等待被调用的最长时间(毫秒)
-local WAIT_MS       = 30000
-local POLL_MS       = 100
+--等待被调用的最长时间(毫秒): 需覆盖对端就绪+跨进程调用, 比基类默认 10s 更长
+local TRACE_WAIT_MS = 30000
 
 local EXPECT_REMOTE = 1
 
@@ -43,21 +42,6 @@ function AssistTrace:on_service_ready(quanta_id, service_name, info)
     self.readys[service_name][quanta_id] = info
 end
 
-------------------------------------------------------------------
--- 工具
-------------------------------------------------------------------
-
-function AssistTrace:wait_until(func, timeout_ms)
-    local deadline = quanta.clock_ms + (timeout_ms or WAIT_MS)
-    while quanta.clock_ms < deadline do
-        if func() then
-            return true
-        end
-        thread_mgr:sleep(POLL_MS)
-    end
-    return false
-end
-
 function AssistTrace:run()
     self.remote_count = 0
     self.readys = {}
@@ -79,14 +63,14 @@ function AssistTrace:run()
     local self_ready = self:wait_until(function()
         local list = self.readys["test"]
         return list ~= nil and list[quanta.id] ~= nil
-    end)
+    end, TRACE_WAIT_MS)
     self:report("assist self registered", self_ready, self.readys["test"] and self.readys["test"][quanta.id],
         "self node info")
 
     --常驻等待发起端调用
     local called = self:wait_until(function()
         return self.remote_count >= EXPECT_REMOTE
-    end)
+    end, TRACE_WAIT_MS)
     self:report("assist served trace rpc", self.remote_count >= EXPECT_REMOTE, self.remote_count, EXPECT_REMOTE)
     if not called then
         log_info("[assist][trace] 等待超时: 未收到发起端的跨进程调用(对端可能未启动)")

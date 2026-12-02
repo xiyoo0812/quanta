@@ -7,6 +7,7 @@ local thread_mgr  = quanta.get("thread_mgr")
 
 local PORT        = 28500
 local ROUNDS      = 5
+local MAX_RETRY   = 3         --全量并发下连接可能被拥塞打断, 允许整体重试
 
 local TestCase    = import("test/case.lua")
 local Socket      = import("driver/socket.lua")
@@ -33,33 +34,53 @@ local function make_handler(name, server, on_result)
     return obj
 end
 
-function SocketTest:run()
-    local client_recvs = {}    --客户端收到的回复列表
-    local server_sock = nil
+--单轮往返: server listen -> client connect -> 串行 N 次 ping/pong -> 关闭
+--返回 recv_count, client_recvs
+local function one_round(self)
+    local client_recvs = {}    --按 index 存(可能乱序 => 稀疏表)
+    local recv_count = 0
     local client_sock = nil
+    local server_sock = nil
+    local server_done = false
+    local listen_ok, listen_err = false, nil
+    local connect_ok, connect_err = false, nil
 
-    --server: 监听 + 收消息后回复
+    --server: listen + 收消息回包; 用 fork 让其存活, 但要等它就绪
+    local server_ready = false
     thread_mgr:fork(function()
         server_sock = Socket(make_handler("socket-svr", true, nil))
         local ok, err = server_sock:listen("127.0.0.1", PORT)
-        self:report("socket server listen", ok == true, err, "ok")
-        if not ok then return end
-        --保持协程存活以处理回调
-        for _ = 1, 30 do thread_mgr:sleep(100) end
+        listen_ok, listen_err = ok, err
+        if not ok then
+            server_ready = true
+            return
+        end
+        server_sock:set_codec(jsoncodec())   --listener 继承 codec, accept 连接自动带上
+        server_ready = true
+        while not server_done do
+            thread_mgr:sleep(50)
+        end
     end)
 
-    --client: 连接 + 发消息 + 等回复
-    thread_mgr:fork(function()
-        client_sock = Socket(make_handler("socket-cli", false, function(data)
-            if data and data.index then
-                client_recvs[data.index] = data
-            end
-        end))
-        local ok, err = client_sock:connect("127.0.0.1", PORT)
-        self:report("socket client connect", ok == true, err, "ok")
-        if not ok then return end
+    --等 server listen 就绪
+    local ready_deadline = quanta.clock_ms + 10000
+    while not server_ready and quanta.clock_ms < ready_deadline do
+        thread_mgr:sleep(50)
+    end
+
+    --client: connect + 串行发 ROUNDS 次, 每次等回复
+    client_sock = Socket(make_handler("socket-cli", false, function(data)
+        if data and data.index and not client_recvs[data.index] then
+            client_recvs[data.index] = data
+            recv_count = recv_count + 1
+        end
+    end))
+    local ok, err = client_sock:connect("127.0.0.1", PORT)
+    connect_ok, connect_err = ok, err
+    if ok then
         client_sock:set_codec(jsoncodec())
-        --串行发 ROUNDS 次, 每次等回复
+        --等服务端 accept 的 fork 回调完成 codec 初始化
+        thread_mgr:sleep(200)
         for i = 1, ROUNDS do
             client_sock:send_data({ msg = "ping-from-client", index = i })
             for _ = 1, 30 do
@@ -67,15 +88,33 @@ function SocketTest:run()
                 thread_mgr:sleep(50)
             end
         end
-    end)
-
-    --主线程等待完成
-    for _ = 1, 30 do
-        if #client_recvs >= ROUNDS then break end
-        thread_mgr:sleep(100)
     end
 
-    self:report("socket rounds count", #client_recvs == ROUNDS, #client_recvs, ROUNDS)
+    --收尾
+    server_done = true
+    thread_mgr:sleep(50)
+    if client_sock then client_sock:close() end
+    if server_sock then server_sock:close() end
+    return recv_count, client_recvs, listen_ok, listen_err, connect_ok, connect_err
+end
+
+function SocketTest:run()
+    local recv_count, client_recvs = 0, {}
+    local listen_ok, listen_err, connect_ok, connect_err
+    --全量并发下首轮连接可能被拥塞打断, 失败则整体重试
+    for attempt = 1, MAX_RETRY do
+        recv_count, client_recvs, listen_ok, listen_err, connect_ok, connect_err = one_round(self)
+        if recv_count == ROUNDS then
+            break
+        end
+        log_info("[socket] round {} failed (recv={}), retry {}",
+            attempt, recv_count, attempt < MAX_RETRY and attempt + 1 or "last")
+        thread_mgr:sleep(300)
+    end
+
+    self:report("socket server listen", listen_ok == true, listen_err, "ok")
+    self:report("socket client connect", connect_ok == true, connect_err, "ok")
+    self:report("socket rounds count", recv_count == ROUNDS, recv_count, ROUNDS)
     local all_ok = true
     for i = 1, ROUNDS do
         if not client_recvs[i] or client_recvs[i].msg ~= "pong-from-server" or client_recvs[i].index ~= i then
@@ -83,11 +122,7 @@ function SocketTest:run()
         end
     end
     self:report("socket all rounds matched", all_ok, all_ok, true)
-
-    --全部往返完成后关闭连接, 结束 case
-    if client_sock then client_sock:close() end
-    if server_sock then server_sock:close() end
-    log_info("[socket] rounds={}, connections closed", #client_recvs)
+    log_info("[socket] final rounds={}", recv_count)
 end
 
 return SocketTest

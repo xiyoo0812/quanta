@@ -11,10 +11,6 @@ local discover      = quanta.get("discover")
 --服务id(见 server/config/service_cfg.lua)
 local SERVICE_TEST  = 31
 
---等待异步回调的超时(毫秒)
-local WAIT_MS       = 10000
-local POLL_MS       = 100
-
 local TestCase      = import("test/case.lua")
 local TraceTest     = class(TestCase)
 
@@ -32,21 +28,6 @@ end
 function TraceTest:on_service_ready(quanta_id, service_name, info)
     self.readys[service_name] = self.readys[service_name] or {}
     self.readys[service_name][quanta_id] = info
-end
-
-------------------------------------------------------------------
--- 工具
-------------------------------------------------------------------
-
-function TraceTest:wait_until(func, timeout_ms)
-    local deadline = quanta.clock_ms + (timeout_ms or WAIT_MS)
-    while quanta.clock_ms < deadline do
-        if func() then
-            return true
-        end
-        thread_mgr:sleep(POLL_MS)
-    end
-    return false
 end
 
 --对端 test 进程 id(index=1 的对端是 2)
@@ -152,7 +133,17 @@ function TraceTest:run()
 
     --对端在 handler 里直接 traceing, 会挂在发起端 chain 下(自动 resume_trace + bind)
     --返回对端看到的 (trace_id, parent_span_id), 用于校验链路贯通
-    local ok_c, r_trace, r_span = router_mgr:call_target(peer_id, "rpc_trace_remote", "cross_payload")
+    local ok_c, r_trace, r_span
+    local cross_deadline = quanta.clock_ms + 10000
+    while quanta.clock_ms < cross_deadline do
+        ok_c, r_trace, r_span = router_mgr:call_target(peer_id, "rpc_trace_remote", "cross_payload")
+        if ok_c == true then break end
+        if tostring(r_trace):find("not connected") then
+            thread_mgr:sleep(100)
+        else
+            break
+        end
+    end
     self:report("cross rpc ok", ok_c == true, ok_c, true)
     --对端 trace_id 必须与发起端一致(同一条链路)
     self:report("cross rpc trace matched", ok_c == true and r_trace == trace_id,
