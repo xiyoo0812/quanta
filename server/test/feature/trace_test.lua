@@ -2,14 +2,14 @@
 
 local log_info      = logger.info
 local log_debug     = logger.debug
+local name2sid      = service.name2sid
 
 local event_mgr     = quanta.get("event_mgr")
 local thread_mgr    = quanta.get("thread_mgr")
 local router_mgr    = quanta.get("router_mgr")
 local discover      = quanta.get("discover")
 
---服务id(见 server/config/service_cfg.lua)
-local SERVICE_TEST  = 31
+local SERVICE_TEST  = name2sid("test")
 
 local TestCase      = import("test/case.lua")
 local TraceTest     = class(TestCase)

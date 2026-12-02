@@ -1,8 +1,6 @@
 -- tls_test.lua
 local tls       = require("luatls")
 
-local hex       = codec.hex_encode
-
 --测试用 RSA 密钥对(base64 DER)
 local PEM_PUB   = [[
 MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8iJ4Qgsxxn17YuV+MJYhjovE9

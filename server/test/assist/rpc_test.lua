@@ -2,9 +2,8 @@
 
 local log_info      = logger.info
 
-local event_mgr     = quanta.get("event_mgr")
-local thread_mgr    = quanta.get("thread_mgr")
 local discover      = quanta.get("discover")
+local event_mgr     = quanta.get("event_mgr")
 
 --预期至少收到的调用次数(对端会发: 普通 call、大包 call、send notice)
 local EXPECT_ECHO   = 1

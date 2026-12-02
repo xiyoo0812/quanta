@@ -2,9 +2,8 @@
 
 local log_info      = logger.info
 
-local event_mgr     = quanta.get("event_mgr")
-local thread_mgr    = quanta.get("thread_mgr")
 local discover      = quanta.get("discover")
+local event_mgr     = quanta.get("event_mgr")
 
 --等待被调用的最长时间(毫秒): 需覆盖对端就绪+跨进程调用, 比基类默认 10s 更长
 local TRACE_WAIT_MS = 30000

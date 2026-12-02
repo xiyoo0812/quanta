@@ -6,10 +6,9 @@ local sformat       = string.format
 local name2sid      = service.name2sid
 local make_sid      = service.make_sid
 
-local event_mgr     = quanta.get("event_mgr")
-local thread_mgr    = quanta.get("thread_mgr")
-local router_mgr    = quanta.get("router_mgr")
 local discover      = quanta.get("discover")
+local event_mgr     = quanta.get("event_mgr")
+local router_mgr    = quanta.get("router_mgr")
 
 local SERV_TEST     = name2sid("test")
 

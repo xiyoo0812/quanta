@@ -39,11 +39,9 @@ end
 local function one_round(self)
     local client_recvs = {}    --按 index 存(可能乱序 => 稀疏表)
     local recv_count = 0
-    local client_sock = nil
     local server_sock = nil
     local server_done = false
     local listen_ok, listen_err = false, nil
-    local connect_ok, connect_err = false, nil
 
     --server: listen + 收消息回包; 用 fork 让其存活, 但要等它就绪
     local server_ready = false
@@ -69,14 +67,14 @@ local function one_round(self)
     end
 
     --client: connect + 串行发 ROUNDS 次, 每次等回复
-    client_sock = Socket(make_handler("socket-cli", false, function(data)
+    local client_sock = Socket(make_handler("socket-cli", false, function(data)
         if data and data.index and not client_recvs[data.index] then
             client_recvs[data.index] = data
             recv_count = recv_count + 1
         end
     end))
     local ok, err = client_sock:connect("127.0.0.1", PORT)
-    connect_ok, connect_err = ok, err
+    local connect_ok, connect_err = ok, err
     if ok then
         client_sock:set_codec(jsoncodec())
         --等服务端 accept 的 fork 回调完成 codec 初始化
