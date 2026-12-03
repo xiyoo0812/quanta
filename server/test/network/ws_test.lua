@@ -34,7 +34,9 @@ function WsTest:on_socket_recv(session, msg)
     if idx then self.ws_recvs[idx] = msg end
 end
 
-function WsTest:on_client_error(session, token, err)
+--WSClient:on_socket_error 直接调 host:on_socket_error(不走 event_mgr),
+--所以 host(WsTest) 必须有同名方法; 原来只定义了 on_client_error 导致回调报 nil
+function WsTest:on_socket_error(session, token, err)
     log_info("[ws] client error: {}, {}", token, err)
 end
 
@@ -49,13 +51,21 @@ function WsTest:run()
     self:report("ws server listen", ok ~= false, err, "ok")
     if ok == false then return end
 
-    --客户端(用同一个 self 作为 host, 但事件名与服务端不同)
+    --客户端(用同一个 self 作为 host); 错误回调由 WSClient 直接调 self:on_socket_error
     event_mgr:listen_event(self, "on_socket_recv")
-    event_mgr:listen_event(self, "on_socket_error", "on_client_error")
     self.ws_client = WSClient(self)
 
-    --case:execute 已运行在 thread_mgr:fork 协程中, connect 内部用 yield, 可直接调用
-    local cok, cerr = self.ws_client:connect(sformat("127.0.0.1:%d", PORT))
+    --case:execute 已运行在 thread_mgr:fork 协程中, connect 内部用 yield, 可直接调用。
+    --全量并发下握手可能超时(事件循环拥塞), 失败则重建客户端重试
+    local cok, cerr
+    for attempt = 1, 3 do
+        cok, cerr = self.ws_client:connect(sformat("127.0.0.1:%d", PORT))
+        if cok == true then break end
+        log_info("[ws] connect attempt {} failed: {}, retry", attempt, cerr)
+        self.ws_client:close()
+        self.ws_client = WSClient(self)
+        thread_mgr:sleep(300)
+    end
     self:report("ws connect", cok == true, cerr, true)
     if cok ~= true then return end
 
