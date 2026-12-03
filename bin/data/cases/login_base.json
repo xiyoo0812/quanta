@@ -60,11 +60,45 @@
         "user_id": {
           "type": "attr",
           "value": "user_id"
+        },
+        "global": {
+          "type": "lua",
+          "value": "res.global == true"
+        },
+        "region": {
+          "type": "lua",
+          "value": "res.players[1] and res.players[1].region or 0"
         }
       },
       "before": "robot.players = {}",
       "exec": false,
       "name": "账号登陆",
+      "next": 20
+    },
+    "20": {
+      "type": "COND",
+      "cond": "vars.global == true",
+      "name": "是否全球同服",
+      "result": {
+        "success": 3,
+        "failed": 21
+      }
+    },
+    "21": {
+      "type": "REQ",
+      "cmd_id": "NID_LOGIN_SERVER_SELECT_REQ",
+      "inputs": {
+        "user_id": {
+          "type": "attr",
+          "value": "user_id"
+        },
+        "region": {
+          "type": "lua",
+          "value": "vars.region > 0 and vars.region or 1"
+        }
+      },
+      "outputs": {},
+      "name": "选择区服",
       "next": 3
     },
     "3": {
@@ -207,6 +241,14 @@
     "1": {
       "x": 68,
       "y": 61
+    },
+    "20": {
+      "x": 330,
+      "y": 130
+    },
+    "21": {
+      "x": 540,
+      "y": 130
     },
     "2": {
       "x": 328,

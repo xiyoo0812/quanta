@@ -16,6 +16,15 @@ message pla_info
     string name                 = 2;        // 角色名字
     uint32 gender               = 3;        // 角色性别
     facade facade               = 4;        // 模型
+    uint32 region               = 5;        // 角色所属区服
+}
+
+//区服信息
+message serv_info
+{
+    uint32 region               = 1;        // 区服id
+    string name                 = 2;        // 区服名称
+    uint32 status               = 3;        // server_status
 }
 
 //平台定义
@@ -23,6 +32,14 @@ enum platform_type
 {
     PLATFORM_GUEST              = 0;        //游客
     PLATFORM_PASSWORD           = 1;        //PASSWORD
+}
+
+//区服状态
+enum server_status
+{
+    SERVER_STATUS_NORMAL        = 0;        //正常
+    SERVER_STATUS_UPHOLD        = 1;        //维护
+    SERVER_STATUS_FULL          = 2;        //满员(预留)
 }
 
 //NID_LOGIN_ACCOUNT_LOGIN_REQ
@@ -39,7 +56,22 @@ message login_account_login_res
 {
     uint32 error_code           = 1;        // 错误码
     uint64 user_id              = 2;        // 第三方账号openid
-    repeated pla_info players   = 3;        // 账号角色列表
+    bool global                 = 4;        // 是否全球同服
+    repeated pla_info players   = 3;        // 账号所有角色列表
+    repeated serv_info servers  = 6;        // 所有区服信息
+}
+
+//NID_LOGIN_SERVER_SELECT_REQ
+message login_server_select_req
+{
+    uint64 user_id              = 1;        // 账号id, 0表示不校验
+    uint32 region               = 2;        // 选择的区服, 0表示账号当前区服
+}
+
+//NID_LOGIN_SERVER_SELECT_RES
+message login_server_select_res
+{
+    uint32 error_code           = 1;        // 错误码
 }
 
 //NID_LOGIN_ACCOUNT_RELOAD_REQ
@@ -55,7 +87,10 @@ message login_account_reload_res
 {
     uint32 error_code           = 1;        // 错误码
     uint64 user_id              = 2;        // 角色账号ID
-    repeated pla_info players   = 3;        // 账号角色列表
+    bool global                 = 4;        // 是否全球同服
+    uint32 region               = 5;        // 账号当前区服
+    repeated pla_info players   = 3;        // 账号所有角色列表
+    repeated serv_info servers  = 6;        // 所有区服信息
 }
 
 //NID_LOGIN_RANDOM_NAME_REQ

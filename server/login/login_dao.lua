@@ -39,7 +39,7 @@ function LoginDao:check_name_exist(name)
     return (udata ~= nil)
 end
 
-function LoginDao:create_player(open_id, player_id, data)
+function LoginDao:create_player(open_id, player_id, data, region)
     local pdata = {
         nick = data.name,
         open_id = open_id,
@@ -47,6 +47,7 @@ function LoginDao:create_player(open_id, player_id, data)
         facade = data.facade,
         player_id = player_id,
         user_id = data.user_id,
+        region = region,
         create_time = quanta.now
     }
     local ok, code, udata = mongo_proxy:insert({ "player", pdata })
