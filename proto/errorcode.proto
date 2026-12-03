@@ -24,7 +24,6 @@ enum ErrorCode
     LOGIN_PLAYER_NUM_LIMIT  = 1008;     //角色数量超过上限
     LOGIN_PLAYER_NAME_EXIST = 1009;     //角色名字重复
     LOGIN_REGION_INVALID    = 1010;     //区服不存在或维护
-    LOGIN_REGION_NOT_MATCH  = 1011;     //角色所属区服与选择不一致
     LOGIN_PLAYER_IS_INLINE  = 1020;     //角色已经登陆
     LOGIN_PLAYER_IS_OFFLINE = 1021;     //角色未登陆
     LOGIN_PLAYER_TOKEN_ERR  = 1022;     //TOKEN验证失败

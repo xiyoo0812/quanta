@@ -16,7 +16,6 @@ quanta.startup(function()
     --加载登陆管理
     import("store/store_mgr.lua")
     import("login/login_dao.lua")
-    import("login/region_mgr.lua")
     import("login/login_mgr.lua")
     import("login/login_servlet.lua")
     -- 协议过滤器

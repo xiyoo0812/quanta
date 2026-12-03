@@ -41,13 +41,13 @@ end
 
 function LoginDao:create_player(open_id, player_id, data, region)
     local pdata = {
+        region = region,
         nick = data.name,
         open_id = open_id,
         gender = data.gender,
         facade = data.facade,
         player_id = player_id,
         user_id = data.user_id,
-        region = region,
         create_time = quanta.now
     }
     local ok, code, udata = mongo_proxy:insert({ "player", pdata })

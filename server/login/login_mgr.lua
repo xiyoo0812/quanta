@@ -1,16 +1,25 @@
 --login_mgr.lua
 local trandom       = qtable.random
+local log_warn      = logger.warn
 local log_debug     = logger.debug
 
 local discover      = quanta.get("discover")
 local event_mgr     = quanta.get("event_mgr")
+local config_mgr    = quanta.get("config_mgr")
+local update_mgr    = quanta.get("update_mgr")
+local thread_mgr    = quanta.get("thread_mgr")
 local protobuf_mgr  = quanta.get("protobuf_mgr")
+
+local http_client   = quanta.http_client()
 
 local Deque         = import("container/deque.lua")
 
 local LoginMgr = singleton()
 local prop = property(LoginMgr)
+prop:reader("regions", {})
 prop:reader("services", {})
+prop:reader("global", true)         -- 是否全球同服(QUANTA_GLOBAL)
+prop:reader("admin_url", nil)       -- 管理后台区服列表地址
 
 function LoginMgr:__init()
     -- 网络事件监听
@@ -18,6 +27,40 @@ function LoginMgr:__init()
     event_mgr:listen_event(self, "on_socket_accept")
     -- cs协议监听
     protobuf_mgr:register(self, "NID_HEARTBEAT_REQ", "on_heartbeat_req")
+    -- 读取环境变量
+    self.global = environ.status("QUANTA_GLOBAL")
+    if not self.global then
+        -- 加载配置
+        self:load_regions()
+        -- 注册每分钟事件
+        update_mgr:attach_minute(self)
+        -- 读取管理后台地址
+        self.admin_url = environ.get("QUANTA_ADMIN_URL")
+    end
+end
+
+function LoginMgr:load_regions()
+    local conf_tab = config_mgr:init_table("region", "id")
+    for _, conf in conf_tab:iterator() do
+        if conf.enable then
+            self.regions[conf.id] = conf
+        end
+    end
+end
+
+function LoginMgr:pack_servers(response)
+    response.global = self.global
+    if self.global then
+        response.servers = self.regions
+    end
+end
+
+function LoginMgr:resolve_region(region)
+    return self.regions[region]
+end
+
+function LoginMgr:on_minute()
+    thread_mgr:fork(self.pull_regions, nil, self)
 end
 
 --观察服务
@@ -87,6 +130,20 @@ function LoginMgr:on_socket_error(session, token, err)
     end
 end
 
+function LoginMgr:pull_regions()
+    local admin_url = self.admin_url
+    if admin_url then
+        local ok, status, body = http_client:call_get(admin_url, nil, { ["Accept"] = "application/json" })
+        if not ok or not status or status >= 300 then
+            log_warn("[LoginMgr][pull_regions] call admin failed: {}-{}", status, body)
+            return
+        end
+        self.regions = {}
+        for _, region in ipairs(body) do
+            self.regions[region.id] = region
+        end
+    end
+end
 quanta.login_mgr = LoginMgr()
 
 return LoginMgr
