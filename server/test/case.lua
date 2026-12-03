@@ -66,6 +66,20 @@ function TestCase:check_true(name, value, err)
     return self:report(name, value and true or false, value, err)
 end
 
+--轮询等待条件成立
+function TestCase:wait_until(func, timeout_ms, poll_ms)
+    local deadline = quanta.clock_ms + (timeout_ms or 10000)
+    local interval = poll_ms or 100
+    local thread_mgr = quanta.get("thread_mgr")
+    while quanta.clock_ms < deadline do
+        if func() then
+            return true
+        end
+        thread_mgr:sleep(interval)
+    end
+    return false
+end
+
 --临时目录工具: 子类只需定义 self.temp_dir(在 bin/temp 下的子目录名),
 --基类统一负责拼绝对路径、建目录、清理, 避免每个用例重复实现
 --返回用例的临时根目录(绝对路径, bin/temp/<temp_dir>)

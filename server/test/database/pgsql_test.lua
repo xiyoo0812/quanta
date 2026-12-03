@@ -38,7 +38,17 @@ function PgsqlTest:setup()
     quanta.setenv("QUANTA_PGSQL_URL", self.addr)
     import("db/pgsql_mgr.lua")
     pgsql_mgr = quanta.get("pgsql_mgr")
-    thread_mgr:sleep(2000)      --等驱动建库并建池就绪
+    --轮询等待驱动建库并建池就绪(并发套件中固定 sleep 不可靠, 事件循环可能被其他用例占用)
+    local deadline = quanta.clock_ms + 15000
+    while quanta.clock_ms < deadline do
+        local db = pgsql_mgr.pgsql_db
+        --用 executer 判就绪: init_database 的临时连接会短暂进 alives 后清空,
+        --只有正式池 check_alive 成功后 set_executer 才可靠
+        if db and db.executer then
+            return
+        end
+        thread_mgr:sleep(100)
+    end
 end
 
 function PgsqlTest:on_cleanup()
