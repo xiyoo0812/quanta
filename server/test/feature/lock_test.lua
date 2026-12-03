@@ -32,11 +32,12 @@ function LockTest:run()
         end)
     end
 
-    --等待所有协程完成(每个 5ms 且串行, 20 个约需 100ms+; 留足余量)
-    --分多段等待, 让调度器充分 drain 锁队列
-    for _ = 1, 5 do
-        thread_mgr:sleep(200)
+    local deadline = quanta.clock_ms + 10000
+    while entered < task_count and quanta.clock_ms < deadline do
+        thread_mgr:sleep(50)
     end
+    --最后一个任务进入后, 再等它走完 5ms 临界区并释放锁
+    thread_mgr:sleep(200)
 
     self:report("all tasks entered", entered == task_count, entered, task_count)
     self:report("mutex max_active==1", max_active == 1, max_active, 1)

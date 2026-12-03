@@ -11,7 +11,14 @@ local EtcdTest      = class(TestCase)
 --准备: 建客户端并等待连接就绪(异常时由基类 teardown 兜底清理)
 function EtcdTest:setup()
     self.etcd = qetcd(self.addr or "http://127.0.0.1:2379")
-    thread_mgr:sleep(2000)
+    --轮询等待握手就绪(并发套件中固定 sleep 不可靠, 事件循环可能被其他用例占用)
+    local deadline = quanta.clock_ms + 15000
+    while quanta.clock_ms < deadline do
+        if self.etcd.socket and self.etcd.socket:is_ready() then
+            break
+        end
+        thread_mgr:sleep(100)
+    end
 end
 
 --清理: 无论测试成功/异常都执行, 保证 /test/ 数据不残留

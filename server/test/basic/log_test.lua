@@ -3,18 +3,33 @@
 local sformat       = string.format
 local log_dump      = logger.dump
 
+local thread_mgr    = quanta.get("thread_mgr")
+
 local LOOPS         = 200000   --常规场景迭代次数
 local LOOPS_HEAVY   = 50000    --table 序列化较重, 降低次数
+local BENCH_STEP    = 25000    --每跑这么多次让出一次事件循环, 避免同步长循环阻塞并发用例
 
 local TestCase      = import("test/case.lua")
 local LogTest       = class(TestCase)
 
+--分段基准: 每段单独计时并累加净值(不含让出等待), 段间 sleep(0) 让出事件循环,
+--避免在全量并行套件里长时间独占主线程, 拖垮其他用例的异步驱动/定时器
 local function bench(loops, func)
-    local t = timer.clock_ms()
-    for i = 1, loops do
-        func(i)
+    local total, i = 0, 1
+    while i <= loops do
+        local last = i + BENCH_STEP - 1
+        if last > loops then last = loops end
+        local t = timer.clock_ms()
+        for j = i, last do
+            func(j)
+        end
+        total = total + (timer.clock_ms() - t)
+        i = last + 1
+        if i <= loops then
+            thread_mgr:sleep(0)
+        end
     end
-    return timer.clock_ms() - t
+    return total
 end
 
 local function perf_ratio(a, b)

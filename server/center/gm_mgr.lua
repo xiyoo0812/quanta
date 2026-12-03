@@ -7,6 +7,7 @@ local log_err           = logger.err
 local log_debug         = logger.debug
 local sformat           = string.format
 local tunpack           = table.unpack
+local read_file         = quanta.read_file
 
 local cmdline           = quanta.get("cmdline")
 local event_mgr         = quanta.get("event_mgr")
@@ -119,7 +120,7 @@ end
 ----------------------------------------------------------------------
 --gm_page
 function GM_Mgr:on_gm_page(url, body, params)
-    local page = import("center/gm_page.lua")
+    local page = read_file("../console/console.html")
     return page, {["Access-Control-Allow-Origin"] = "*", ["X-Frame-Options"]= "ALLOW_FROM"}
 end
 

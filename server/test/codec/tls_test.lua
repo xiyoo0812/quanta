@@ -1,8 +1,6 @@
 -- tls_test.lua
 local tls       = require("luatls")
 
-local hex       = codec.hex_encode
-
 --测试用 RSA 密钥对(base64 DER)
 local PEM_PUB   = [[
 MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC8iJ4Qgsxxn17YuV+MJYhjovE9
@@ -38,8 +36,11 @@ function TlsTest:run()
     self:report("sha1 length", #tls.sha1(value) == 20, #tls.sha1(value), 20)
     self:report("sha256 length", #tls.sha256(value) == 32, #tls.sha256(value), 32)
     self:report("sha512 length", #tls.sha512(value) == 64, #tls.sha512(value), 64)
-    self:report("md5 hex", hex(tls.md5("123456")) == "e10adc3949ba59abbe56e057f20f883e",
-        hex(tls.md5("123456")), "e10adc3949ba59abbe56e057f20f883e")
+    --tls.md5 二进制返回值和 codec.hex_encode 都用复用静态 buffer, 连续调用会互相覆盖;
+    --用 md5(value, true) 直接取独立 hex 字符串, 避免 buffer 被后续调用改写
+    local md5hexstr = tls.md5("123456", true)
+    self:report("md5 hex", md5hexstr == "e10adc3949ba59abbe56e057f20f883e",
+        md5hexstr, "e10adc3949ba59abbe56e057f20f883e")
     --md5 第二参数 true 返回 hex 字符串
     local md5hex = tls.md5(value, true)
     self:report("md5 as hex string", type(md5hex) == "string" and #md5hex == 32, md5hex, "32 chars")
