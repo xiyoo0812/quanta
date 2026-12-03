@@ -7,6 +7,16 @@ local thread_mgr  = quanta.get("thread_mgr")
 local TestCase    = import("test/case.lua")
 local RedisTest   = class(TestCase)
 
+local TEST_KEYS = {
+    "rt:s1", "rt:cnt", "rt:h1", "rt:set1", "rt:z1", "rt:l1", "rt:hs1", "rt:json",
+    "rt:m1", "rt:m2", "rt:m3", "rt:se", "rt:ap", "rt:sx", "rt:ib", "rt:gs",
+    "rt:h2", "rt:l2", "rt:set2", "rt:set3", "rt:z2", "rt:type1", "rt:rn1", "rt:rn2",
+}
+
+local function cleanup_keys()
+    redis_mgr:execute("del", table.unpack(TEST_KEYS))
+end
+
 function RedisTest:setup()
     --先设 URL 再 import: 连接是在 import mgr(__init -> setup)时按环境变量创建的
     quanta.setenv("QUANTA_REDIS_URL", self.addr)
@@ -16,6 +26,7 @@ function RedisTest:setup()
     while quanta.clock_ms < deadline do
         local rdb = redis_mgr.redis_db
         if redis_mgr:available() and rdb and rdb.resp3 then
+            cleanup_keys()
             return
         end
         thread_mgr:sleep(100)
@@ -24,12 +35,7 @@ end
 
 --兜底清理: 各段内的 del 属测试流程(验证命令本身), 这里统一清残留 key, 不计入断言
 function RedisTest:on_cleanup()
-    local keys = {
-        "rt:s1", "rt:cnt", "rt:h1", "rt:set1", "rt:z1", "rt:l1", "rt:hs1", "rt:json",
-        "rt:m1", "rt:m2", "rt:m3", "rt:se", "rt:ap", "rt:sx", "rt:ib", "rt:gs",
-        "rt:h2", "rt:l2", "rt:set2", "rt:set3", "rt:z2", "rt:type1", "rt:rn1", "rt:rn2",
-    }
-    redis_mgr:execute("del", table.unpack(keys))
+    cleanup_keys()
 end
 
 function RedisTest:run()

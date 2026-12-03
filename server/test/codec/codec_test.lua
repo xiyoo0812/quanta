@@ -42,14 +42,17 @@ function CodecTest:run()
     local datae = luakit.decode(bufe, #bufe)
     self:report("luakit encode/decode", type(datae) == "table" and datae.a == 1 and datae.c.ab == 2,
         datae and datae.a, 1)
-    self:report("hex_encode", hex("AB") == "4142", hex("AB"), "4142")
+    --hex_encode 返回复用静态 buffer, 连续调用会互相覆盖; 只取一次结果
+    local hexab = hex("AB")
+    self:report("hex_encode", hexab == "4142", hexab, "4142")
 
     ------------------------------------------------------------------
     --4. bitset(合并自 bitset_test): 注意方法用点号调用, 索引 1-based
     --   check(pos) 语义是"前 pos 位全为 1"; tostring(true) 显示完整位串
     ------------------------------------------------------------------
     local bs = codec.bitset()
-    self:report("bitset init", bs.tostring(true) == "0000000000000000", bs.tostring(true), "0000000000000000")
+    local bsinit = bs.tostring(true)
+    self:report("bitset init", bsinit == "0000000000000000", bsinit, "0000000000000000")
     self:report("bitset set", bs.set(1, true) == true and bs.get(1) == true, bs.get(1), true)
     bs.set(2, true)
     self:report("bitset check prefix", bs.check(2) == true and bs.check(3) == false, true, true)

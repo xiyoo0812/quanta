@@ -22,6 +22,9 @@ import("basic/service.lua")
 
 local xpcall        = xpcall
 local otime         = os.time
+local iopen         = io.open
+local sfs_dir       = stdfs.dir
+local sfs_mkdir     = stdfs.mkdir
 local log_err       = logger.err
 local log_fatal     = logger.fatal
 local dgetinfo      = debug.getinfo
@@ -161,4 +164,32 @@ end
 function quanta.make_timer()
     local Timer = import("feature/timer.lua")
     return Timer()
+end
+
+--如果目录不存在,则创建
+function quanta.make_dir(path)
+    if not sfs_dir(path) then
+        sfs_mkdir(path)
+    end
+end
+
+--读取文件内容
+function quanta.read_file(path)
+    local file = iopen(path, "rb")
+    if file then
+        local text = file:read("*a")
+        file:close()
+        return text
+    end
+end
+
+--写入文件内容
+function quanta.write_file(path, text)
+    local file = iopen(path, "wb")
+    if file then
+        file:write(text)
+        file:close()
+        return true
+    end
+    return false
 end

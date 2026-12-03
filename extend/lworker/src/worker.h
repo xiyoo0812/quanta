@@ -160,6 +160,7 @@ namespace lworker {
             quanta.set("pid", ::getpid());
             quanta.set("tid", m_thread.native_handle());
             quanta.set("platform", m_platform);
+            quanta.set_function("daemon", []() {});
             quanta.set_function("stop", [&]() { m_running = false; });
             quanta.set_function("getenv", [&](cpchar key) { return get_env(key); });
             quanta.set_function("update", [&](uint64_t clock_ms) { update(clock_ms); });

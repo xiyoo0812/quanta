@@ -6,16 +6,11 @@ local sformat       = string.format
 local name2sid      = service.name2sid
 local make_sid      = service.make_sid
 
-local event_mgr     = quanta.get("event_mgr")
-local thread_mgr    = quanta.get("thread_mgr")
-local router_mgr    = quanta.get("router_mgr")
 local discover      = quanta.get("discover")
+local event_mgr     = quanta.get("event_mgr")
+local router_mgr    = quanta.get("router_mgr")
 
 local SERV_TEST     = name2sid("test")
-
---等待异步回调的超时(毫秒)
-local WAIT_MS       = quanta.enum("PeriodTime", "SECOND_10_MS")
-local POLL_MS       = quanta.enum("PeriodTime", "SLOW_MS")
 
 local TestCase      = import("test/case.lua")
 local RpcTest       = class(TestCase)
@@ -45,22 +40,6 @@ function RpcTest:on_service_close(quanta_id, service_name, info)
     self.closes = self.closes or {}
     self.closes[#self.closes + 1] = { id = quanta_id, service = service_name }
     log_info("[rpc][on_service_close] service={} id={}", service_name, quanta_id)
-end
-
-------------------------------------------------------------------
--- 工具
-------------------------------------------------------------------
-
---轮询等待条件成立
-function RpcTest:wait_until(func, timeout_ms, poll_ms)
-    local deadline = quanta.clock_ms + (timeout_ms or WAIT_MS)
-    while quanta.clock_ms < deadline do
-        if func() then
-            return true
-        end
-        thread_mgr:sleep(poll_ms or POLL_MS)
-    end
-    return false
 end
 
 --取另一个 test 进程的 id(本机 index 为 1/2, 对端取另一个)
@@ -117,6 +96,7 @@ function RpcTest:run()
     ------------------------------------------------------------------
     -- C. router 能力
     ------------------------------------------------------------------
+    self:wait_until(function() return router_mgr:available() == true end)
     self:report("router available", router_mgr:available() == true, router_mgr:available(), true)
 
     local ok_local, res_n, res_len = router_mgr:call_target(quanta.id, "on_echo", 101, { 1, 2, 3 })

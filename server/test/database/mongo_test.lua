@@ -16,7 +16,17 @@ function MongoTest:setup()
     quanta.setenv("QUANTA_MONGO_URL", self.addr)
     import("db/mongo_mgr.lua")
     mongo_mgr = quanta.get("mongo_mgr")
-    thread_mgr:sleep(2000)
+    --轮询等待驱动就绪(并发套件中固定 sleep 不可靠, 事件循环可能被其他用例占用)
+    local deadline = quanta.clock_ms + 15000
+    while quanta.clock_ms < deadline do
+        local db = mongo_mgr.mongo_db
+        --用 executer 判就绪: 初始化临时连接会短暂进入 alives, 只有正式池
+        --check_alive 成功后 set_executer 才可靠
+        if db and db.executer then
+            break
+        end
+        thread_mgr:sleep(100)
+    end
     mongo_mgr:delete(PRIMARY, COLL, {})
 end
 
