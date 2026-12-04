@@ -34,14 +34,6 @@ enum platform_type
     PLATFORM_PASSWORD           = 1;        //PASSWORD
 }
 
-//区服状态
-enum server_status
-{
-    SERVER_STATUS_NORMAL        = 0;        //正常
-    SERVER_STATUS_UPHOLD        = 1;        //维护
-    SERVER_STATUS_FULL          = 2;        //满员(预留)
-}
-
 //NID_LOGIN_ACCOUNT_LOGIN_REQ
 message login_account_login_req
 {
