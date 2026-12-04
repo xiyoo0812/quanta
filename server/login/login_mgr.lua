@@ -76,9 +76,12 @@ end
 
 function LoginMgr:on_service_close(id, name, info)
     log_debug("[LoginMgr][on_service_close] node: {}-{}", name, id)
-    local region = self.services[name] and self.services[name][info.region]
-    if region then
-        region:remove_by_index(info.id)
+    local services = self.services[name]
+    if services then
+        local region = services[info.region]
+        if region then
+            region:remove_by_index(info.id)
+        end
     end
 end
 
@@ -97,18 +100,12 @@ function LoginMgr:on_service_ready(id, name, info)
     region:push_back(info)
 end
 
---区服是否有可用节点
-function LoginMgr:has_server(serv_name, region)
+function LoginMgr:find_server(serv_name, region)
     local services = self.services[serv_name]
     if not services then
-        return false
+        return
     end
     local sregion = services[region]
-    return sregion ~= nil and not sregion:empty()
-end
-
-function LoginMgr:find_server(serv_name, region)
-    local sregion = self.services[serv_name] and self.services[serv_name][region]
     if not sregion or sregion:empty() then
         return
     end
