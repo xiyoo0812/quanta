@@ -1,6 +1,5 @@
 taskkill /f /im quanta.exe
 
-::start "accord"   quanta.exe config/accord.conf   --index=1 --port=1
 start "discover" quanta.exe config/discover.conf --index=1 --port=1
 start "router1"  quanta.exe config/router.conf   --index=1 --port=1
 start "cache1"   quanta.exe config/cache.conf    --index=1 --port=1

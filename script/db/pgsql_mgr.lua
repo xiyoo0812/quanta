@@ -15,7 +15,7 @@ function PgsqlMgr:__init()
     for _, func in ipairs(funcs) do
         --定义函数
         local func_name = "rpc_pgsql_" .. func
-        PgsqlMgr[func_name] = function(this, ...)
+        PgsqlMgr[func_name] = function(this, session, ...)
             return PgsqlMgr[func](this, ...)
         end
         -- 注册事件

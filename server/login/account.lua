@@ -99,11 +99,13 @@ function Account:del_player(player_id)
 end
 
 function Account:pack2client(response)
+    local players = {}
+    for player_id, player_data in pairs(self.players) do
+        tinsert(players, player_data)
+    end
+    response.players = players
     response.region = self.region
     response.user_id = self.user_id
-    for _, player in pairs(self.players or {}) do
-        tinsert(response.players, player)
-    end
 end
 
 return Account

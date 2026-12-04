@@ -8,9 +8,8 @@ set /p MODE=please input your env (develop/release):
 set /p CONF=please input your conf name:
 
 if not "%MODE%"=="develop" if not "%MODE%"=="release" (
-    echo invalid env: %MODE%, expect develop or release
-    pause
-    exit /b 1
+    echo not input MODE use develop!
+    set "MODE=develop"
 )
 
 rem copy binaries first, so the local lua.exe comes from the selected env
