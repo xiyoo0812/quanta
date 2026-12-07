@@ -10,7 +10,8 @@
       {
         "key": "open_id",
         "type": "string",
-        "value": "10001"
+        "value": "10001",
+        "locked": true
       },
       {
         "key": "addr",
@@ -53,23 +54,32 @@
         }
       },
       "outputs": {
-        "players": {
-          "type": "attr",
-          "value": "players"
-        },
         "user_id": {
           "type": "attr",
           "value": "user_id"
+        },
+        "global": {
+          "type": "attr",
+          "value": "global"
+        },
+        "servers": {
+          "type": "var",
+          "value": "servers"
+        },
+        "players": {
+          "type": "var",
+          "value": "players"
         }
       },
-      "before": "robot.players = {}",
+      "before": "",
       "exec": false,
+      "after": "for _, server in pairs(vars.servers) do\n    robot.region = server.region\n    break\nend\nlocal count = 0\nfor _, player in pairs(vars.players) do\n    if robot.region == player.region then\n         vars.player_id = player.player_id\n         count = count + 1\n    end\nend\nrobot.player_count = count\nvars.servers = nil\nvars.players= nil\n",
       "name": "账号登陆",
-      "next": 3
+      "next": 20
     },
     "3": {
       "type": "COND",
-      "cond": "#robot.players > 0",
+      "cond": "robot.player_count > 0",
       "name": "是否创建角色",
       "result": {
         "success": 4,
@@ -85,8 +95,8 @@
           "value": "user_id"
         },
         "player_id": {
-          "type": "lua",
-          "value": "robot.players[1].player_id"
+          "type": "var",
+          "value": "player_id"
         }
       },
       "outputs": {
@@ -127,7 +137,13 @@
           "value": "test_001"
         }
       },
-      "after": "table.insert(robot.players, res.player)",
+      "outputs": {
+        "player_id": {
+          "type": "lua",
+          "value": "res.player.player_id"
+        }
+      },
+      "after": "robot.player_count = robot.player_count + 1",
       "name": "创建角色",
       "next": 4
     },
@@ -201,48 +217,82 @@
       "after": "robot:change_service(\"lobby\")",
       "name": "绑定Gateway",
       "next": 11
+    },
+    "20": {
+      "type": "COND",
+      "cond": "robot.global == true",
+      "name": "是否全球同服",
+      "result": {
+        "success": 3,
+        "failed": 21
+      }
+    },
+    "21": {
+      "type": "REQ",
+      "cmd_id": "NID_LOGIN_SERVER_SELECT_REQ",
+      "inputs": {
+        "user_id": {
+          "type": "attr",
+          "value": "user_id"
+        },
+        "region": {
+          "type": "number",
+          "value": "1"
+        }
+      },
+      "outputs": {},
+      "name": "选择区服",
+      "next": 3
     }
   },
   "nodeedits": {
     "1": {
-      "x": 68,
-      "y": 61
+      "x": 34,
+      "y": 70
     },
     "2": {
-      "x": 328,
-      "y": 34
+      "x": 276,
+      "y": 33
     },
     "3": {
-      "x": 738,
-      "y": 66
+      "x": 636,
+      "y": 198
     },
     "4": {
-      "x": 200,
-      "y": 173
+      "x": 46,
+      "y": 212
     },
     "5": {
-      "x": 705,
-      "y": 192
+      "x": 605,
+      "y": 315
     },
     "6": {
-      "x": 241,
-      "y": 375
+      "x": 112,
+      "y": 494
     },
     "7": {
-      "x": 804,
-      "y": 514
+      "x": 947,
+      "y": 475
     },
     "8": {
-      "x": 504,
-      "y": 514
+      "x": 970,
+      "y": 295
     },
     "11": {
-      "x": 836,
-      "y": 354
+      "x": 700,
+      "y": 475
     },
     "12": {
-      "x": 497,
-      "y": 348
+      "x": 350,
+      "y": 468
+    },
+    "20": {
+      "x": 641,
+      "y": 66
+    },
+    "21": {
+      "x": 926,
+      "y": 87
     }
   }
 }

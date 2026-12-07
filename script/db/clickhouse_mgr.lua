@@ -15,7 +15,7 @@ function ClickHouseMgr:__init()
     for _, func in ipairs(funcs) do
         --定义函数
         local func_name = "rpc_clickhouse_" .. func
-        ClickHouseMgr[func_name] = function(this, ...)
+        ClickHouseMgr[func_name] = function(this, session, ...)
             return ClickHouseMgr[func](this, ...)
         end
         -- 注册事件

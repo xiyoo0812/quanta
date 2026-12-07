@@ -5,8 +5,8 @@ local sformat       = string.format
 local deepcopy      = table.deepcopy
 local jencode       = json.encode
 
-local mongo_mgr     = quanta.get("mongo_mgr")
 local redis_mgr     = quanta.get("redis_mgr")
+local mongo_mgr     = quanta.get("mongo_mgr")
 local cache_mgr     = quanta.get("cache_mgr")
 
 local SUCCESS       = quanta.enum("KernCode", "SUCCESS")
@@ -20,6 +20,7 @@ prop:reader("cache_key", nil)       -- cache key
 prop:reader("prototype", nil)       -- prototype
 prop:reader("wholes", {})           -- wholes
 prop:reader("cached", false)        -- cached
+prop:reader("dirty", false)         -- data changed, need flush
 prop:reader("count", 0)             -- count
 prop:reader("time", 0)              -- time
 
@@ -39,6 +40,9 @@ function Document:get(key)
 end
 
 function Document:load_cache()
+    if not redis_mgr then
+        return SUCCESS
+    end
     local code, cache = redis_mgr:execute("JSON.GET", self.cache_key)
     if qfailed(code) then
         log_err("[Document][load_cache] get failed: {}=> key: {}", cache, self.cache_key)
@@ -48,6 +52,9 @@ function Document:load_cache()
 end
 
 function Document:save_cache(path, value)
+    if not redis_mgr then
+        return true
+    end
     local code, res = redis_mgr:execute("JSON.SET", self.cache_key, path, jencode(value))
     if qfailed(code) then
         log_err("[Document][save_cache] set failed: {}=> key: {}", res, self.cache_key)
@@ -58,6 +65,9 @@ function Document:save_cache(path, value)
 end
 
 function Document:clean_cache(path)
+    if not redis_mgr then
+        return true
+    end
     local code, res = redis_mgr:execute("JSON.DEL", self.cache_key, path)
     if qfailed(code) then
         log_err("[Document][clean_cache] del failed: {}=> key: {}, path: {}", res, self.cache_key, path)
@@ -67,6 +77,9 @@ function Document:clean_cache(path)
 end
 
 function Document:delete_cache()
+    if not redis_mgr then
+        return true
+    end
     local key = self.cache_key
     local code, res = redis_mgr:execute("DEL", key)
     if qfailed(code) then
@@ -114,6 +127,7 @@ function Document:load()
     return SUCCESS
 end
 
+--合并增量数据
 function Document:merge_document(src, dst)
     local key_path = "$"
     if not self.cached then
@@ -132,6 +146,8 @@ function Document:merge_document(src, dst)
             dst[key] = value
         end
     end
+    self.dirty = true
+    return dst
 end
 
 --删除数据
@@ -142,6 +158,7 @@ function Document:destory()
         log_err("[Document][destory] del failed: {}=> table: {}", res, self.coll_name)
         return false, code
     end
+    self.dirty = false
     self:delete_cache()
     return true, SUCCESS
 end
@@ -151,16 +168,19 @@ function Document:copy(datas)
     local copy_data = deepcopy(datas)
     copy_data[self.primary_key] = self.primary_id
     self.wholes = copy_data
+    self.dirty = true
     self:update()
 end
 
 --保存数据库
 function Document:update()
+    self.dirty = false
     local primary_id = self:check_primary()
     local selector = { [self.primary_key] = primary_id }
     local code, res = mongo_mgr:update(primary_id, self.coll_name, self.wholes, selector, true)
     if qfailed(code) then
         log_err("[Document][update] update failed: {}=> table: {}", res, self.coll_name)
+        self.dirty = true
         return false, code
     end
     self:save_cache("$", self.wholes)
@@ -170,6 +190,7 @@ end
 --全量更新
 function Document:update_wholes(wholes)
     self.wholes = wholes
+    self.dirty = true
     self:flush()
 end
 
@@ -179,6 +200,7 @@ function Document:update_increases(increases)
     self:check_flush()
 end
 
+--检查是否需要落地(次数/时间/强制)
 function Document:check_flush(force)
     self.count = self.count - 1
     if self.count <= 0 or self.time < quanta.now or force then
