@@ -1739,6 +1739,7 @@ function setInputType(id, key, type) {
   if (!state.nodes[id].data[key]) state.nodes[id].data[key] = {};
   state.nodes[id].data[key].type = type;
   renderAll();
+  updatePropPanel();   // 同步刷新属性面板 / 编辑弹窗中的 lua 提示
   historyCommit('编辑输入参数', `in:${id}:${key}`);
 }
 function setInputValue(id, key, val) {
@@ -1776,6 +1777,7 @@ function setKvType(id, field, idx, type) {
   if (item && typeof item === 'object') {
     item.type = type;
     renderAll();
+    updatePropPanel();   // 同步刷新编辑弹窗：切到 lua 显示提示，切到其他类型隐藏
     historyCommit('编辑参数', `kv:${id}:${field}:${key}`);
   }
 }
@@ -2330,6 +2332,10 @@ async function doSaveEditorFile(name, exists) {
     });
     const r = await res.json();
     if (r.code !== 0) { uiAlert('保存失败: ' + (r.msg || '未知错误')); return; }
+    const frame = caseNavStack[caseNavStack.length - 1];
+    if (frame && name === (state.caseName || 'case1')) {
+      frame.childStart = JSON.stringify(buildEditorData());
+    }
     // 保存成功后同步本地缓存（否则下次保存 exists 判断不到，不会弹覆盖确认）
     const i = subCases.findIndex(sc => sc.name === name);
     const entry = { name, content: body, exec: { params: JSON.parse(JSON.stringify(execOpts.params || [])), interval: execOpts.interval, debug: execOpts.debug }, group: state.caseGroup || 'default' };
@@ -2483,7 +2489,7 @@ async function openSubCase(sc, fromNav) {
 //  子用例导航：双击画布上的 CASE 节点进入子用例（整块画布换成子用例内容）
 //  返回栈只在「点击进入」时压栈，因此只有这样进来的才有返回；「打开」算新的根
 // ============================================================
-const caseNavStack = [];   // 返回栈：[{ name, group, view, childStart }]，栈顶 = 上一级用例
+const caseNavStack = [];   // 返回栈：[{ name, view, childStart }]，栈顶 = 上一级用例；childStart 是当前子用例的脏检查基线（进入/保存后刷新）
 
 // 快照当前画布（存档数据 + 滚动位置），返回时原样还原
 function snapshotCaseView() {
@@ -2511,7 +2517,7 @@ async function enterSubCase(sc) {
   };
   const ok = await openSubCase(sc, true);
   if (!ok) return false;
-  parent.childStart = JSON.stringify(buildEditorData());   // 供返回时判断子用例有没有改动
+  parent.childStart = JSON.stringify(buildEditorData());   // 脏检查基线：进入时的快照，保存成功后由 doSaveEditorFile 刷新
   caseNavStack.push(parent);
   renderCaseBack();
   return true;
