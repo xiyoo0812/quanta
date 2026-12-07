@@ -39,8 +39,9 @@ function LoginDao:check_name_exist(name)
     return (udata ~= nil)
 end
 
-function LoginDao:create_player(open_id, player_id, data)
+function LoginDao:create_player(open_id, player_id, data, region)
     local pdata = {
+        region = region,
         nick = data.name,
         open_id = open_id,
         gender = data.gender,

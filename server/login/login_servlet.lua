@@ -20,8 +20,10 @@ local VERIFY_FAILED         = protobuf_mgr:error_code("LOGIN_VERIFY_FAILED")
 local PLAYER_NOT_EXIST      = protobuf_mgr:error_code("LOGIN_PLAYER_NOT_EXIST")
 local PLAYER_NUM_LIMIT      = protobuf_mgr:error_code("LOGIN_PLAYER_NUM_LIMIT")
 local ACCOUNT_OFFLINE       = protobuf_mgr:error_code("LOGIN_ACCOUNT_OFFLINE")
+local REGION_INVALID        = protobuf_mgr:error_code("LOGIN_REGION_INVALID")
 
 local PLATFORM_PASSWORD     = protobuf_mgr:enum("platform_type", "PLATFORM_PASSWORD")
+local PLAYER_LIMIT          = 3
 
 local LoginServlet = singleton()
 
@@ -33,6 +35,7 @@ function LoginServlet:__init()
     protobuf_mgr:register(self, "NID_LOGIN_PLAYER_DELETE_REQ", "on_player_delete_req")
     protobuf_mgr:register(self, "NID_LOGIN_ACCOUNT_LOGIN_REQ", "on_account_login_req")
     protobuf_mgr:register(self, "NID_LOGIN_ACCOUNT_RELOAD_REQ", "on_account_reload_req")
+    protobuf_mgr:register(self, "NID_LOGIN_SERVER_SELECT_REQ", "on_server_select_req")
     --添加事件监听
     event_mgr:listen_event(self, "on_safe_text")
 end
@@ -40,6 +43,11 @@ end
 --屏蔽词库校验
 function LoginServlet:on_safe_text(user_id, text)
     return FRAME_SUCCESS, text
+end
+
+function LoginServlet:pack_response(account, response)
+    account:pack2client(response)
+    login_mgr:pack_servers(response)
 end
 
 --账号登陆
@@ -80,7 +88,7 @@ function LoginServlet:on_account_login_req(message, body, response, session)
         session.account = account
         event_mgr:notify_event("on_account_create", account, device_id, session.ip, acc_params.lang, acc_params.dev_plat)
         log_info("[LoginServlet][on_account_login_req] newbee success! open_id: {}", open_id)
-        account:pack2client(response)
+        self:pack_response(account, response)
         return
     end
     --密码验证
@@ -93,21 +101,37 @@ function LoginServlet:on_account_login_req(message, body, response, session)
     account:save_device_id(device_id)
     account:update_params(acc_params)
     event_mgr:notify_event("on_account_login", account:get_user_id(), open_id, device_id, session.ip, acc_params.lang, acc_params.dev_plat)
-    account:pack2client(response)
+    self:pack_response(account, response)
     log_debug("[LoginServlet][on_account_login_req] success! open_id: {}, response: {}", open_id, response)
+end
+
+function LoginServlet:on_server_select_req(message, body, response, session)
+    local user_id, region = body.user_id, body.region
+    log_debug("[LoginServlet][on_server_select_req] user({}) body({}) select server req!", user_id, body)
+    local account = session.account
+    if not account or account.user_id ~= user_id then
+        log_err("[LoginServlet][on_server_select_req] need login!")
+        return message:callback_code(ACCOUNT_OFFLINE)
+    end
+    if not login_mgr:resolve_region(region) then
+        return message:callback_code(REGION_INVALID)
+    end
+    account:set_region(region)
+    log_debug("[LoginServlet][on_server_select_req] user_id({}) region({})", account:get_user_id(), region)
 end
 
 --创建角色
 function LoginServlet:on_player_create_req(message, body, response, session)
     local user_id, name = body.user_id, body.name
-    log_debug("[LoginServlet][on_player_create_req] user({}) body({}) create player req11113!", user_id, body)
+    log_debug("[LoginServlet][on_player_create_req] user({}) body({}) create player req!", user_id, body)
     local account = session.account
     if not account or account.user_id ~= user_id then
         log_err("[LoginServlet][on_player_create_req] user_id({}) need login!", user_id)
         return message:callback_code(ACCOUNT_OFFLINE)
     end
-    if account:get_player_count() >= 3 then
-        log_err("[LoginServlet][on_player_create_req] user_id({}) player num: {} limit!", user_id, account:get_player_count())
+    local region = account:get_region()
+    if account:get_player_count() >= PLAYER_LIMIT then
+        log_err("[LoginServlet][on_player_create_req] user_id({}) region({}) player num limit!", user_id, region)
         return message:callback_code(PLAYER_NUM_LIMIT)
     end
     --检查名称合法性
@@ -117,12 +141,12 @@ function LoginServlet:on_player_create_req(message, body, response, session)
         return message:callback_code(player_id)
     end
     --创建角色
-    if not login_dao:create_player(account:get_open_id(), player_id, body) then
+    if not login_dao:create_player(account:get_open_id(), player_id, body, region) then
         log_err("[LoginServlet][on_player_create_req] user_id({}) create player failed!", user_id)
         return message:callback_code(FRAME_FAILED)
     end
-    log_info("[LoginServlet][on_player_create_req] user_id({}) create player {} success!", user_id, name)
-    local pla_data = { facade = body.facade, player_id = player_id, name = name, gender = body.gender }
+    log_info("[LoginServlet][on_player_create_req] user_id({}) create player {} in region({}) success!", user_id, name, region)
+    local pla_data = { facade = body.facade, player_id = player_id, name = name, gender = body.gender, region = region }
     event_mgr:notify_event("on_player_create", user_id, player_id, pla_data)
     account:add_player(player_id, pla_data)
     response.player = pla_data
@@ -139,17 +163,18 @@ function LoginServlet:on_player_choose_req(message, body, response, session)
     end
     local player = account:get_player(player_id)
     if not player then
-        log_err("[LoginServlet][on_player_choose_req] user_id({}) player_id({}) player nit exist!", user_id, player_id)
+        log_err("[LoginServlet][on_player_choose_req] user_id({}) player_id({}) player not exist!", user_id, player_id)
         return message:callback_code(PLAYER_NOT_EXIST)
     end
-    local fok, lobby = self:choose_gateway(player_id, response)
+    local region = account:get_region()
+    local fok, lobby = self:choose_gateway(player_id, response, region)
     log_debug("[LoginServlet][on_player_choose_req] choose gateway({})!", response)
     if not fok then
         log_err("[LoginServlet][on_player_choose_req] user_id({}) player_id({}) server uphold!", user_id, player_id)
         return message:callback_code(SERVER_UPHOLD)
     end
     account:save_lobby(lobby)
-    log_info("[LoginServlet][on_player_choose_req] user_id({}) player_id({}) choose success!", user_id, player_id)
+    log_info("[LoginServlet][on_player_choose_req] user_id({}) player_id({}) choose success in region({})!", user_id, player_id, region)
 end
 
 --删除角色
@@ -192,7 +217,7 @@ function LoginServlet:on_account_reload_req(message, body, response, session)
         return message:callback_code(VERIFY_FAILED)
     end
     session.account = account
-    account:pack2client(response)
+    self:pack_response(account, response)
     log_info("[LoginServlet][on_account_reload_req] success! open_id: {}, user_id: {}", open_id, account:get_user_id())
 end
 
@@ -202,8 +227,7 @@ function LoginServlet:on_random_name_req(message, body, response, session)
     log_debug("[LoginServlet][on_random_name_req] response: {}!", response)
 end
 
-function LoginServlet:choose_gateway(player_id, response)
-    local region = quanta.region
+function LoginServlet:choose_gateway(player_id, response, region)
     local lobby_id = login_mgr:find_server("lobby", region)
     if not lobby_id then
         return false

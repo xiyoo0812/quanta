@@ -1,6 +1,5 @@
 --account.lua
 
-local tsize         = table.size
 local tinsert       = table.insert
 local log_debug     = logger.debug
 local guid_new      = codec.guid_new
@@ -9,7 +8,9 @@ local store_mgr     = quanta.get("store_mgr")
 
 local Account = class()
 local prop = property(Account)
-prop:reader("open_id", "")    --open_id
+prop:reader("open_id", "")          --open_id
+prop:reader("region_players", {})   --region_players
+prop:accessor("region", 0)            --region
 
 local store = storage(Account, "account")
 store:store_value("token", 0)       --token
@@ -51,7 +52,7 @@ function Account:get_player(player_id)
 end
 
 function Account:get_player_count()
-    return tsize(self.players)
+    return self.region_players[self.region] or 0
 end
 
 function Account:load()
@@ -70,9 +71,18 @@ function Account:on_db_account_load(data)
         self:set_channel(data.channel or "default")
         self:set_players(data.players)
     end
+    for _, player in pairs(self.players or {}) do
+        self:update_player_count(player.region, 1)
+    end
+end
+
+function Account:update_player_count(region, delta)
+    local count = self.region_players[region] or 0
+    self.region_players[region] = count + delta
 end
 
 function Account:add_player(player_id, player_data)
+    self:update_player_count(player_data.region, 1)
     self:save_players_field(player_id, player_data)
     self:flush_account_db(true)
 end
@@ -80,6 +90,7 @@ end
 function Account:del_player(player_id)
     local player_data = self.players[player_id]
     if player_data then
+        self:update_player_count(player_data.region, -1)
         self:del_players_field(player_id)
         self:flush_account_db(true)
         return true
@@ -88,10 +99,12 @@ function Account:del_player(player_id)
 end
 
 function Account:pack2client(response)
-    response.players = {}
-    for _, player in pairs(self.players or {}) do
-        tinsert(response.players, player)
+    local players = {}
+    for player_id, player_data in pairs(self.players) do
+        tinsert(players, player_data)
     end
+    response.players = players
+    response.region = self.region
     response.user_id = self.user_id
 end
 
