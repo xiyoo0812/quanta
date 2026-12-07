@@ -1,6 +1,5 @@
 -- cache_mgr.lua
 import("db/mongo_mgr.lua")
-import("db/redis_mgr.lua")
 
 local log_err       = logger.err
 local log_debug     = logger.debug
@@ -34,6 +33,7 @@ prop:reader("groups", {})           -- groups
 prop:reader("collections", {})      -- collections
 prop:reader("del_documents", {})    -- del documents
 prop:reader("save_documents", {})   -- save documents
+prop:reader("redis_cache", false)  -- redis cache
 
 function CacheMgr:__init()
     -- 监听rpc事件
@@ -46,6 +46,11 @@ function CacheMgr:__init()
     --定时器
     update_mgr:attach_frame(self)
     update_mgr:attach_second(self)
+    --缓存模式
+    self.redis_cache = environ.status("QUANTA_REDIS_CACHE")
+    if self.redis_cache then
+        import("db/redis_mgr.lua")
+    end
     --配置和索引
     cache_db:add_group("group")
     for sheet, conf in cache_db:iterator() do

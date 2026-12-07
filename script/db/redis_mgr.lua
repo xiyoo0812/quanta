@@ -21,7 +21,7 @@ function RedisMgr:__init()
     for _, func in ipairs(funcs) do
         --定义函数
         local func_name = "rpc_redis_" .. func
-        RedisMgr[func_name] = function(this, ...)
+        RedisMgr[func_name] = function(this, session, ...)
             return RedisMgr[func](this, ...)
         end
         -- 注册事件

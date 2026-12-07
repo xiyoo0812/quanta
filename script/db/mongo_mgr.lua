@@ -23,7 +23,7 @@ function MongoMgr:__init()
     for _, func in ipairs(funcs) do
         --定义函数
         local func_name = "rpc_mongo_" .. func
-        MongoMgr[func_name] = function(this, ...)
+        MongoMgr[func_name] = function(this, session, ...)
             return MongoMgr[func](this, ...)
         end
         -- 注册事件
