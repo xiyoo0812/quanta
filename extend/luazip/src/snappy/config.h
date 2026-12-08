@@ -47,6 +47,8 @@
 #define HAVE_WINDOWS_H 1
 
 /* Define to 1 if you target processors with SSSE3+ and have <tmmintrin.h>. */
+#define SNAPPY_RVV_0_7 0
+#define SNAPPY_RVV_1 0
 #define SNAPPY_HAVE_SSSE3 0
 
 /* Define to 1 if you target processors with SSE4.2 and have <crc32intrin.h>. */
