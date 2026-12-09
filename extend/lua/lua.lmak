@@ -27,6 +27,11 @@ DARWIN_DEFINES = {
     "LUA_USE_MACOSX"
 }
 
+--DARWIN需要连接的库文件
+DARWIN_LIBS = {
+    "readline"
+}
+
 --源文件路径
 SRC_DIRS =  {
     "lua"

@@ -389,12 +389,16 @@ local function build_lmak(solution_dir)
     end
     if env.MSVC_FMT_SLNX then
         ltmpl.render_file(lappend(lmake_dir, "tmpl/slnx.tpl"), lappend(solution_dir, lconcat(solution, ".slnx")), env)
-        env.IGNORE_GROUP = nil
-        ltmpl.render_file(lappend(lmake_dir, "tmpl/slnx.tpl"), lappend(solution_dir, "all.slnx"), env)
+        if env.IGNORE_GROUP then
+            env.IGNORE_GROUP = nil
+            ltmpl.render_file(lappend(lmake_dir, "tmpl/slnx.tpl"), lappend(solution_dir, "all.slnx"), env)
+        end
     else
         ltmpl.render_file(lappend(lmake_dir, "tmpl/sln.tpl"), lappend(solution_dir, lconcat(solution, ".sln")), env)
-        env.IGNORE_GROUP = nil
-        ltmpl.render_file(lappend(lmake_dir, "tmpl/sln.tpl"), lappend(solution_dir, "all.sln"), env)
+        if env.IGNORE_GROUP then
+            env.IGNORE_GROUP = nil
+            ltmpl.render_file(lappend(lmake_dir, "tmpl/sln.tpl"), lappend(solution_dir, "all.sln"), env)
+        end
     end
     print(sformat("build solution %s success!", solution))
 end

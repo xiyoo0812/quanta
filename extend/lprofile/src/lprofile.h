@@ -1,5 +1,6 @@
 #pragma once
 #include <list>
+#include <cmath>
 #include <chrono>
 #include <fstream>
 #include <unordered_set>
@@ -323,11 +324,11 @@ namespace lprofile {
                 lua_setfield(L, -2, "src");
                 native_to_lua(L, data.inlua ? "L" : "C");
                 lua_setfield(L, -2, "flag");
-                native_to_lua(L, round(double(data.total_time) / data.call_count) / 1000);
+                native_to_lua(L, std::round(double(data.total_time) / data.call_count) / 1000);
                 lua_setfield(L, -2, "avg");
-                native_to_lua(L, round(double(data.total_time * 1000) / m_all_times) / 10);
+                native_to_lua(L, std::round(double(data.total_time * 1000) / m_all_times) / 10);
                 lua_setfield(L, -2, "per");
-                native_to_lua(L, round(double(data.suspend_time) / data.call_count) / 1000);
+                native_to_lua(L, std::round(double(data.suspend_time) / data.call_count) / 1000);
                 lua_setfield(L, -2, "suspend");
                 native_to_lua(L, double(data.min_time) / 1000);
                 lua_setfield(L, -2, "min");

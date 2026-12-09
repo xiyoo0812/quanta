@@ -30,11 +30,12 @@ MYCFLAGS =
 
 #需要定义的FLAG
 MYCFLAGS += -Wno-sign-compare
-MYCFLAGS += -Wno-unused-function
-MYCFLAGS += -Wno-unused-variable
 MYCFLAGS += -Wno-unused-parameter
-MYCFLAGS += -Wno-unused-but-set-variable
 MYCFLAGS += -Wno-unused-but-set-parameter
+MYCFLAGS += -Wno-unused-variable
+MYCFLAGS += -Wno-unused-but-set-variable
+MYCFLAGS += -Wno-unused-function
+MYCFLAGS += -Wno-deprecated
 ifeq ($(COMPILER), gcc)
 MYCFLAGS += -Wno-class-memaccess
 MYCFLAGS += -Wno-maybe-uninitialized
@@ -73,8 +74,8 @@ endif
 ifndef CX
 CX = c++
 endif
-CFLAGS = -g -O2 -Wall -Wno-deprecated $(STDC) $(MYCFLAGS)
-CXXFLAGS = -g -O2 -Wall -Wno-deprecated $(STDCPP) $(MYCFLAGS)
+CFLAGS = -g -O2 -Wall -fexceptions $(STDC) $(MYCFLAGS)
+CXXFLAGS = -g -O2 -Wall -fexceptions $(STDCPP) $(MYCFLAGS)
 
 #项目目录
 ifndef SOLUTION_DIR

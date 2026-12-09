@@ -25,6 +25,11 @@ DARWIN_DEFINES = {
     "LUA_USE_MACOSX"
 }
 
+--DARWIN需要连接的库文件
+DARWIN_LIBS = {
+    "readline"
+}
+
 --PS4/5需要定义的选项
 PS_DEFINES = {
     "MAKE_LIB"

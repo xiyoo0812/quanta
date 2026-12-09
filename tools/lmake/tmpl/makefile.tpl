@@ -17,7 +17,8 @@ CUR_DIR = $(shell pwd)/
 .PHONY: clean all {{%= LABEL_GROUPS %}}
 
 all:
-	@start=$$(date +%s); \
+	@set -e; \
+	start=$$(date +%s); \
 	$(MAKE) clean; \
 	$(MAKE) $(MAKEFLAGS) {{%= LABEL_GROUPS %}}{{%= IGNORE_GROUP %}}; \
 	end=$$(date +%s); \
@@ -25,7 +26,8 @@ all:
 	echo "make all cost time: $$duration second"
 
 proj:
-	@start=$$(date +%s); \
+	@set -e; \
+	start=$$(date +%s); \
 	$(MAKE) clean; \
 	$(MAKE) $(MAKEFLAGS) {{%= LABEL_GROUPS %}}; \
 	end=$$(date +%s); \

@@ -13,14 +13,38 @@ ENABLE = true
 --忽略的项目group
 IGNORE_GROUP = nil
 
+--忽略的编译警告
+--平台只分两类：WINDOWS走MSVC警告编号，NWINDOWS走gcc/clang的-Wno-警告名
+--BASE(share.lua) + EXTEND(项目.lmak) 两个表合并后生效；项目只需追加 *_EXTEND
+WINDOWS_WARN_IGNORES = {
+    "4018", --有符号/无符号比较
+    "4100", --未使用的参数(含赋值未使用)
+    "4189", --未使用的变量(含赋值未使用)
+    "4244", --数值转换可能丢失数据(int转char/short等)
+    "4505", --未使用的静态函数
+}
+
+--项目级追加的MSVC警告编号(写数字即可，4100/C4100都可以)
+WINDOWS_WARN_IGNORES_EXTEND = {
+}
+
+--非WINDOWS平台的BASE警告名，即-Wno-后面的部分
+NWINDOWS_WARN_IGNORES = {
+    "sign-compare",
+    "unused-parameter",
+    "unused-but-set-parameter",
+    "unused-variable",
+    "unused-but-set-variable",
+    "unused-function",
+    "deprecated",
+}
+
+--项目级追加的非WINDOWS警告名
+NWINDOWS_WARN_IGNORES_EXTEND = {
+}
+
 --需要的FLAGS
 BASE_FLAGS = {
-    "Wno-sign-compare",
-    "Wno-unused-function",
-    "Wno-unused-variable",
-    "Wno-unused-parameter",
-    "Wno-unused-but-set-variable",
-    "Wno-unused-but-set-parameter"
 }
 
 --FLAGS
@@ -65,6 +89,16 @@ WINDOWS_INCLUDES = {
 
 --需要定义的选项
 DEFINES = {
+}
+
+--DEVELOP(Develop配置)需要额外定义的选项
+--仅对 Windows 的 Develop 配置生效（非 Windows 构建不使用该表）
+DEVELOP_DEFINES = {
+}
+
+--RELEASE(Release配置)需要额外定义的选项
+--Windows 的 Release 配置生效；非 Windows 构建（单配置，等同 release）也使用该表
+RELEASE_DEFINES = {
 }
 
 --LINUX需要定义的选项
@@ -113,6 +147,15 @@ MSVC_VERSION = 17
 MSVC_TOOLSET = 143
 MSVC_FMT_SLNX = false
 MSVC_VERSION_FULL = "17.4.33103.184"
+
+--是否开启C++异常处理
+EXCEPTION_HANDLING = true
+
+--VS工程是否开启多处理器编译(/MP)
+MULTI_PROCESSOR_COMPILATION = true
+
+--VS工程是否开启并行代码生成(/GL)
+ENABLE_PARALLEL_CODE_GENERATION = true
 
 --Windows编译配置，vcxproj/sln/slnx 三个模板共用
 --OPTIMIZATION: Disabled/MinSpace/MaxSpeed/Full

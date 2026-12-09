@@ -49,6 +49,35 @@
   local FMT_INCLUDES = XML_ESCAPE(table.concat(AINCLUDES, ";"))
   local FMT_LIBRARY_DIR = XML_ESCAPE(table.concat(ALIBDIRS, ";"))
   local FMT_DEFINES = XML_ESCAPE(table.concat(ADEFINES or {}, ";"))
+  local function fmt_cfg_defines(cfg_name)
+    local extra = nil
+    if cfg_name == "Develop" then
+      extra = DEVELOP_DEFINES
+    elseif cfg_name == "Release" then
+      extra = RELEASE_DEFINES
+    end
+    if not extra or #extra == 0 then
+      return FMT_DEFINES
+    end
+    local all = {}
+    for _, d in ipairs(ADEFINES or {}) do
+      table.insert(all, d)
+    end
+    for _, d in ipairs(extra) do
+      table.insert(all, d)
+    end
+    return XML_ESCAPE(table.concat(all, ";"))
+  end
+  local ADISABLE_WARNINGS = {}
+  for _, WGROUP in ipairs({ WINDOWS_WARN_IGNORES or {}, WINDOWS_WARN_IGNORES_EXTEND or {} }) do
+    for _, WCODE in pairs(WGROUP) do
+      local FMT_CODE = string.gsub(tostring(WCODE), "^[Cc]", "")
+      if FMT_CODE ~= "" then
+        table.insert(ADISABLE_WARNINGS, FMT_CODE)
+      end
+    end
+  end
+  local FMT_DISABLE_WARNINGS = table.concat(ADISABLE_WARNINGS, ";")
   local ESC_PROJECT_NAME = XML_ESCAPE(PROJECT_NAME)
   local ESC_TARGET_NAME = XML_ESCAPE(TARGET_NAME)
   --编译配置统一定义在 share.lua 的 SOLUTION_CONFIGS，vcxproj/sln/slnx 共用
@@ -135,16 +164,25 @@
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='{{%= CFG.NAME %}}|{{%= PLATFORM %}}'">
     <ClCompile>
       <Optimization>{{%= CFG.OPTIMIZATION %}}</Optimization>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <AdditionalIncludeDirectories>{{%= FMT_INCLUDES %}};%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;{{%= FMT_DEFINES %}};%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;{{%= fmt_cfg_defines(CFG.NAME) %}};%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <BasicRuntimeChecks>Default</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      {{% if EXCEPTION_HANDLING then %}}
+      <ExceptionHandling>Sync</ExceptionHandling>
+      {{% end %}}
       {{% if STDAFX then %}}
       <PrecompiledHeader>Use</PrecompiledHeader>
       {{% else %}}
       <PrecompiledHeader></PrecompiledHeader>
       {{% end %}}
       <WarningLevel>Level3</WarningLevel>
+      {{% if FMT_DISABLE_WARNINGS ~= "" then %}}
+      <DisableSpecificWarnings>{{%= FMT_DISABLE_WARNINGS %}};%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      {{% end %}}
+      <MultiProcessorCompilation>{{%= MULTI_PROCESSOR_COMPILATION ~= false and "true" or "false" %}}</MultiProcessorCompilation>
+      <EnableParallelCodeGeneration>{{%= ENABLE_PARALLEL_CODE_GENERATION ~= false and "true" or "false" %}}</EnableParallelCodeGeneration>
       <CompileAs>Default</CompileAs>
       {{% if STDCPP == "c++17" then %}}
       <LanguageStandard>stdcpp17</LanguageStandard>
@@ -156,7 +194,7 @@
       <LanguageStandard>stdcpp23</LanguageStandard>
       {{% end %}}
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalOptions>/utf-8 /Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     {{% if PROJECT_TYPE == "static" then %}}
 	  <Lib>
