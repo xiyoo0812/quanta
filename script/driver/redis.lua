@@ -1,5 +1,7 @@
 --redis.lua
 local json          = require("ljson")
+local tls           = require("luatls")
+
 local Socket        = import("driver/socket.lua")
 
 local tonumber      = tonumber

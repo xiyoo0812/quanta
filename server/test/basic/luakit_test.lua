@@ -18,6 +18,21 @@ function LuakitTest:run()
         back and back.nested and back.nested.b and back.nested.b.c, 2)
 
     ------------------------------------------------------------------
+    --1.1 string.serialize 第3个参数: 限制输出长度(写满即停, 返回后补...)
+    ------------------------------------------------------------------
+    local big = { s = string.rep("x", 200), sub = { a = 1, b = 2, c = 3, d = 4 } }
+    local inner = string.serialize(big)
+    local limited = string.serialize(big, 0, 40)
+    self:report("serialize limit stops early", #limited < #inner, #limited, "<" .. #inner)
+    --截断时在末尾补省略号
+    self:report("serialize limit appends ...", string.ends_with(limited, "..."), limited, "...")
+    --长度限制大于完整长度时, 输出完整内容且无省略号
+    self:report("serialize limit fits", string.serialize(big, 0, #inner) == inner, #inner, #inner)
+    --缩进模式同样生效
+    local pretty = string.serialize(big, 1, 30)
+    self:report("serialize limit with line", #pretty < #string.serialize(big, 1), #pretty, "<full")
+
+    ------------------------------------------------------------------
     --2. title / untitle / starts_with / ends_with / split
     ------------------------------------------------------------------
     self:report("title", string.title("hello") == "Hello", string.title("hello"), "Hello")

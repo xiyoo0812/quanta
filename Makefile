@@ -9,7 +9,8 @@ CUR_DIR = $(shell pwd)/
 .PHONY: clean all luas extend core 
 
 all:
-	@start=$$(date +%s); \
+	@set -e; \
+	start=$$(date +%s); \
 	$(MAKE) clean; \
 	$(MAKE) $(MAKEFLAGS) luas extend core backup; \
 	end=$$(date +%s); \
@@ -17,7 +18,8 @@ all:
 	echo "make all cost time: $$duration second"
 
 proj:
-	@start=$$(date +%s); \
+	@set -e; \
+	start=$$(date +%s); \
 	$(MAKE) clean; \
 	$(MAKE) $(MAKEFLAGS) luas extend core ; \
 	end=$$(date +%s); \
