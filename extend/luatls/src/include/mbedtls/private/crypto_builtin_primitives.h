@@ -20,8 +20,8 @@
  *  SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
  */
 
-#ifndef PSA_CRYPTO_BUILTIN_PRIMITIVES_H
-#define PSA_CRYPTO_BUILTIN_PRIMITIVES_H
+#ifndef TF_PSA_CRYPTO_MBEDTLS_PRIVATE_CRYPTO_BUILTIN_PRIMITIVES_H
+#define TF_PSA_CRYPTO_MBEDTLS_PRIVATE_CRYPTO_BUILTIN_PRIMITIVES_H
 #include "mbedtls/private_access.h"
 
 #include <psa/crypto_driver_common.h>
@@ -72,16 +72,36 @@ typedef struct {
         defined(MBEDTLS_PSA_BUILTIN_ALG_SHA_384)
         mbedtls_sha512_context sha512;
 #endif
-#if defined(MBEDTLS_PSA_BUILTIN_ALG_SHA3_224) || \
-        defined(MBEDTLS_PSA_BUILTIN_ALG_SHA3_256) || \
-        defined(MBEDTLS_PSA_BUILTIN_ALG_SHA3_384) || \
-        defined(MBEDTLS_PSA_BUILTIN_ALG_SHA3_512)
+#if defined(MBEDTLS_PSA_BUILTIN_ALG_SHA3_SOME_HASH)
         mbedtls_sha3_context sha3;
 #endif
     } MBEDTLS_PRIVATE(ctx);
 } mbedtls_psa_hash_operation_t;
 
 #define MBEDTLS_PSA_HASH_OPERATION_INIT { 0, { 0 } }
+
+/*
+ * XOF (extendable-output functions) multi-part operation definitions.
+ */
+
+#if defined(MBEDTLS_PSA_BUILTIN_ALG_SHAKE128) || \
+    defined(MBEDTLS_PSA_BUILTIN_ALG_SHAKE256) || \
+    0
+#define MBEDTLS_PSA_BUILTIN_XOF
+#endif
+
+typedef struct {
+    psa_algorithm_t MBEDTLS_PRIVATE(alg);
+    uint8_t have_output;
+    union {
+        unsigned dummy; /* Make the union non-empty even with no supported algorithms. */
+#if defined(MBEDTLS_PSA_BUILTIN_ALG_SOME_SHAKE)
+        mbedtls_sha3_context shake;
+#endif
+    } MBEDTLS_PRIVATE(ctx);
+} mbedtls_psa_xof_operation_t;
+
+#define MBEDTLS_PSA_XOF_OPERATION_INIT { 0, { 0 } }
 
 /*
  * Cipher multi-part operation definitions.
@@ -113,4 +133,4 @@ typedef struct {
 
 #define MBEDTLS_PSA_CIPHER_OPERATION_INIT { 0, 0, 0, { 0 } }
 
-#endif /* PSA_CRYPTO_BUILTIN_PRIMITIVES_H */
+#endif /* TF_PSA_CRYPTO_MBEDTLS_PRIVATE_CRYPTO_BUILTIN_PRIMITIVES_H */

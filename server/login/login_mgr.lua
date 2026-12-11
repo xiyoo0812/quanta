@@ -4,12 +4,12 @@ local log_warn      = logger.warn
 local log_debug     = logger.debug
 local tinsert       = table.insert
 
-local discover      = quanta.get("discover")
 local event_mgr     = quanta.get("event_mgr")
 local config_mgr    = quanta.get("config_mgr")
 local update_mgr    = quanta.get("update_mgr")
 local thread_mgr    = quanta.get("thread_mgr")
 local protobuf_mgr  = quanta.get("protobuf_mgr")
+local center_agent  = quanta.get("center_agent")
 
 local http_client   = quanta.http_client()
 
@@ -71,7 +71,7 @@ end
 
 --观察服务
 function LoginMgr:watch_service(serv_name)
-    discover:watch_service(self, serv_name)
+    center_agent:watch_service(self, serv_name)
 end
 
 function LoginMgr:on_service_close(id, name, info)

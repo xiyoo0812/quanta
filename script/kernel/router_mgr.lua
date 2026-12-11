@@ -15,7 +15,7 @@ local FLAG_REQ          = luabus.proto_flag.REQ
 
 local event_mgr         = quanta.get("event_mgr")
 local thread_mgr        = quanta.get("thread_mgr")
-local discover          = quanta.load("discover")
+local center_agent      = quanta.load("center_agent")
 
 local RPC_CALL_TIMEOUT  = quanta.enum("NetwkTime", "RPC_CALL_TIMEOUT")
 
@@ -30,8 +30,8 @@ function RouterMgr:__init()
     --监听服务退出
     event_mgr:listen_event(self, "rpc_service_kickout")
     --监听路由信息
-    if discover and environ.status("QUANTA_ROUTER") then
-        discover:watch_service(self, "router")
+    if center_agent then
+        center_agent:watch_service(self, "router")
     end
 end
 

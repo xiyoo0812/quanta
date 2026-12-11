@@ -11,8 +11,8 @@
  *  SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
  */
 
-#ifndef MBEDTLS_LMOTS_H
-#define MBEDTLS_LMOTS_H
+#ifndef TF_PSA_CRYPTO_LMOTS_H
+#define TF_PSA_CRYPTO_LMOTS_H
 
 #include "tf-psa-crypto/build_info.h"
 
@@ -43,18 +43,6 @@ extern "C" {
 #if defined(MBEDTLS_TEST_HOOKS)
 extern int (*mbedtls_lmots_sign_private_key_invalidated_hook)(unsigned char *);
 #endif /* defined(MBEDTLS_TEST_HOOKS) */
-
-#if !defined(MBEDTLS_DEPRECATED_REMOVED)
-/**
- * \brief                    This function converts a \ref psa_status_t to a
- *                           low-level LMS error code.
- *
- * \param status             The psa_status_t to convert
- *
- * \return                   The corresponding LMS error code.
- */
-int MBEDTLS_DEPRECATED mbedtls_lms_error_from_psa(psa_status_t status);
-#endif
 
 /**
  * \brief                    This function initializes a public LMOTS context
@@ -281,4 +269,4 @@ int mbedtls_lmots_sign(mbedtls_lmots_private_t *ctx,
 }
 #endif
 
-#endif /* MBEDTLS_LMOTS_H */
+#endif /* TF_PSA_CRYPTO_LMOTS_H */
