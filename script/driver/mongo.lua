@@ -1,6 +1,7 @@
 
 --mongo.lua
-require("lbson")
+local bson          = require("lbson")
+local tls           = require("luatls")
 
 local log_err       = logger.err
 local log_info      = logger.info

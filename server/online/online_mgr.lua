@@ -6,9 +6,9 @@ local log_debug     = logger.debug
 
 local SUCCESS       = quanta.enum("KernCode", "SUCCESS")
 
-local discover      = quanta.get("discover")
 local event_mgr     = quanta.get("event_mgr")
 local router_mgr    = quanta.get("router_mgr")
+local center_agent  = quanta.get("center_agent")
 
 local OnlineMgr = singleton()
 local prop = property(OnlineMgr)
@@ -24,7 +24,7 @@ end
 
 --注册服务
 function OnlineMgr:watch_service(service_name)
-    discover:watch_service(self, service_name)
+    center_agent:watch_service(self, service_name)
 end
 
 --服务关闭

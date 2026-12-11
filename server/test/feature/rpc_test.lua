@@ -6,9 +6,9 @@ local sformat       = string.format
 local name2sid      = service.name2sid
 local make_sid      = service.make_sid
 
-local discover      = quanta.get("discover")
 local event_mgr     = quanta.get("event_mgr")
 local router_mgr    = quanta.get("router_mgr")
+local center_agent  = quanta.get("center_agent")
 
 local SERV_TEST     = name2sid("test")
 
@@ -24,7 +24,7 @@ function RpcTest:on_echo(session, n, data)
 end
 
 ------------------------------------------------------------------
--- discover 观察回调
+-- 注册中心观察回调
 ------------------------------------------------------------------
 
 --节点就绪: 记录各服务已就绪的节点 id
@@ -54,7 +54,7 @@ function RpcTest:run()
     self.closes = {}
 
     ------------------------------------------------------------------
-    -- 前置检查: 本用例依赖 discover + router(多进程环境)
+    -- 前置检查: 本用例依赖 center + router(多进程环境)
     -- 未开启时只报一条前置失败并跳过后续, 避免大量无谓等待
     ------------------------------------------------------------------
     local router_on = environ.status("QUANTA_ROUTER")
@@ -66,10 +66,10 @@ function RpcTest:run()
         return
     end
 
-    --注册 RPC 应答与 discover 观察
+    --注册 RPC 应答与节点观察
     event_mgr:listen_event(self, "on_echo")
-    discover:watch_service(self, "router")
-    discover:watch_service(self, "test")
+    center_agent:watch_service(self, "router")
+    center_agent:watch_service(self, "test")
     ------------------------------------------------------------------
     -- A. 本机信息
     ------------------------------------------------------------------
@@ -78,19 +78,19 @@ function RpcTest:run()
     self:report("self name", quanta.name == sformat("test-%d", quanta.index), quanta.name, "test-N")
 
     ------------------------------------------------------------------
-    -- B. discover: 等待 router / test 节点就绪
+    -- B. 注册中心: 等待 router / test 节点就绪
     ------------------------------------------------------------------
     local router_ready = self:wait_until(function()
         local list = self.readys["router"]
         return list ~= nil and next(list) ~= nil
     end)
-    self:report("discover router ready", router_ready, self.readys["router"], "not nil")
+    self:report("center router ready", router_ready, self.readys["router"], "not nil")
 
     local test_ready = self:wait_until(function()
         local list = self.readys["test"]
         return list ~= nil and list[quanta.id] ~= nil
     end)
-    self:report("discover self in test", test_ready, self.readys["test"] and self.readys["test"][quanta.id],
+    self:report("center self in test", test_ready, self.readys["test"] and self.readys["test"][quanta.id],
         "self node info")
 
     ------------------------------------------------------------------
@@ -111,7 +111,7 @@ function RpcTest:run()
         local list = self.readys["test"]
         return list ~= nil and list[peer_id] ~= nil
     end)
-    self:report("discover peer test ready", peer_ready, peer_id, "peer node info")
+    self:report("center peer test ready", peer_ready, peer_id, "peer node info")
     if not peer_ready then
         --对端未启动时, 跨进程用例无法进行, 明确记录失败原因
         self:report("cross test rpc call", false, "peer test process not ready", "peer node info")

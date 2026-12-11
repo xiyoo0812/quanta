@@ -1,4 +1,7 @@
 --metric.lua
+import("driver/webhook.lua")
+import("driver/prometheus.lua")
+
 local tnow_ms       = timer.now_ms
 local log_debug     = logger.debug
 
@@ -18,16 +21,14 @@ prop:reader("metric_count", 0)      --metric_count
 
 function Metric:__init()
     self.host = luabus.host() or HOST_IP
-    if environ.status("QUANTA_METRIC") then
-        --添加协议监听
-        event_mgr:listen_trigger(self, "on_recv_rpc_message")
-        event_mgr:listen_trigger(self, "on_send_rpc_message")
-        event_mgr:listen_trigger(self, "on_recv_tcp_message")
-        event_mgr:listen_trigger(self, "on_send_tcp_message")
-        --启动定时器
-        update_mgr:attach_second5(self)
-        log_debug("[Metric][init] metric startup!")
-    end
+    --添加协议监听
+    event_mgr:listen_trigger(self, "on_recv_rpc_message")
+    event_mgr:listen_trigger(self, "on_send_rpc_message")
+    event_mgr:listen_trigger(self, "on_recv_tcp_message")
+    event_mgr:listen_trigger(self, "on_send_tcp_message")
+    --启动定时器
+    update_mgr:attach_second5(self)
+    log_debug("[Metric][init] metric startup!")
 end
 
 --协议接收

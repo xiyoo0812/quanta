@@ -4,9 +4,9 @@ local log_info      = logger.info
 local make_sid      = service.make_sid
 local name2sid      = service.name2sid
 
-local gm_mgr        = quanta.get("gm_mgr")
+local center_mgr    = quanta.get("center_mgr")
 local event_mgr     = quanta.get("event_mgr")
-local router_mgr    = quanta.get("router_mgr")
+local registry_mgr  = quanta.get("registry_mgr")
 
 local LOCAL         = quanta.enum("GMType", "LOCAL")
 
@@ -66,7 +66,7 @@ function CenterGM:register()
     }
 
     --注册GM
-    gm_mgr:rpc_register_command(nil, cmd_list)
+    center_mgr:rpc_register_command(nil, cmd_list)
     -- 初始化监听事件
     for _, cmd in ipairs(cmd_list) do
         event_mgr:listen_event(self, cmd.name)
@@ -77,10 +77,10 @@ end
 function CenterGM:call_command_service(cmd_id, rpc, ...)
     local server_type = (cmd_id // 1000) % 10
     if server_type ~= 0 then
-        router_mgr:call_gateway_all(rpc, ...)
+        registry_mgr:broadcast_service("gateway", rpc, ...)
     else
-        router_mgr:call_login_all(rpc, ...)
-        router_mgr:call_gateway_all(rpc, ...)
+        registry_mgr:broadcast_service("login", rpc, ...)
+        registry_mgr:broadcast_service("gateway", rpc, ...)
     end
 end
 
@@ -103,10 +103,10 @@ function CenterGM:shield_service_proto(service_type, status)
     log_info("[CenterGM][shield_service_proto] service_type: {}, status:{}", service_type, status)
     -- 通知服务
     if service_type ~= 0 then
-        router_mgr:call_gateway_all("rpc_shield_service_proto", service_type, status)
+        registry_mgr:broadcast_service("gateway", "rpc_shield_service_proto", service_type, status)
     else
-        router_mgr:call_login_all("rpc_shield_service_proto", service_type, status)
-        router_mgr:call_gateway_all("rpc_shield_service_proto", service_type, status)
+        registry_mgr:broadcast_service("login", "rpc_shield_service_proto", service_type, status)
+        registry_mgr:broadcast_service("gateway", "rpc_shield_service_proto", service_type, status)
     end
 end
 
@@ -114,7 +114,8 @@ end
 function CenterGM:set_logger_level(service_id, level)
     log_info("[CenterGM][set_logger_level] service_id: {}, level:{}", service_id, level)
     -- 通知服务
-    router_mgr:broadcast(service_id, "rpc_set_logger_level", level)
+    local serv_name = service.sid2name(service_id)
+    registry_mgr:broadcast_service(serv_name, "rpc_set_logger_level", level)
 end
 
 -- 显示系统快照
@@ -122,15 +123,7 @@ function CenterGM:show_snapshot(service_name, index)
     log_info("[CenterGM][show_snapshot] service_name: {}, index:{}", service_name, index)
     -- 通知服务
     local quanta_id = make_sid(name2sid(service_name), index)
-    if service_name == "router" then
-        local ok, codeoe, res = router_mgr:call_router_id(quanta_id, "rpc_show_snapshot")
-        if not ok then
-            log_err("[CenterGM][show_snapshot] exec service={}-{} failed! codeoe={},res={}", service_name, index, codeoe, res)
-            return codeoe
-        end
-        return res
-    end
-    local ok, codeoe, res = router_mgr:call_target(quanta_id, "rpc_show_snapshot")
+    local ok, codeoe, res = registry_mgr:call_node_id(quanta_id, "rpc_show_snapshot")
     if not ok then
         log_err("[CenterGM][show_snapshot] exec service={}-{} failed! codeoe={},res={}", service_name, index, codeoe, res)
         return codeoe

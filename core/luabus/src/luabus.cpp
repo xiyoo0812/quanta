@@ -94,7 +94,7 @@ namespace luabus {
             "listen", &socket_tcp::listen,
             "invalid", &socket_tcp::invalid,
             "connect", &socket_tcp::connect,
-            "set_buff_size", &socket_udp::set_buff_size
+            "set_buff_size", &socket_tcp::set_buff_size
         );
         kit_state.new_class<lua_socket_mgr>(
             "wait", &lua_socket_mgr::wait,

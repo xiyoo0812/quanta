@@ -33,6 +33,10 @@ function logger.init()
     for lvl = LOG_LEVEL.DEBUG, LOG_LEVEL.FATAL do
         log.filter(lvl, lvl >= level)
     end
+    --添加loki输出目标
+    if environ.get("QUANTA_LOKI_URL") then
+        import("driver/loki.lua")
+    end
 end
 
 function logger.clean()

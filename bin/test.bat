@@ -40,11 +40,11 @@ ping -n 2 127.0.0.1 >nul
 
 rem ---------- 4. 按模式启动进程 ----------
 if "%MODE%"=="1" (
-    echo [test] start discover
-    start "discover" quanta.exe config/discover.conf --index=1
+    echo [test] start center
+    start "center" quanta.exe config/center.conf --index=1
     echo [test] start router
     start "router" quanta.exe config/router.conf --index=1
-    rem 等 discover/router 就绪再起 test, 避免 test 找不到路由
+    rem 等 center/router 就绪再起 test, 避免 test 找不到路由
     ping -n 3 127.0.0.1 >nul
     echo [test] start test1
     start "test1" quanta.exe config/test.conf --index=1

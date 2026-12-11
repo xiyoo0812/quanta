@@ -158,6 +158,7 @@ bool quanta_app::init() {
     quanta.set_function("register_signal", [](int n) { signal(n, on_signal); });
     quanta.set_function("getenv", [&](cpchar key) { return get_env(key); });
     quanta.set_function("setenv", [&](cpchar key, cpchar value) { return set_env(key, value, 1); });
+    quanta.set_function("stop", [&]() { if (g_app) { delete g_app; g_app = nullptr; } });
     auto sandbox = get_env("QUANTA_SANDBOX");
     if (sandbox) {
         if (!m_lua->run_script(std::format("require '{}'", sandbox), [&](vstring err) {

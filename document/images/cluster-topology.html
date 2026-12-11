@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Quanta 集群部署拓扑</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; width:1400px; height:926px; background:#ffffff;
+         font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif; color:#334155; }
+  .box { position:absolute; border:2px dashed #94a3b8; border-radius:18px; background:#fff; }
+  .frame { position:absolute; border:2px solid #7dabdc; border-radius:22px; background:#f4f9ff; }
+  .cap { position:absolute; font-size:13px; color:#7a8899; letter-spacing:.5px; }
+  .title { position:absolute; font-size:15px; color:#475569; font-weight:500; }
+  .node { position:absolute; display:flex; align-items:center; justify-content:center; gap:5px;
+          background:#eaf5fc; border:1px solid #a9d2e8; border-radius:11px;
+          font-size:11.5px; color:#1c5b7c; box-shadow:0 1px 3px rgba(28,91,124,.07); }
+  .more { position:absolute; display:flex; align-items:center; justify-content:center;
+          border:2px dashed #b6c3d1; border-radius:11px; background:#fbfdff;
+          font-size:12px; color:#9aa9b8; letter-spacing:1px; }
+  .entry { position:absolute; display:flex; align-items:center; justify-content:center; gap:5px;
+           border-radius:12px; font-size:11.5px; color:#fff; font-weight:500;
+           box-shadow:0 3px 8px rgba(0,0,0,.12); }
+  .pill { position:absolute; display:flex; align-items:center; justify-content:center; gap:5px;
+           border-radius:20px; font-size:12.5px; color:#fff; font-weight:500;
+           box-shadow:0 2px 6px rgba(34,197,94,.28); }
+  .inode { position:absolute; display:flex; align-items:center; justify-content:center;
+           border-radius:10px; font-size:12px; color:#fff; box-shadow:0 2px 5px rgba(0,0,0,.12); }
+  .lbl { position:absolute; font-size:11.5px; color:#7a8899; background:#fff; padding:0 5px; white-space:nowrap; }
+
+  /* ============ 连线统一体系（currentColor 驱动线段与箭头） ============ */
+  .sl { position:absolute; background:currentColor; }
+  .a-up::before { content:""; position:absolute; top:-1px; left:50%; transform:translateX(-50%);
+                  border-bottom:8px solid currentColor;
+                  border-left:4.5px solid transparent; border-right:4.5px solid transparent; }
+  .a-dn::after { content:""; position:absolute; bottom:-1px; left:50%; transform:translateX(-50%);
+                 border-top:8px solid currentColor;
+                 border-left:4.5px solid transparent; border-right:4.5px solid transparent; }
+  .a-lf::before { content:""; position:absolute; left:-1px; top:50%; transform:translateY(-50%);
+                  border-right:8px solid currentColor;
+                  border-top:4.5px solid transparent; border-bottom:4.5px solid transparent; }
+  .a-rt::after { content:""; position:absolute; right:-1px; top:50%; transform:translateY(-50%);
+                 border-left:8px solid currentColor;
+                 border-top:4.5px solid transparent; border-bottom:4.5px solid transparent; }
+
+  /* 注册总线（绿色虚线） */
+  .reg-h { position:absolute; height:1.6px; background:repeating-linear-gradient(90deg,#22c55e 0 6px,transparent 6px 11px); }
+  .reg-v { position:absolute; width:1.6px; background:repeating-linear-gradient(180deg,#22c55e 0 6px,transparent 6px 11px); }
+
+  .logo { position:absolute; display:flex; align-items:center; justify-content:center;
+          background:#fff; border:1px solid #e6ecf3; border-radius:14px;
+          box-shadow:0 2px 6px rgba(15,23,42,.06); }
+  .lg-t { position:absolute; font-size:11px; color:#5b6b7c; white-space:nowrap; }
+  /* 图例项：flex 保证线段与文字垂直居中对齐 */
+  .fig { position:absolute; display:flex; align-items:center; gap:8px; height:16px; }
+  .fig-t { font-size:11px; color:#5b6b7c; white-space:nowrap; line-height:16px; }
+  .fig-i { position:relative; width:30px; height:16px; flex:none; }
+  .fig-i > i { position:absolute; display:block; }
+
+  svg { display:block; }
+</style>
+</head>
+<body>
+
+<!-- ============ 顶部左：Accord 自动测试（集群外） ============ -->
+<div class="box" style="left:30px;top:24px;width:660px;height:140px;"></div>
+<div class="cap" style="left:30px;top:36px;width:660px;text-align:center;">Accord 自动测试（集群外）</div>
+
+<div class="inode" style="left:50px;top:68px;width:140px;height:44px;background:#0ea5e9;font-size:12.5px;">RobotEditor</div>
+<div class="sl a-rt" style="left:190px;top:89px;width:100px;height:1.8px;color:#94a3b8;"></div>
+<div class="inode" style="left:290px;top:68px;width:140px;height:44px;background:#6366f1;font-size:12.5px;">Accord 测试</div>
+<div class="sl a-rt" style="left:430px;top:89px;width:100px;height:1.8px;color:#94a3b8;"></div>
+<div class="inode" style="left:530px;top:68px;width:140px;height:44px;background:#f59e0b;font-size:12.5px;">Robot × N</div>
+
+<div class="lbl" style="left:50px;top:118px;width:140px;text-align:center;padding:0;font-size:10.5px;">可视化编排用例</div>
+<div class="lbl" style="left:290px;top:118px;width:140px;text-align:center;padding:0;font-size:10.5px;">HTTP 10401 · 调度</div>
+<div class="lbl" style="left:530px;top:118px;width:140px;text-align:center;padding:0;font-size:10.5px;">模拟真实客户端</div>
+
+<!-- ============ 顶部右：运维部署 ============ -->
+<div class="box" style="left:710px;top:24px;width:660px;height:140px;"></div>
+<div class="cap" style="left:710px;top:36px;width:660px;text-align:center;">运维部署（CI / CD）</div>
+
+<div class="inode" style="left:730px;top:68px;width:140px;height:44px;background:#f97316;font-size:12.5px;">Git Repo</div>
+<div class="sl a-rt" style="left:870px;top:89px;width:100px;height:1.8px;color:#94a3b8;"></div>
+<div class="inode" style="left:970px;top:68px;width:140px;height:44px;background:#fc6d26;font-size:12.5px;">GitLab CI</div>
+<div class="sl a-rt" style="left:1110px;top:89px;width:100px;height:1.8px;color:#94a3b8;"></div>
+<div class="inode" style="left:1210px;top:68px;width:140px;height:44px;background:#0ea5e9;font-size:12.5px;">Docker</div>
+
+<div class="lbl" style="left:730px;top:118px;width:140px;text-align:center;padding:0;font-size:10.5px;">代码仓库</div>
+<div class="lbl" style="left:970px;top:118px;width:140px;text-align:center;padding:0;font-size:10.5px;">构建 · 编译打包</div>
+<div class="lbl" style="left:1210px;top:118px;width:140px;text-align:center;padding:0;font-size:10.5px;">镜像分发</div>
+
+<!-- 顶部两框 → 集群（关于中心 700 对称：360 / 1040） -->
+<div class="sl a-dn" style="left:360px;top:164px;width:1.8px;height:32px;color:#f59e0b;"></div>
+<div class="lbl" style="left:370px;top:170px;font-size:10px;color:#b45309;">TCP 模拟客户端</div>
+<div class="sl a-dn" style="left:1040px;top:164px;width:1.8px;height:32px;color:#a855f7;"></div>
+<div class="lbl" style="left:1050px;top:170px;font-size:10px;color:#7e22ce;">部署 / 发布</div>
+
+<!-- ============ 左侧：客户端（框 30~230，中心 130，图标与文字全部居中） ============ -->
+<div class="box" style="left:30px;top:284px;width:200px;height:312px;"></div>
+<div class="cap" style="left:30px;top:296px;width:200px;text-align:center;">客户端</div>
+
+<!-- PC：44 宽，中心 130 → left 108 -->
+<svg style="position:absolute;left:108px;top:330px;" width="44" height="34" viewBox="0 0 44 34" fill="none" stroke="#3b82f6" stroke-width="2.2">
+  <rect x="2" y="2" width="40" height="25" rx="3"/><path d="M15 31h14M22 27v4"/>
+</svg>
+<div class="lbl" style="left:30px;top:368px;width:200px;text-align:center;padding:0;">PC</div>
+
+<!-- 手机：26 宽，中心 130 → left 117 -->
+<svg style="position:absolute;left:117px;top:396px;" width="26" height="42" viewBox="0 0 26 42" fill="none" stroke="#3b82f6" stroke-width="2.2">
+  <rect x="2" y="2" width="22" height="38" rx="4"/><path d="M11 35h4"/>
+</svg>
+<div class="lbl" style="left:30px;top:442px;width:200px;text-align:center;padding:0;">手机</div>
+
+<!-- 平板：38 宽，中心 130 → left 111 -->
+<svg style="position:absolute;left:111px;top:468px;" width="38" height="28" viewBox="0 0 38 28" fill="none" stroke="#3b82f6" stroke-width="2.2">
+  <rect x="2" y="2" width="34" height="24" rx="3"/><path d="M17 23h4"/>
+</svg>
+<div class="lbl" style="left:30px;top:500px;width:200px;text-align:center;padding:0;">平板</div>
+
+<div class="sl" style="left:50px;top:530px;width:160px;height:1.2px;color:#e2e8f0;"></div>
+<div class="lbl" style="left:30px;top:540px;width:200px;text-align:center;padding:0;font-size:10.5px;color:#94a3b8;">TCP / WebSocket 直连</div>
+<div class="lbl" style="left:30px;top:558px;width:200px;text-align:center;padding:0;font-size:10.5px;color:#94a3b8;">Gateway / Login</div>
+
+<!-- ============ 集群外框（居中：314 ~ 1086，中心 700） ============ -->
+<div class="frame" style="left:314px;top:196px;width:772px;height:452px;"></div>
+<div class="title" style="left:314px;top:208px;width:772px;text-align:center;">Quanta 服务集群</div>
+<div class="cap" style="left:314px;top:232px;width:772px;text-align:center;font-size:11.5px;">所有服务向 Center 注册并保持心跳 · GM / 运维指令由 Center 直发</div>
+<!-- 注册总线 -->
+<svg style="position:absolute;left:336px;top:268px;" width="729" height="361" viewBox="0 0 729 361">
+  <rect x="0.8" y="0.8" width="727.4" height="359.4" rx="16"
+        fill="none" stroke="#22c55e" stroke-width="1.6" stroke-dasharray="6 5"/>
+</svg>
+
+<!-- 顶行 -->
+<div class="entry" style="left:354px;top:308px;width:148px;height:52px;background:#2f6fed;border-color:#1d4fc0;">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6z"/></svg>
+  Gateway 1..N
+</div>
+<div class="node" style="left:535px;top:308px;width:148px;height:52px;">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 8.6a2.9 2.9 0 010 5.4"/></svg>
+  Lobby 1..N
+</div>
+<div class="node" style="left:716px;top:308px;width:148px;height:52px;">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h4l2.6-7 4 14L15 12h7"/></svg>
+  Online 1..N
+</div>
+<div class="more" style="left:897px;top:308px;width:148px;height:52px;">…</div>
+
+<!-- 顶行注册支线 -->
+<div class="reg-v" style="left:428px;top:269px;height:39px;"></div>
+<div class="reg-v" style="left:609px;top:269px;height:39px;"></div>
+<div class="reg-v" style="left:790px;top:269px;height:39px;"></div>
+<div class="reg-v" style="left:971px;top:269px;height:39px;"></div>
+
+<!-- 中行 -->
+<div class="more" style="left:354px;top:414px;width:104px;height:52px;">…</div>
+<div class="node" style="left:535px;top:414px;width:329px;height:52px;gap:8px;font-size:12.5px;">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <rect x="2" y="12" width="20" height="9" rx="2"/><path d="M6 16h.01M10 16h.01M14 16h.01M18 16h.01M12 4v8M8 8l4-4 4 4"/>
+  </svg>
+  Router 1..N
+</div>
+<div class="pill" style="left:897px;top:414px;width:148px;height:52px;flex-direction:column;gap:1px;background:#22c55e;">
+  <span style="display:flex;align-items:center;gap:5px;">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+      <circle cx="12" cy="12" r="2.6"/><circle cx="4.5" cy="5" r="1.8"/><circle cx="19.5" cy="5" r="1.8"/>
+      <circle cx="4.5" cy="19" r="1.8"/><circle cx="19.5" cy="19" r="1.8"/>
+      <path d="M6 6.4l4 4M18 6.4l-4 4M6 17.6l4-4M18 17.6l-4-4"/>
+    </svg>
+    Center
+  </span>
+  <span style="font-size:9.5px;font-weight:400;opacity:.92;">注册中心 / GM 分发</span>
+</div>
+
+<!-- 中行注册支线 -->
+<div class="reg-v" style="left:699px;top:269px;height:145px;"></div>
+<div class="reg-h" style="left:337px;top:440px;width:17px;"></div>
+<div class="reg-h" style="left:1045px;top:426px;width:20px;"></div>
+
+<!-- 底行 -->
+<div class="entry" style="left:354px;top:512px;width:148px;height:52px;background:#7c3aed;border-color:#5b21b6;">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l2 2"/></svg>
+  Login 1..N
+</div>
+<div class="node" style="left:535px;top:512px;width:148px;height:52px;">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>
+  </svg>
+  Cache 1..N
+</div>
+<div class="node" style="left:716px;top:512px;width:148px;height:52px;">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+  Scene 1..N
+</div>
+<div class="node" style="left:897px;top:512px;width:148px;height:52px;">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>
+  </svg>
+  DBSvr 1..N
+</div>
+
+<!-- 底行注册支线 -->
+<div class="reg-v" style="left:428px;top:564px;height:65px;"></div>
+<div class="reg-v" style="left:609px;top:564px;height:65px;"></div>
+<div class="reg-v" style="left:790px;top:564px;height:65px;"></div>
+<div class="reg-v" style="left:971px;top:564px;height:65px;"></div>
+
+<!-- ============ RPC 服务间调用（靛蓝，双向） ============ -->
+<div class="sl a-up a-dn" style="left:609px;top:360px;width:1.3px;height:54px;color:#6366f1;"></div>
+<div class="sl a-up a-dn" style="left:790px;top:360px;width:1.3px;height:54px;color:#6366f1;"></div>
+<!-- Gateway ↔ router -->
+<div class="sl a-up" style="left:428px;top:360px;width:1.3px;height:28px;color:#6366f1;"></div>
+<div class="sl" style="left:428px;top:387px;width:122px;height:1.3px;color:#6366f1;"></div>
+<div class="sl a-dn" style="left:550px;top:387px;width:1.3px;height:26px;color:#6366f1;"></div>
+<!-- 右上"…" ↔ router -->
+<div class="sl a-up" style="left:971px;top:360px;width:1.3px;height:26px;color:#6366f1;"></div>
+<div class="sl" style="left:849px;top:385px;width:122px;height:1.3px;color:#6366f1;"></div>
+<div class="sl a-dn" style="left:849px;top:385px;width:1.3px;height:28px;color:#6366f1;"></div>
+
+<!-- 中左"…" ↔ router -->
+<div class="sl a-lf a-rt" style="left:458px;top:439px;width:77px;height:1.3px;color:#6366f1;"></div>
+
+<!-- router ↔ Cache / Scene -->
+<div class="sl a-up a-dn" style="left:609px;top:466px;width:1.3px;height:46px;color:#6366f1;"></div>
+<div class="sl a-up a-dn" style="left:790px;top:466px;width:1.3px;height:46px;color:#6366f1;"></div>
+<!-- router ↔ DBSvr：折点与上方折线对齐（x=849 / 971），双向 -->
+<div class="sl a-up" style="left:849px;top:466px;width:1.3px;height:22px;color:#6366f1;"></div>
+<div class="sl" style="left:849px;top:488px;width:122px;height:1.3px;color:#6366f1;"></div>
+<div class="sl a-dn" style="left:971px;top:488px;width:1.3px;height:24px;color:#6366f1;"></div>
+<!-- router ↔ Login -->
+<div class="sl a-up" style="left:550px;top:466px;width:1.3px;height:24px;color:#6366f1;"></div>
+<div class="sl" style="left:428px;top:489px;width:122px;height:1.3px;color:#6366f1;"></div>
+<div class="sl a-dn" style="left:428px;top:489px;width:1.3px;height:22px;color:#6366f1;"></div>
+
+<!-- ============ 客户端接入（天蓝） ============ -->
+<div class="sl a-rt" style="left:230px;top:333px;width:124px;height:1.8px;color:#0ea5e9;"></div>
+<div class="lbl" style="left:250px;top:315px;color:#0284c7;">连接</div>
+<div class="sl a-rt" style="left:230px;top:537px;width:124px;height:1.8px;color:#0ea5e9;"></div>
+<div class="lbl" style="left:250px;top:519px;color:#0284c7;">登录</div>
+
+<!-- ============ 右侧：运维 Web 页面 ============ -->
+<div class="box" style="left:1170px;top:284px;width:200px;height:330px;"></div>
+<div class="cap" style="left:1170px;top:296px;width:200px;text-align:center;">运维 Web 页面</div>
+
+<div class="inode" style="left:1251px;top:322px;width:38px;height:38px;background:#e11d48;">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+    <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 6.5h.01M9 6.5h.01"/>
+  </svg>
+</div>
+<div class="lbl" style="left:1170px;top:366px;width:200px;text-align:center;padding:0;">GM 控制台</div>
+<div class="lbl" style="left:1170px;top:384px;width:200px;text-align:center;padding:0;font-size:10.5px;color:#9f1239;">HTTP 10301</div>
+
+<div class="sl" style="left:1186px;top:408px;width:168px;height:1.2px;color:#e2e8f0;"></div>
+
+<div class="lbl" style="left:1170px;top:418px;width:200px;text-align:center;padding:0;font-size:10.5px;color:#64748b;">指令下发 · 启停 · 监控</div>
+<div class="inode" style="left:1186px;top:438px;width:52px;height:28px;background:#22c55e;font-size:10px;">console</div>
+<div class="inode" style="left:1244px;top:438px;width:52px;height:28px;background:#64748b;font-size:10px;">gmlist</div>
+<div class="inode" style="left:1302px;top:438px;width:52px;height:28px;background:#ef4444;font-size:10px;">ops</div>
+
+<div class="lbl" style="left:1170px;top:478px;width:200px;text-align:center;padding:0;font-size:10.5px;color:#64748b;">热更新 · 快照 · 日志</div>
+<div class="inode" style="left:1186px;top:498px;width:52px;height:28px;background:#8b5cf6;font-size:10px;">hotfix</div>
+<div class="inode" style="left:1244px;top:498px;width:52px;height:28px;background:#0ea5e9;font-size:10px;">snap</div>
+<div class="inode" style="left:1302px;top:498px;width:52px;height:28px;background:#f59e0b;font-size:10px;">log</div>
+
+<div class="sl" style="left:1186px;top:538px;width:168px;height:1.2px;color:#e2e8f0;"></div>
+<div class="lbl" style="left:1170px;top:548px;width:200px;text-align:center;padding:0;font-size:10.5px;color:#94a3b8;">Center 内置 HttpServer</div>
+<div class="lbl" style="left:1170px;top:566px;width:200px;text-align:center;padding:0;font-size:10.5px;color:#94a3b8;">与 GM 指令同源，无需额外部署</div>
+
+<!-- Center → 运维 Web：HTTP 通道（青绿） -->
+<div class="sl a-lf" style="left:1045px;top:453px;width:125px;height:1.6px;color:#e11d48;"></div>
+<div class="lbl" style="left:1088px;top:457px;font-size:10px;color:#9f1239;">HTTP</div>
+
+<!-- ============ 数据总线（标注文字置于箭头右侧，不遮挡） ============ -->
+<div class="sl" style="left:700px;top:648px;width:1.8px;height:20px;color:#64748b;"></div>
+<div class="lbl" style="left:716px;top:672px;font-size:10px;color:#94a3b8;padding:0;">数据读写 · 日志 / 指标 / 链路采集</div>
+<div class="sl" style="left:240px;top:668px;width:920px;height:1.8px;color:#64748b;"></div>
+<div class="sl a-dn" style="left:240px;top:668px;width:1.8px;height:22px;color:#64748b;"></div>
+<div class="sl a-dn" style="left:700px;top:668px;width:1.8px;height:22px;color:#64748b;"></div>
+<div class="sl a-dn" style="left:1160px;top:668px;width:1.8px;height:22px;color:#64748b;"></div>
+
+<!-- ============ 底部三格 ============ -->
+
+<!-- 数据层 -->
+<div class="box" style="left:30px;top:690px;width:420px;height:160px;"></div>
+<div class="cap" style="left:30px;top:702px;width:420px;text-align:center;">数据层（存储 / 缓存）</div>
+
+<div class="logo" style="left:159px;top:724px;width:76px;height:76px;">
+  <svg width="46" height="46" viewBox="0 0 24 24">
+    <path d="M12 2.4c2.9 3.6 4.9 6.9 4.9 10.4 0 2.4-.9 4.3-2.3 5.5v2.5h-5.2v-2.5c-1.4-1.2-2.3-3.1-2.3-5.5 0-3.5 2-6.8 4.9-10.4z" fill="#4DB33D"/>
+    <path d="M12 6.2v13.6" stroke="#FFFFFF" stroke-width="1.25" stroke-linecap="round" opacity=".9"/>
+  </svg>
+</div>
+<div class="lbl" style="left:159px;top:806px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">MongoDB</div>
+
+<div class="logo" style="left:245px;top:724px;width:76px;height:76px;">
+  <svg width="44" height="44" viewBox="0 0 24 24">
+    <g fill="#DC382D">
+      <path d="M12 2.8 21 6.6l-9 3.8-9-3.8z"/>
+      <path d="M3 9.2l9 3.8 9-3.8v2.1l-9 3.8-9-3.8z"/>
+      <path d="M3 13.4l9 3.8 9-3.8v2.1l-9 3.8-9-3.8z"/>
+      <path d="M3 17.6l9 3.8 9-3.8v1.9l-9 3.8-9-3.8z"/>
+    </g>
+  </svg>
+</div>
+<div class="lbl" style="left:245px;top:806px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">Redis</div>
+
+<div class="lbl" style="left:50px;top:826px;width:380px;text-align:center;padding:0;font-size:10px;color:#94a3b8;">主从 / 集群 · 缓存 · KV · 注册数据</div>
+
+<!-- 可观测性 -->
+<div class="box" style="left:490px;top:690px;width:420px;height:160px;"></div>
+<div class="cap" style="left:490px;top:702px;width:420px;text-align:center;">可观测性（日志 / 指标 / 链路）</div>
+
+<div class="logo" style="left:535px;top:724px;width:76px;height:76px;">
+  <svg width="42" height="42" viewBox="0 0 24 24">
+    <g fill="none" stroke="#F5A623" stroke-width="1.9" stroke-linecap="round">
+      <path d="M4 5.5h11M4 9.5h16M4 13.5h9M4 17.5h13"/>
+    </g>
+    <circle cx="19" cy="13.5" r="1.9" fill="#F5A623"/>
+  </svg>
+</div>
+<div class="lbl" style="left:535px;top:806px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Loki</div>
+
+<div class="logo" style="left:613px;top:724px;width:76px;height:76px;">
+  <svg width="42" height="42" viewBox="0 0 24 24">
+    <path d="M12 21.4c-3.5 0-6.1-2.4-6.1-5.8 0-2.6 1.5-4.6 2.9-6.6 1-1.3 1.9-2.8 2.4-4.5.2-.6.9-.7 1.2-.1.9 1.9 1.7 3.2 2.5 4.4 1.4 1.9 2.9 3.8 2.9 6.5 0 3.6-2.4 6.1-5.8 6.1z" fill="#E6522C"/>
+    <path d="M12 18.4c-1.3 0-2.3-1-2.3-2.3 0-1.1.7-2 1.4-2.9.4-.5.7-1 .9-1.5.1-.3.5-.3.6 0 .2.5.5 1 .8 1.4.6 1 1.4 1.8 1.4 3 0 1.3-1 2.3-2.8 2.3z" fill="#FBEAE4"/>
+  </svg>
+</div>
+<div class="lbl" style="left:613px;top:806px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Prometheus</div>
+
+<div class="logo" style="left:691px;top:724px;width:76px;height:76px;">
+  <svg width="42" height="42" viewBox="0 0 24 24">
+    <g fill="#4F46E5">
+      <rect x="3.5" y="5" width="13" height="3.2" rx="1.6"/>
+      <rect x="6.5" y="10.4" width="14" height="3.2" rx="1.6" opacity=".72"/>
+      <rect x="9.5" y="15.8" width="9" height="3.2" rx="1.6" opacity=".45"/>
+    </g>
+  </svg>
+</div>
+<div class="lbl" style="left:691px;top:806px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Tempo</div>
+
+<div class="logo" style="left:769px;top:724px;width:76px;height:76px;">
+  <svg width="42" height="42" viewBox="0 0 24 24">
+    <path d="M3.5 17.5c3.4-.2 4.6-3.2 6.8-6.8C12 7.6 13.4 5 16.2 5c1.9 0 3.3 1 4 2.6" fill="none" stroke="#F46800" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="16.6" cy="5.4" r="2.3" fill="#F46800"/>
+    <path d="M3.5 20.5h17" stroke="#F46800" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+  </svg>
+</div>
+<div class="lbl" style="left:769px;top:806px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Grafana</div>
+
+<div class="lbl" style="left:510px;top:826px;width:380px;text-align:center;padding:0;font-size:10px;color:#94a3b8;">采集 → 存储 → 展示 · 全链路追踪</div>
+
+<!-- 文件存储 -->
+<div class="box" style="left:950px;top:690px;width:420px;height:160px;"></div>
+<div class="cap" style="left:950px;top:702px;width:420px;text-align:center;">文件存储（资源 / 配置）</div>
+
+<div class="logo" style="left:1079px;top:724px;width:76px;height:76px;">
+  <svg width="42" height="42" viewBox="0 0 24 24">
+    <path d="M3.5 6.5A2 2 0 0 1 5.5 4.5h4l1.8 2.2h6.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2z" fill="#A855F7"/>
+    <path d="M3.5 10.2h17" stroke="#FFFFFF" stroke-width="1.3"/>
+  </svg>
+</div>
+<div class="lbl" style="left:1079px;top:806px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">文件 / OSS</div>
+
+<div class="logo" style="left:1165px;top:724px;width:76px;height:76px;">
+  <svg width="42" height="42" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="3.1" fill="#9333EA"/>
+    <path d="M12 3.2v2.6M12 18.2v2.6M3.2 12h2.6M18.2 12h2.6M5.9 5.9l1.8 1.8M16.3 16.3l1.8 1.8M18.1 5.9l-1.8 1.8M7.7 16.3l-1.8 1.8"
+          stroke="#9333EA" stroke-width="1.9" stroke-linecap="round"/>
+  </svg>
+</div>
+<div class="lbl" style="left:1165px;top:806px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">配置表</div>
+
+<div class="lbl" style="left:970px;top:826px;width:380px;text-align:center;padding:0;font-size:10px;color:#94a3b8;">protobuf / Excel 配置 · 热更新分发</div>
+
+<!-- ============ 说明框（集群外组件，独立成框） ============ -->
+<!-- ============ 图例（单行，flex 对齐） ============ -->
+<div class="box" style="left:30px;top:866px;width:1340px;height:48px;border-radius:16px;"></div>
+<div class="cap" style="left:48px;top:882px;font-size:12px;">图例</div>
+
+<!-- 1 注册/心跳 -->
+<div class="fig" style="left:96px;top:882px;">
+  <span class="fig-i"><i style="left:0;top:7.2px;width:30px;height:1.6px;background:repeating-linear-gradient(90deg,#22c55e 0 6px,transparent 6px 11px);"></i></span>
+  <span class="fig-t">注册 / 心跳</span>
+</div>
+
+<!-- 2 RPC -->
+<div class="fig" style="left:252px;top:882px;">
+  <span class="fig-i" style="width:14px;">
+    <i style="left:6.3px;top:0;width:1.4px;height:16px;background:#6366f1;"></i>
+    <i style="left:2.5px;top:0;border-bottom:7px solid #6366f1;border-left:4.5px solid transparent;border-right:4.5px solid transparent;"></i>
+    <i style="left:2.5px;bottom:0;border-top:7px solid #6366f1;border-left:4.5px solid transparent;border-right:4.5px solid transparent;"></i>
+  </span>
+  <span class="fig-t">RPC 服务调用</span>
+</div>
+
+<!-- 3 客户端接入 -->
+<div class="fig" style="left:406px;top:882px;">
+  <span class="fig-i">
+    <i style="left:0;top:7.1px;width:22px;height:1.8px;background:#0ea5e9;"></i>
+    <i style="right:0;top:3.5px;border-left:8px solid #0ea5e9;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent;"></i>
+  </span>
+  <span class="fig-t">客户端接入</span>
+</div>
+
+<!-- 4 HTTP -->
+<div class="fig" style="left:556px;top:882px;">
+  <span class="fig-i">
+    <i style="left:0;top:7.2px;width:22px;height:1.6px;background:#e11d48;"></i>
+    <i style="left:0;top:3.5px;border-right:8px solid #e11d48;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent;"></i>
+  </span>
+  <span class="fig-t">HTTP 运维通道</span>
+</div>
+
+<!-- 5 Robot -->
+<div class="fig" style="left:722px;top:882px;">
+  <span class="fig-i" style="width:14px;">
+    <i style="left:6.1px;top:0;width:1.8px;height:16px;background:#f59e0b;"></i>
+    <i style="left:2.1px;bottom:0;border-top:8px solid #f59e0b;border-left:4.5px solid transparent;border-right:4.5px solid transparent;"></i>
+  </span>
+  <span class="fig-t">Robot 模拟客户端</span>
+</div>
+
+<!-- 6 CI/CD -->
+<div class="fig" style="left:892px;top:882px;">
+  <span class="fig-i" style="width:14px;">
+    <i style="left:6.1px;top:0;width:1.8px;height:16px;background:#a855f7;"></i>
+    <i style="left:2.1px;bottom:0;border-top:8px solid #a855f7;border-left:4.5px solid transparent;border-right:4.5px solid transparent;"></i>
+  </span>
+  <span class="fig-t">CI / CD 部署发布</span>
+</div>
+
+<!-- 7 数据 -->
+<div class="fig" style="left:1062px;top:882px;">
+  <span class="fig-i" style="width:14px;">
+    <i style="left:6.1px;top:0;width:1.8px;height:16px;background:#64748b;"></i>
+    <i style="left:2.1px;bottom:0;border-top:8px solid #64748b;border-left:4.5px solid transparent;border-right:4.5px solid transparent;"></i>
+  </span>
+  <span class="fig-t">数据读写 / 采集</span>
+</div>
+
+<!-- 8 进程内 -->
+<div class="fig" style="left:1206px;top:882px;">
+  <span class="fig-i">
+    <i style="left:0;top:7.1px;width:22px;height:1.8px;background:#94a3b8;"></i>
+    <i style="right:0;top:3.5px;border-left:8px solid #94a3b8;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent;"></i>
+  </span>
+  <span class="fig-t">进程内调用</span>
+</div>
+
+</body>
+</html>

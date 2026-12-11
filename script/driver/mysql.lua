@@ -1,4 +1,6 @@
 --mysql.lua
+local tls           = require("luatls")
+
 local Socket        = import("driver/socket.lua")
 
 local lsha1         = tls.sha1

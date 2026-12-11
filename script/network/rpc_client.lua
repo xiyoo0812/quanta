@@ -92,7 +92,13 @@ function RpcClient:dispatch_message(socket, recv_len, session_id, flag, source, 
     -- 事件分发
     if flag & FLAG_REQ == FLAG_REQ then
         if session_id > 0 then
-            socket.callback(rpc, session_id, source, FLAG_RES, event_mgr:notify_event(rpc, socket, ...))
+            local ok, code, res = event_mgr:notify_event(rpc, socket, ...)
+            --非router连接(如center直连)用原路返回, 否则经router转发回执
+            if self.id == 0 then
+                socket.call_rpc(rpc, session_id, FLAG_RES, ok, code, res)
+            else
+                socket.callback(rpc, session_id, source, FLAG_RES, ok, code, res)
+            end
         else
             event_mgr:notify_event(rpc, socket, ...)
         end

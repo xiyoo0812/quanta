@@ -1,11 +1,13 @@
 taskkill /f /im quanta.exe
 
-start "discover" quanta.exe config/discover.conf --index=1 --port=1
+rem center是注册中心,必须最先启动,其他节点才有地方注册
+start "center"   quanta.exe config/center.conf   --index=1 --port=1
+ping -n 2 127.0.0.1 >nul
+
 start "router1"  quanta.exe config/router.conf   --index=1 --port=1
 start "cache1"   quanta.exe config/cache.conf    --index=1 --port=1
 start "mongo"    quanta.exe config/mongo.conf    --index=1 --port=1
 start "gate1"    quanta.exe config/gateway.conf  --index=1 --port=1
-start "center"   quanta.exe config/center.conf   --index=1 --port=1
 start "online"   quanta.exe config/online.conf   --index=1 --port=1
 start "login"    quanta.exe config/login.conf    --index=1 --port=1
 start "lobby"    quanta.exe config/lobby.conf    --index=1 --port=1

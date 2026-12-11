@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>quanta layered architecture</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1400px; height: 926px; background: #fff;
+         font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif; color: #334155; }
+  .dash { position: absolute; border: 1.5px dashed #94a3b8; border-radius: 14px; background: #fff; }
+  .cap { position: absolute; font-size: 13px; color: #475569; }
+  .layer { position: absolute; font-size: 17px; color: #334155; font-weight: 500; }
+  .node { position: absolute; display: flex; align-items: center; justify-content: center;
+          background: #e4f2fa; border: 1px solid #7fb2cc; border-radius: 6px;
+          font-size: 13px; color: #155e75; }
+  .inode { position: absolute; display: flex; align-items: center; justify-content: center;
+           border-radius: 8px; font-size: 12px; color: #fff; }
+  .line { position: absolute; height: 0; border-top: 1.5px dashed #94a3b8; }
+  /* 原 1200x760 设计稿整体缩放至 1400 宽，保持视觉比例 */
+  .wrap { position: absolute; left: 50%; top: 50%; width: 1200px; height: 760px;
+          transform: translate(-50%, calc(-50% + 22px)) scale(1.15); transform-origin: center center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- 分层虚线 -->
+<div class="line" style="left:20px;top:135px;width:965px;"></div>
+<div class="line" style="left:20px;top:335px;width:965px;"></div>
+<div class="line" style="left:20px;top:425px;width:965px;"></div>
+<div class="line" style="left:20px;top:565px;width:965px;"></div>
+<div class="line" style="left:20px;top:655px;width:965px;"></div>
+
+<div class="layer" style="left:30px;top:100px;">Service</div>
+<div class="layer" style="left:30px;top:240px;">Frame</div>
+<div class="layer" style="left:30px;top:385px;">Bind</div>
+<div class="layer" style="left:30px;top:505px;">Base</div>
+<div class="layer" style="left:30px;top:620px;">System</div>
+
+<!-- Service 层 -->
+<div class="node" style="left:150px;top:70px;width:100px;height:48px;">Login</div>
+<div class="node" style="left:270px;top:70px;width:100px;height:48px;">Lobby</div>
+<div class="node" style="left:390px;top:70px;width:100px;height:48px;">Gateway</div>
+<div class="node" style="left:510px;top:70px;width:100px;height:48px;">Center</div>
+<div class="node" style="left:630px;top:70px;width:100px;height:48px;">Dbsvr</div>
+<div class="node" style="left:750px;top:70px;width:100px;height:48px;">Cache</div>
+<div class="node" style="left:870px;top:70px;width:100px;height:48px;">…</div>
+
+<!-- Frame 层 -->
+<div class="dash" style="left:140px;top:145px;width:840px;height:180px;"></div>
+<div class="cap" style="left:154px;top:153px;">Quanta 框架层</div>
+<div class="node" style="left:156px;top:175px;width:120px;height:48px;">OOP</div>
+<div class="node" style="left:292px;top:175px;width:120px;height:48px;">Router</div>
+<div class="node" style="left:428px;top:175px;width:120px;height:48px;">Config</div>
+<div class="node" style="left:564px;top:175px;width:120px;height:48px;">Network</div>
+<div class="node" style="left:700px;top:175px;width:120px;height:48px;">Store</div>
+<div class="node" style="left:836px;top:175px;width:120px;height:48px;">Timer</div>
+<div class="node" style="left:156px;top:245px;width:120px;height:48px;">RPC</div>
+<div class="node" style="left:292px;top:245px;width:120px;height:48px;">Worker</div>
+<div class="node" style="left:428px;top:245px;width:120px;height:48px;">Service</div>
+<div class="node" style="left:564px;top:245px;width:120px;height:48px;">Robot</div>
+<div class="node" style="left:700px;top:245px;width:120px;height:48px;">GM</div>
+<div class="node" style="left:836px;top:245px;width:120px;height:48px;">Hotfix</div>
+
+<!-- Bind 层 -->
+<div class="dash" style="left:140px;top:350px;width:840px;height:60px;"></div>
+<div class="cap" style="left:154px;top:358px;">Bind</div>
+<div class="node" style="left:300px;top:358px;width:420px;height:44px;">Luakit（C++ / Lua 互操作）</div>
+
+<!-- Base 层 -->
+<div class="dash" style="left:140px;top:445px;width:250px;height:110px;"></div>
+<div class="cap" style="left:154px;top:453px;">IO</div>
+<div class="node" style="left:156px;top:485px;width:64px;height:44px;font-size:12px;">Iocp</div>
+<div class="node" style="left:236px;top:485px;width:64px;height:44px;font-size:12px;">Epoll</div>
+<div class="node" style="left:316px;top:485px;width:64px;height:44px;font-size:12px;">Kqueue</div>
+<div class="dash" style="left:410px;top:445px;width:570px;height:110px;"></div>
+<div class="cap" style="left:424px;top:453px;">Extend（C++ 扩展模块）</div>
+<div class="node" style="left:424px;top:485px;width:80px;height:44px;">Lua</div>
+<div class="node" style="left:518px;top:485px;width:80px;height:44px;">LTimer</div>
+<div class="node" style="left:612px;top:485px;width:80px;height:44px;">LCodec</div>
+<div class="node" style="left:706px;top:485px;width:80px;height:44px;">LLog</div>
+<div class="node" style="left:800px;top:485px;width:80px;height:44px;">LPB</div>
+<div class="node" style="left:894px;top:485px;width:80px;height:44px;">…</div>
+
+<!-- System 层 -->
+<div class="node" style="left:150px;top:590px;width:180px;height:48px;">Windows</div>
+<div class="node" style="left:350px;top:590px;width:180px;height:48px;">Linux</div>
+<div class="node" style="left:550px;top:590px;width:180px;height:48px;">macOS</div>
+<div class="node" style="left:750px;top:590px;width:180px;height:48px;">Android</div>
+
+<!-- 右侧外部设施 -->
+<div class="dash" style="left:1000px;top:60px;width:180px;height:600px;"></div>
+<div class="cap" style="left:1014px;top:68px;">外部服务 / 设施</div>
+<div class="inode" style="left:1020px;top:100px;width:140px;height:48px;background:#f59e0b;">Sdk</div>
+<div class="inode" style="left:1020px;top:168px;width:140px;height:48px;background:#3b82f6;">Mongo</div>
+<div class="inode" style="left:1020px;top:236px;width:140px;height:48px;background:#ef4444;">Redis</div>
+<div class="inode" style="left:1020px;top:304px;width:140px;height:48px;background:#8b5cf6;">etcd</div>
+<div class="inode" style="left:1020px;top:372px;width:140px;height:48px;background:#0ea5e9;">Webhook</div>
+<div class="inode" style="left:1020px;top:440px;width:140px;height:48px;background:#22c55e;">Loki</div>
+<div class="inode" style="left:1020px;top:508px;width:140px;height:48px;background:#f97316;">Prometheus</div>
+<div class="inode" style="left:1020px;top:576px;width:140px;height:48px;background:#6366f1;">Grafana</div>
+
+</div>
+</body>
+</html>
