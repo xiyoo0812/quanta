@@ -33,15 +33,8 @@ function CodecTest:run()
     self:report("guid source", group == 5 and index == 512, sformat("{},{}", group, index), "5,512")
 
     ------------------------------------------------------------------
-    --3. serialize / luakit encode / hex
+    --3. hex 编解码(serialize / luakit.encode 见 basic/luakit_test.lua)
     ------------------------------------------------------------------
-    local t = { [3.63] = 1, 2, 3, 4, a = 2, b = { s = 3, d = "4" }, e = true }
-    local tt = string.unserialize(string.serialize(t))
-    self:report("serialize/unserialize", type(tt) == "table" and tt.a == 2 and tt.b.d == "4", tt and tt.a, 2)
-    local bufe = luakit.encode({ a = 1, c = { ab = 2 } })
-    local datae = luakit.decode(bufe, #bufe)
-    self:report("luakit encode/decode", type(datae) == "table" and datae.a == 1 and datae.c.ab == 2,
-        datae and datae.a, 1)
     --hex_encode 返回复用静态 buffer, 连续调用会互相覆盖; 只取一次结果
     local hexab = hex("AB")
     self:report("hex_encode", hexab == "4142", hexab, "4142")

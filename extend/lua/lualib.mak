@@ -30,11 +30,12 @@ MYCFLAGS =
 
 #需要定义的FLAG
 MYCFLAGS += -Wno-sign-compare
-MYCFLAGS += -Wno-unused-function
-MYCFLAGS += -Wno-unused-variable
 MYCFLAGS += -Wno-unused-parameter
-MYCFLAGS += -Wno-unused-but-set-variable
 MYCFLAGS += -Wno-unused-but-set-parameter
+MYCFLAGS += -Wno-unused-variable
+MYCFLAGS += -Wno-unused-but-set-variable
+MYCFLAGS += -Wno-unused-function
+MYCFLAGS += -Wno-deprecated
 
 #c标准库版本
 #gnu99/gnu11/gnu17
@@ -62,6 +63,9 @@ LDFLAGS =
 #需要连接的库文件
 LIBS =
 #自定义库
+ifeq ($(UNAME_S), Darwin)
+LIBS += -lreadline
+endif
 #系统库
 LIBS += -lm -ldl -lstdc++ -lpthread
 
@@ -72,8 +76,8 @@ endif
 ifndef CX
 CX = c++
 endif
-CFLAGS = -g -O2 -Wall -Wno-deprecated $(STDC) $(MYCFLAGS)
-CXXFLAGS = -g -O2 -Wall -Wno-deprecated $(STDCPP) $(MYCFLAGS)
+CFLAGS = -g -O2 -Wall -fexceptions $(STDC) $(MYCFLAGS)
+CXXFLAGS = -g -O2 -Wall -fexceptions $(STDCPP) $(MYCFLAGS)
 
 #项目目录
 ifndef SOLUTION_DIR

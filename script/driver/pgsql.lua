@@ -1,4 +1,6 @@
 --pgsql.lua
+local tls           = require("luatls")
+
 local Socket        = import("driver/socket.lua")
 
 local log_err       = logger.err
