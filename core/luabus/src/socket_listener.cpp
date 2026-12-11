@@ -2,10 +2,10 @@
 #include "socket_mgr.h"
 #include "socket_listener.h"
 
+
 #ifdef IO_IOCP
-socket_listener::socket_listener(socket_mgr* mgr, LPFN_ACCEPTEX accept_func, LPFN_GETACCEPTEXSOCKADDRS addrs_func) {
-    mgr->increase_count();
-    m_token = mgr->new_token();
+socket_listener::socket_listener(socket_mgr* mgr, uint32_t token, LPFN_ACCEPTEX accept_func, LPFN_GETACCEPTEXSOCKADDRS addrs_func) {
+    m_token = token;
     m_accept_func = accept_func;
     m_addrs_func = addrs_func;
     m_kind = m_token;
@@ -15,9 +15,8 @@ socket_listener::socket_listener(socket_mgr* mgr, LPFN_ACCEPTEX accept_func, LPF
     }
 }
 #else
-socket_listener::socket_listener(socket_mgr* mgr) {
-    mgr->increase_count();
-    m_token = mgr->new_token();
+socket_listener::socket_listener(socket_mgr* mgr, uint32_t token) {
+    m_token = token;
     m_kind = m_token;
     m_mgr = mgr;
 }
@@ -100,9 +99,8 @@ void socket_listener::on_complete(WSAOVERLAPPED* ovl) {
 
     set_no_block(node->fd);
 
-    uint32_t token = m_mgr->accept_stream(m_token, node->fd, ip);
+    m_mgr->accept_stream(m_token, node->fd, ip);
     node->fd = INVALID_SOCKET;
-    m_accept_cb(token);
     queue_accept(ovl);
 }
 
@@ -111,18 +109,16 @@ void socket_listener::queue_accept(WSAOVERLAPPED* ovl) {
 
     assert(node >= m_nodes && node < m_nodes + _countof(m_nodes));
     assert(node->fd == INVALID_SOCKET);
-
     sockaddr_storage listen_addr;
     socklen_t listen_addr_len = sizeof(listen_addr);
     getsockname(m_fd, (sockaddr*)&listen_addr, &listen_addr_len);
-
     while (m_link_status == LINK_CONNECTED) {
         memset(ovl, 0, sizeof(*ovl));
         // 注,AF_INET6本身是可以支持ipv4的,但是...需要win10以上版本,win7不支持, 所以这里取listen_addr
         node->fd = socket(listen_addr.ss_family, SOCK_STREAM, IPPROTO_IP);
         if (node->fd == INVALID_SOCKET) {
             m_link_status = LINK_CLOSED;
-            m_error_cb("new-socket-failed");
+            m_mgr->push_error(m_token, "new-socket-failed");
             return;
         }
 
@@ -139,7 +135,7 @@ void socket_listener::queue_accept(WSAOVERLAPPED* ovl) {
                 closesocket(node->fd);
                 node->fd = INVALID_SOCKET;
                 m_link_status = LINK_CLOSED;
-                m_error_cb(txt);
+                m_mgr->push_error(m_token, txt);
                 return;
             }
             m_ovl_ref++;
@@ -155,9 +151,8 @@ void socket_listener::queue_accept(WSAOVERLAPPED* ovl) {
         (*m_addrs_func)(node->buffer, 0, sizeof(node->buffer[0]), sizeof(node->buffer[1]), &local_addr, &local_addr_len, &remote_addr, &remote_addr_len);
         get_ip_string(ip, sizeof(ip), remote_addr);
 
-        uint32_t token = m_mgr->accept_stream(m_token, node->fd, ip);
+        m_mgr->accept_stream(m_token, node->fd, ip);
         node->fd = INVALID_SOCKET;
-        m_accept_cb(token);
     }
 }
 #endif
@@ -185,9 +180,7 @@ void socket_listener::on_can_recv(size_t max_len, bool is_eof) {
         set_no_delay(fd, 1);
         set_close_on_exec(fd);
 
-        uint32_t token = m_mgr->accept_stream(m_token, fd, ip);
-        m_accept_cb(token);
+        m_mgr->accept_stream(m_token, fd, ip);
     }
 }
 #endif
-

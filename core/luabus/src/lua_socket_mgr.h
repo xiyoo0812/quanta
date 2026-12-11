@@ -16,10 +16,14 @@ public:
     }
 };
 
+// Lua 线程侧的 socket 门面：
+//   1. 启动/停止网络线程
+//   2. wait() 从入站通道取事件并按 token 派发给节点（替代原来的内联回调）
+//   3. 编解码 codec 分离：编码留在本线程，解码归网络线程
 class lua_socket_mgr final
 {
 public:
-    ~lua_socket_mgr(){}
+    ~lua_socket_mgr();
     bool setup(lua_State* L, int max_fd);
     int get_sendbuf_size(uint32_t token);
     int get_recvbuf_size(uint32_t token);
@@ -31,7 +35,7 @@ public:
     bool check_service(uint32_t server_id, uint32_t client_id);
     int listen(lua_State* L, const char* ip, int port);
     int connect(lua_State* L, const char* ip, int port, int timeout);
-    int wait(int64_t now, int timeout) { return m_mgr->wait(now, timeout); }
+    int wait(int64_t now, int timeout);
     int broadcast(lua_State* L, codec_base* codec, uint32_t kind);
     int broadgroup(lua_State* L, codec_base* codec);
     void set_codec(uint32_t token, codec_base* codec);
@@ -39,11 +43,19 @@ public:
     std::vector<uint32_t> query_servers(uint32_t client_id);
 
 private:
-    luabuf m_buf;
-    lua_State* m_lvm;
-    luarpc_codec m_codec;
+    int drain_events();
+    void dispatch_event(net_head& head, slice* body);
+
+    luabuf m_buf;                       // 编码缓冲（Lua线程）
+    luabuf m_lua_buf;                   // 解码缓冲（Lua线程）
+    luabuf m_dec_buf;                   // 拆包缓冲（网络线程）
+    luabuf m_evt_buf;                   // 事件落地缓冲（Lua线程）
+    lua_State* m_lvm = nullptr;
+    luarpc_codec m_encode_codec;        // Lua线程：广播/路由编码
+    luarpc_codec m_decode_codec;        // 网络线程：只做拆包
+    luarpc_codec m_lua_codec;           // Lua线程：事件解码
     stdsptr<socket_mgr> m_mgr;
     stdsptr<socket_relay> m_relay;
     stdsptr<socket_router> m_router;
+    stdsptr<node_registry> m_registry;
 };
-

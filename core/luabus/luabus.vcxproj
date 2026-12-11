@@ -13,6 +13,8 @@
   <ItemGroup>
     <ClInclude Include="src\lua_socket_mgr.h" />
     <ClInclude Include="src\lua_socket_node.h" />
+    <ClInclude Include="src\net_channel.h" />
+    <ClInclude Include="src\net_waker.h" />
     <ClInclude Include="src\socket_dns.h" />
     <ClInclude Include="src\socket_helper.h" />
     <ClInclude Include="src\socket_listener.h" />

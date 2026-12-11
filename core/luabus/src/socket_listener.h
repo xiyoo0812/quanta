@@ -5,17 +5,15 @@
 struct socket_listener : public socket_object
 {
 #ifdef IO_IOCP
-    socket_listener(socket_mgr* mgr, LPFN_ACCEPTEX accept_func, LPFN_GETACCEPTEXSOCKADDRS addrs_func);
+    socket_listener(socket_mgr* mgr, uint32_t token, LPFN_ACCEPTEX accept_func, LPFN_GETACCEPTEXSOCKADDRS addrs_func);
 #else
-    socket_listener(socket_mgr* mgr);
+    socket_listener(socket_mgr* mgr, uint32_t token);
 #endif
 
     ~socket_listener();
     bool setup(socket_t fd);
     bool get_remote_ip(std::string& ip) override { return false; }
     bool update(int64_t now) override;
-    void set_accept_callback(const std::function<void(uint32_t)> cb) override { m_accept_cb = cb; }
-    void set_error_callback(const std::function<void(const char*)> cb) override { m_error_cb = cb; }
 
 #ifdef IO_IOCP
     void on_complete(WSAOVERLAPPED* ovl);
@@ -26,8 +24,6 @@ struct socket_listener : public socket_object
 
 private:
     socket_mgr* m_mgr = nullptr;
-    std::function<void(int)> m_accept_cb;
-    std::function<void(const char*)> m_error_cb;
 
 #ifdef IO_IOCP
     struct listen_node {

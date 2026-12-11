@@ -4,6 +4,7 @@ namespace luakit {
 
     template <size_t CAPACITY = 8192>
     class spscbuff {
+        static_assert(CAPACITY > 0 && (CAPACITY & (CAPACITY - 1)) == 0, "spscbuff CAPACITY must be power of 2");
     public:
         spscbuff() : mask_(CAPACITY - 1) {
             write_idx_.store(0, std::memory_order_relaxed);
@@ -24,21 +25,46 @@ namespace luakit {
             return copy_from_buffer(data, read, len);
         }
 
+        size_t peek_available() {
+            return size();
+        }
+
+        // 单生产者一次发布两段数据，消费端要么看到完整帧，要么什么都看不到
+        bool push_pair(const uint8_t* part1, size_t len1, const uint8_t* part2, size_t len2) {
+            size_t write = write_idx_.load(std::memory_order_relaxed);
+            size_t read  = read_idx_.load(std::memory_order_acquire);
+            size_t len   = len1 + len2;
+            if (CAPACITY - (write - read) < len) return false;
+            if (len1 > 0) copy_to_buffer(part1, write, len1);
+            if (len2 > 0) copy_to_buffer(part2, write + len1, len2);
+            write_idx_.store(write + len, std::memory_order_release);
+            return true;
+        }
+
         virtual bool push(const uint8_t* src, size_t len) { 
             size_t write = write_idx_.load(std::memory_order_relaxed);
             size_t read  = read_idx_.load(std::memory_order_acquire);
             if (CAPACITY - (write - read) < len) return false;
             copy_to_buffer(src, write, len);
-            write_idx_.fetch_add(len, std::memory_order_release);
+            write_idx_.store(write + len, std::memory_order_release);
             return true;
         }
 
         bool pop(uint8_t* dst, size_t len = 0) {
             size_t read  = read_idx_.load(std::memory_order_relaxed);
             size_t write = write_idx_.load(std::memory_order_acquire);
-            if (write - read < len) return false;
-            copy_from_buffer(dst, read, len);
-            read_idx_.fetch_add(len, std::memory_order_release);
+            if (len > write - read) return false;
+            if (len > 0) copy_from_buffer(dst, read, len);
+            read_idx_.store(read + len, std::memory_order_release);
+            return true;
+        }
+
+        // 只推进读游标，用于跳过无法容纳的异常帧
+        bool skip(size_t len) {
+            size_t read  = read_idx_.load(std::memory_order_relaxed);
+            size_t write = write_idx_.load(std::memory_order_acquire);
+            if (len > write - read) return false;
+            read_idx_.store(read + len, std::memory_order_release);
             return true;
         }
 

@@ -7,6 +7,12 @@
     <ClInclude Include="src\lua_socket_node.h">
       <Filter>src</Filter>
     </ClInclude>
+    <ClInclude Include="src\net_channel.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\net_waker.h">
+      <Filter>src</Filter>
+    </ClInclude>
     <ClInclude Include="src\socket_dns.h">
       <Filter>src</Filter>
     </ClInclude>

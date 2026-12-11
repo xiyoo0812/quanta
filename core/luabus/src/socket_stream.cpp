@@ -5,19 +5,17 @@
 #include "socket_router.h"
 
 #ifdef IO_IOCP
-socket_stream::socket_stream(socket_mgr* mgr, socket_t fd, LPFN_CONNECTEX connect_func) {
-    mgr->increase_count();
+socket_stream::socket_stream(socket_mgr* mgr, uint32_t token, socket_t fd, LPFN_CONNECTEX connect_func) {
     m_mgr = mgr;
     m_fd = fd;
-    m_token = mgr->new_token();
+    m_token = token;
     m_connect_func = connect_func;
     m_ip[0] = 0;
 }
 #endif
 
-socket_stream::socket_stream(socket_mgr* mgr, socket_t fd) {
-    mgr->increase_count();
-    m_token = mgr->new_token();
+socket_stream::socket_stream(socket_mgr* mgr, uint32_t token, socket_t fd) {
+    m_token = token;
     m_fd = fd;
     m_mgr = mgr;
     m_ip[0] = 0;
@@ -48,14 +46,15 @@ bool socket_stream::accept_socket(socket_t fd, const char ip[]) {
     strncpy(m_ip, ip, INET_ADDRSTRLEN - 1);
     m_fd = fd;
     m_link_status = LINK_CONNECTED;
+    m_wait_codec = true;
     m_last_recv_time = luakit::steady_ms();
     return true;
 }
 
-void socket_stream::connect(const char ip[], int port, int timeout) {
-    if (resolver_ip(&m_addr, ip, port)) {
-        m_connecting_time = luakit::steady_ms() + timeout;
-    }
+void socket_stream::connect(const sockaddr_in& addr, const char ip[], int timeout) {
+    memcpy(&m_addr, &addr, sizeof(m_addr));
+    strncpy(m_ip, ip, sizeof(m_ip) - 1);
+    m_connecting_time = luakit::steady_ms() + timeout;
 }
 
 void socket_stream::close() {
@@ -73,6 +72,28 @@ void socket_stream::close() {
     }
 #endif
     m_link_status = LINK_CLOSING;
+}
+
+// 硬关闭：丢弃发送缓冲，不等 graceful 收尾（用于队列满/线程退出等场景）
+void socket_stream::abort_close(const char* reason) {
+    if (m_link_status == LINK_CLOSED) {
+        return;
+    }
+    m_send_buffer->clean();
+    if (m_fd != INVALID_SOCKET) {
+        ::shutdown(m_fd, SD_BOTH);
+#ifdef IO_IOCP
+        if (wsa_io_cancel(m_fd, m_recv_ovl)) {
+            m_ovl_ref--;
+        }
+#endif
+    }
+    m_link_status = LINK_CLOSED;
+    m_mgr->push_error(m_token, reason);
+}
+
+void socket_stream::abort_shutdown(const char* reason) {
+    abort_close(reason);
 }
 
 bool socket_stream::update(int64_t now) {
@@ -140,7 +161,7 @@ bool socket_stream::do_connect() {
     }
 
     memset(&m_send_ovl, 0, sizeof(m_send_ovl));
-    auto ret = (*m_connect_func)(m_fd, &m_addr, sizeof(sockaddr), nullptr, 0, nullptr, &m_send_ovl);
+    auto ret = (*m_connect_func)(m_fd, (sockaddr*)&m_addr, sizeof(m_addr), nullptr, 0, nullptr, &m_send_ovl);
     if (!ret) {
         int err = get_socket_error();
         if (err == ERROR_IO_PENDING) {
@@ -164,7 +185,7 @@ bool socket_stream::do_connect() {
 
 #ifndef IO_IOCP
 bool socket_stream::do_connect() {
-    auto ret = ::connect(m_fd, &m_addr, sizeof(sockaddr));
+    auto ret = ::connect(m_fd, (sockaddr*)&m_addr, sizeof(m_addr));
     if (ret != SOCKET_ERROR) {
         on_connect(true, "ok");
         return true;
@@ -405,7 +426,9 @@ void socket_stream::do_recv(size_t max_len, bool is_eof) {
 void socket_stream::dispatch_package() {
     int64_t now = luakit::steady_ms();
     while (m_link_status == LINK_CONNECTED) {
-        if (!m_codec){
+        if (!m_codec) {
+            // 新接入的连接在 Lua 侧下发 codec 之前先攒着，不要误判成协议错误
+            if (m_wait_codec) break;
             on_error("codec-is-null");
             break;
         }
@@ -427,17 +450,10 @@ void socket_stream::dispatch_package() {
             m_recv_buffer->pop_size(package_size);
             continue;
         }
-        // 数据回调
+        // 数据回调：拷贝事件到通道，slice 在下一轮就会被复用
         slice->resize(package_size);
-        try {
-            m_package_cb(slice);
-        } catch(const std::length_error&) {
-            break;
-        } catch(const std::range_error&) {
-            m_recv_buffer->pop_size(m_codec->get_packet_len());
-            break;
-        } catch(const std::exception& e) {
-            on_error(e.what());
+        if (!m_mgr->push_data(m_token, slice)) {
+            on_error("event-queue-full");
             break;
         }
         // 接收缓冲读游标调整
@@ -452,7 +468,7 @@ void socket_stream::on_error(const char err[]) {
     if (m_link_status == LINK_CONNECTED) {
         // kqueue实现下,如果eof时不及时关闭或unwatch,则会触发很多次eof
         m_link_status = LINK_CLOSED;
-        m_error_cb(err);
+        m_mgr->push_error(m_token, err);
     }
 }
 
@@ -461,7 +477,8 @@ void socket_stream::on_connect(bool ok, const char reason[]) {
         m_link_status = LINK_CLOSED;
     } else {
         m_link_status = LINK_CONNECTED;
+        m_wait_codec = false;
         m_last_recv_time = luakit::steady_ms();
     }
-    m_connect_cb(ok, reason);
+    m_mgr->push_connect(m_token, ok, reason);
 }
