@@ -30,11 +30,12 @@ MYCFLAGS =
 
 #需要定义的FLAG
 MYCFLAGS += -Wno-sign-compare
-MYCFLAGS += -Wno-unused-function
-MYCFLAGS += -Wno-unused-variable
 MYCFLAGS += -Wno-unused-parameter
-MYCFLAGS += -Wno-unused-but-set-variable
 MYCFLAGS += -Wno-unused-but-set-parameter
+MYCFLAGS += -Wno-unused-variable
+MYCFLAGS += -Wno-unused-but-set-variable
+MYCFLAGS += -Wno-unused-function
+MYCFLAGS += -Wno-deprecated
 
 #c标准库版本
 #gnu99/gnu11/gnu17
@@ -70,8 +71,8 @@ endif
 ifndef CX
 CX = c++
 endif
-CFLAGS = -g -O2 -Wall -Wno-deprecated $(STDC) $(MYCFLAGS)
-CXXFLAGS = -g -O2 -Wall -Wno-deprecated $(STDCPP) $(MYCFLAGS)
+CFLAGS = -g -O2 -Wall -fexceptions $(STDC) $(MYCFLAGS)
+CXXFLAGS = -g -O2 -Wall -fexceptions $(STDCPP) $(MYCFLAGS)
 
 #项目目录
 ifndef SOLUTION_DIR
@@ -124,6 +125,7 @@ SOURCES += src/library/block_cipher.c
 SOURCES += src/library/camellia.c
 SOURCES += src/library/ccm.c
 SOURCES += src/library/chacha20.c
+SOURCES += src/library/chacha20_neon.c
 SOURCES += src/library/chachapoly.c
 SOURCES += src/library/cipher.c
 SOURCES += src/library/cipher_wrap.c
@@ -131,12 +133,10 @@ SOURCES += src/library/cmac.c
 SOURCES += src/library/constant_time.c
 SOURCES += src/library/ctr_drbg.c
 SOURCES += src/library/debug.c
-SOURCES += src/library/ecdh.c
 SOURCES += src/library/ecdsa.c
 SOURCES += src/library/ecjpake.c
 SOURCES += src/library/ecp.c
 SOURCES += src/library/ecp_curves.c
-SOURCES += src/library/ecp_curves_new.c
 SOURCES += src/library/entropy.c
 SOURCES += src/library/entropy_poll.c
 SOURCES += src/library/error.c
@@ -175,11 +175,14 @@ SOURCES += src/library/psa_crypto_ffdh.c
 SOURCES += src/library/psa_crypto_hash.c
 SOURCES += src/library/psa_crypto_mac.c
 SOURCES += src/library/psa_crypto_pake.c
+SOURCES += src/library/psa_crypto_random.c
 SOURCES += src/library/psa_crypto_rsa.c
 SOURCES += src/library/psa_crypto_slot_management.c
 SOURCES += src/library/psa_crypto_storage.c
+SOURCES += src/library/psa_crypto_xof.c
 SOURCES += src/library/psa_its_file.c
 SOURCES += src/library/psa_util.c
+SOURCES += src/library/psa_util_internal.c
 SOURCES += src/library/ripemd160.c
 SOURCES += src/library/rsa.c
 SOURCES += src/library/rsa_alt_helpers.c

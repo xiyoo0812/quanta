@@ -20,8 +20,8 @@
  *  SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-or-later
  */
 
-#ifndef PSA_CRYPTO_BUILTIN_COMPOSITES_H
-#define PSA_CRYPTO_BUILTIN_COMPOSITES_H
+#ifndef TF_PSA_CRYPTO_MBEDTLS_PRIVATE_CRYPTO_BUILTIN_COMPOSITES_H
+#define TF_PSA_CRYPTO_MBEDTLS_PRIVATE_CRYPTO_BUILTIN_COMPOSITES_H
 #include "mbedtls/private_access.h"
 
 #include <psa/crypto_driver_common.h>
@@ -34,10 +34,6 @@
 #include "mbedtls/private/ccm.h"
 #endif
 #include "mbedtls/private/chachapoly.h"
-
-#if defined(MBEDTLS_PSA_BUILTIN_ALG_ECDH)
-#include "mbedtls/private/ecdh.h"
-#endif
 
 /*
  * MAC multi-part operation definitions.
@@ -180,6 +176,15 @@ typedef struct {
 #define MBEDTLS_VERIFY_SIGN_HASH_INTERRUPTIBLE_OPERATION_INIT { 0 }
 #endif
 
+/* There are currently no built-in functions for multipart
+ * sign/verify-message. However, we have some boilerplate code that references
+ * such hypothetical functions in the driver dispatch code, to serve as
+ * a demonstration of what kind of code is expected there. Have a macro
+ * definition in the code to reassure check_names.py that the macro name
+ * is not a mistake. */
+#if 0
+#define MBEDTLS_PSA_BUILTIN_SIGNATURE_MULTIPART
+#endif
 
 /* EC-JPAKE operation definitions */
 
@@ -236,7 +241,9 @@ typedef struct {
 /* Context structure for the Mbed TLS interruptible key agreement implementation. */
 typedef struct {
 #if defined(MBEDTLS_PSA_BUILTIN_ALG_ECDH) && defined(MBEDTLS_ECP_RESTARTABLE)
-    mbedtls_ecdh_context MBEDTLS_PRIVATE(ctx);
+    mbedtls_ecp_keypair *MBEDTLS_PRIVATE(our_key);
+    mbedtls_ecp_keypair *MBEDTLS_PRIVATE(their_key);
+    mbedtls_ecp_restart_ctx MBEDTLS_PRIVATE(rs);
     uint32_t MBEDTLS_PRIVATE(num_ops);
 #else
     /* Make the struct non-empty if algs not supported. */
@@ -245,7 +252,7 @@ typedef struct {
 } mbedtls_psa_key_agreement_interruptible_operation_t;
 
 #if defined(MBEDTLS_PSA_BUILTIN_ALG_ECDH) && defined(MBEDTLS_ECP_RESTARTABLE)
-#define MBEDTLS_PSA_KEY_AGREEMENT_IOP_INIT { MBEDTLS_ECDH_CONTEXT_INIT, 0 }
+#define MBEDTLS_PSA_KEY_AGREEMENT_IOP_INIT { NULL, NULL, MBEDTLS_ECP_RESTART_INIT, 0 }
 #else
 #define MBEDTLS_PSA_KEY_AGREEMENT_IOP_INIT { 0 }
 #endif
@@ -268,4 +275,4 @@ typedef struct {
 #define MBEDTLS_PSA_EXPORT_PUBLIC_KEY_IOP_INIT { 0 }
 #endif
 
-#endif /* PSA_CRYPTO_BUILTIN_COMPOSITES_H */
+#endif /* TF_PSA_CRYPTO_MBEDTLS_PRIVATE_CRYPTO_BUILTIN_COMPOSITES_H */

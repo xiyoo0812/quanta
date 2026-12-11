@@ -57,13 +57,6 @@ service:upsert({
 
 service:upsert({
     enable=true,
-    enum_key='DISCOVER',
-    id=16,
-    name='discover'
-})
-
-service:upsert({
-    enable=true,
     enum_key='CACHE',
     id=17,
     name='cache'

@@ -2,8 +2,8 @@
 
 local log_info      = logger.info
 
-local discover      = quanta.get("discover")
 local event_mgr     = quanta.get("event_mgr")
+local center_agent  = quanta.get("center_agent")
 
 --预期至少收到的调用次数(对端会发: 普通 call、大包 call、send notice)
 local EXPECT_ECHO   = 1
@@ -32,7 +32,7 @@ function AssistRpc:on_notice(session, msg)
 end
 
 ------------------------------------------------------------------
--- discover 观察(确认自身节点已注册就绪)
+-- 注册中心观察(确认自身节点已注册就绪)
 ------------------------------------------------------------------
 
 function AssistRpc:on_service_ready(quanta_id, service_name, info)
@@ -46,7 +46,7 @@ function AssistRpc:run()
     self.notice_count = 0
     self.readys = {}
 
-    --前置检查: 跨进程能力依赖 discover + router
+    --前置检查: 跨进程能力依赖 center + router
     local discover_on = environ.status("QUANTA_DISCOVER")
     local router_on = environ.status("QUANTA_ROUTER")
     self:report("env discover enabled", discover_on == true, discover_on, true)
@@ -56,12 +56,12 @@ function AssistRpc:run()
         return
     end
 
-    --注册应答 handler, 并观察 test 服务节点(确认自身已注册到 discover)
+    --注册应答 handler, 并观察 test 服务节点(确认自身已注册到 center)
     event_mgr:listen_event(self, "on_echo")
     event_mgr:listen_event(self, "on_notice")
-    discover:watch_service(self, "test")
+    center_agent:watch_service(self, "test")
 
-    --自身应在 test 服务节点列表中(discover 已登记本进程)
+    --自身应在 test 服务节点列表中(center 已登记本进程)
     local self_ready = self:wait_until(function()
         local list = self.readys["test"]
         return list ~= nil and list[quanta.id] ~= nil

@@ -34,7 +34,7 @@ namespace luakit {
 
     int decode_one(lua_State* L, slice* slice);
     void encode_one(lua_State* L, luabuf* buff, int idx, size_t depth, bool isindex = false);
-    void serialize_one(lua_State* L, luabuf* buff, int index, size_t depth, size_t line);
+    void serialize_one(lua_State* L, luabuf* buff, int index, size_t depth, size_t line, size_t limit = 0);
 
     template<typename T>
     void value_encode(luabuf* buff, T data) {
@@ -343,7 +343,7 @@ namespace luakit {
         serialize_value(buff, "'");
     }
 
-    inline void serialize_kv(lua_State* L, luabuf* buff, int& size, int depth, size_t line) {
+    inline void serialize_kv(lua_State* L, luabuf* buff, int& size, int depth, size_t line, size_t limit) {
         if (lua_type(L, -2) == LUA_TSTRING) {
             vstring val = lua_to_native<vstring>(L, -2);
             if (val.starts_with("__")) return;
@@ -368,25 +368,26 @@ namespace luakit {
             }
         } else {
             serialize_value(buff, "[");
-            serialize_one(L, buff, -2, depth, line);
+            serialize_one(L, buff, -2, depth, line, limit);
             serialize_value(buff, "]=");
         }
-        serialize_one(L, buff, -1, depth, line);
+        serialize_one(L, buff, -1, depth, line, limit);
     }
 
-    inline void serialize_table(lua_State* L, luabuf* buff, int index, int depth, size_t line) {
+    inline void serialize_table(lua_State* L, luabuf* buff, int index, int depth, size_t line, size_t limit) {
         int size = 0;
         index = lua_absindex(L, index);
         serialize_value(buff, "{");
         if (is_lua_array(L, index)) {
             size_t rawlen = lua_rawlen(L, index);
             for (size_t i = 1; i <= rawlen; ++i){
+                if (limit > 0 && buff->size() >= limit) break;
                 if (size++ > 0) {
                     serialize_value(buff, ",");
                 }
                 serialize_crcn(buff, depth, line);
                 lua_rawgeti(L, index, i);
-                serialize_one(L, buff, -1, depth, line);
+                serialize_one(L, buff, -1, depth, line, limit);
                 lua_pop(L, 1);
             }
         } else {
@@ -403,15 +404,23 @@ namespace luakit {
                 index = lua_absindex(L, -1);
                 lua_pushnil(L);
                 while (lua_next(L, index) != 0) {
+                    if (limit > 0 && buff->size() >= limit) {
+                        lua_pop(L, 2);
+                        break;
+                    }
                     lua_geti(L, -1, 1);
                     lua_geti(L, -2, 2);
-                    serialize_kv(L, buff, size, depth, line);
+                    serialize_kv(L, buff, size, depth, line, limit);
                     lua_pop(L, 3);
                 }
             } else {
                 lua_pushnil(L);
                 while (lua_next(L, index) != 0) {
-                    serialize_kv(L, buff, size, depth, line);
+                    if (limit > 0 && buff->size() >= limit) {
+                        lua_pop(L, 2);
+                        break;
+                    }
+                    serialize_kv(L, buff, size, depth, line, limit);
                     lua_pop(L, 1);
                 }
             }
@@ -422,7 +431,7 @@ namespace luakit {
         serialize_value(buff, "}");
     }
 
-    inline void serialize_one(lua_State* L, luabuf* buff, int index, size_t depth, size_t line) {
+    inline void serialize_one(lua_State* L, luabuf* buff, int index, size_t depth, size_t line, size_t limit) {
         if (depth > max_encode_depth) {
             luaL_error(L, "serialize can't pack too depth table");
         }
@@ -441,7 +450,7 @@ namespace luakit {
             serialize_value(buff, lua_tostring(L, index));
             break;
         case LUA_TTABLE:
-            serialize_table(L, buff, index, depth + 1, line);
+            serialize_table(L, buff, index, depth + 1, line, limit);
             break;
         case LUA_TUSERDATA:
         case LUA_TLIGHTUSERDATA:
@@ -456,9 +465,15 @@ namespace luakit {
     inline int serialize(lua_State* L, luabuf* buff) {
         buff->clean();
         size_t data_len = 0;
-        serialize_one(L, buff, 1, 1, luaL_optinteger(L, 2, 0));
+        size_t line = luaL_optinteger(L, 2, 0);
+        size_t limit = (lua_type(L, 3) == LUA_TFUNCTION) ? luaL_optinteger(L, 4, 0) : luaL_optinteger(L, 3, 0);
+        serialize_one(L, buff, 1, 1, line, limit);
         cpchar data = (cpchar)buff->data(&data_len);
         lua_pushlstring(L, data, data_len);
+        if (limit > 0 && data_len > limit) {
+            lua_pushliteral(L, "...");
+            lua_concat(L, 2);
+        }
         return 1;
     }
 

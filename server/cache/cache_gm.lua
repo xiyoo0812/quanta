@@ -1,5 +1,5 @@
 -- cache_gm.lua
-import("agent/gm_agent.lua")
+import("agent/center_agent.lua")
 
 local log_info      = logger.info
 local log_err       = logger.err
@@ -7,9 +7,10 @@ local sformat       = string.format
 local qfailed       = quanta.failed
 local unserialize   = string.unserialize
 
-local gm_agent      = quanta.get("gm_agent")
 local cache_mgr     = quanta.get("cache_mgr")
 local config_mgr    = quanta.get("config_mgr")
+local center_agent  = quanta.get("center_agent")
+
 local cache_db      = config_mgr:init_table("cache", "sheet")
 
 local HASHKEY       = quanta.enum("GMType", "HASHKEY")
@@ -80,10 +81,10 @@ function CacheGM:register()
     }
 
     --注册GM
-    gm_agent:insert_command(cmd_list)
+    center_agent:insert_command(cmd_list)
     -- 初始化监听事件
     for _, cmd in ipairs(cmd_list) do
-        gm_agent:listen_event(self, cmd.name)
+        center_agent:listen_event(self, cmd.name)
     end
 end
 

@@ -2,7 +2,7 @@
 
 local log_debug         = logger.debug
 
-local discover          = quanta.get("discover")
+local center_agent      = quanta.get("center_agent")
 
 local GatewayMgr = singleton()
 local prop = property(GatewayMgr)
@@ -11,7 +11,7 @@ prop:reader("candidates", {})
 
 function GatewayMgr:__init()
     --router接口
-    discover:watch_service(self, "gateway")
+    center_agent:watch_service(self, "gateway")
 end
 
 --服务关闭

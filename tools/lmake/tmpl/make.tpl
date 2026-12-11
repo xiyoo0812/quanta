@@ -32,6 +32,12 @@ MYCFLAGS =
 {{% for _, flag in ipairs(BASE_FLAGS) do %}}
 MYCFLAGS += -{{%= flag %}}
 {{% end %}}
+{{% for _, flag in ipairs(NWINDOWS_WARN_IGNORES or {}) do %}}
+MYCFLAGS += -Wno-{{%= flag %}}
+{{% end %}}
+{{% for _, flag in ipairs(NWINDOWS_WARN_IGNORES_EXTEND or {}) do %}}
+MYCFLAGS += -Wno-{{%= flag %}}
+{{% end %}}
 {{% for _, flag in ipairs(FLAGS) do %}}
 MYCFLAGS += -{{%= flag %}}
 {{% end %}}
@@ -98,6 +104,11 @@ endif
 #需要定义的选项
 {{% if #DEFINES > 0 then %}}
 {{% for _, define in ipairs(DEFINES) do %}}
+MYCFLAGS += -D{{%= define %}}
+{{% end %}}
+{{% end %}}
+{{% if RELEASE_DEFINES and #RELEASE_DEFINES > 0 then %}}
+{{% for _, define in ipairs(RELEASE_DEFINES) do %}}
 MYCFLAGS += -D{{%= define %}}
 {{% end %}}
 {{% end %}}
@@ -189,8 +200,13 @@ endif
 ifndef CX
 CX = c++
 endif
-CFLAGS = -g -O2 -Wall -Wno-deprecated $(STDC) $(MYCFLAGS)
-CXXFLAGS = -g -O2 -Wall -Wno-deprecated $(STDCPP) $(MYCFLAGS)
+{{% if EXCEPTION_HANDLING then %}}
+CFLAGS = -g -O2 -Wall -fexceptions $(STDC) $(MYCFLAGS)
+CXXFLAGS = -g -O2 -Wall -fexceptions $(STDCPP) $(MYCFLAGS)
+{{% else %}}
+CFLAGS = -g -O2 -Wall $(STDC) $(MYCFLAGS)
+CXXFLAGS = -g -O2 -Wall $(STDCPP) $(MYCFLAGS)
+{{% end %}}
 
 #项目目录
 ifndef SOLUTION_DIR

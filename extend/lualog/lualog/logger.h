@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <shared_mutex>
+#include <condition_variable>
 #include <assert.h>
 
 #include "lua_kit.h"
