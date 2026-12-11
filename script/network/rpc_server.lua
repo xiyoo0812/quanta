@@ -83,6 +83,11 @@ function RpcServer:dispatch_message(client, recv_len, session_id, flag, source, 
         else
             event_mgr:notify_event(rpc, client, ...)
         end
+        return
+    end
+    --回执: 唤醒等待中的协程(支持RpcServer主动call并等待返回)
+    if session_id > 0 then
+        thread_mgr:response(session_id, ...)
     end
 end
 

@@ -19,9 +19,9 @@ prop:reader("hook_url", nil)    --webhook url
 prop:reader("hook_limit", {})   --控制同样消息的发送频率
 
 function Webhook:__init()
-    if environ.status("QUANTA_WEBHOOK_URL") then
+    if environ.status("QUANTA_WECHAT_URL") then
         self.hook_api = "wechat_log"
-        self.hook_url = environ.get("QUANTA_WEBHOOK_URL")
+        self.hook_url = environ.get("QUANTA_WECHAT_URL")
     elseif environ.status("QUANTA_DING_URL") then
         self.hook_api = "ding_log"
         self.hook_url = environ.get("QUANTA_DING_URL")

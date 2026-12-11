@@ -25,20 +25,18 @@ prop:reader("loki_count", 0)        --loki_count
 function Loki:__init()
     self.host_ip = luabus.host() or HOST_IP
     self.loki_url = environ.get("QUANTA_LOKI_URL")
-    if self.loki_url then
-        --添加日志监听
-        logger.add_monitor(self, LOG_LEVEL.INFO)
-        logger.add_monitor(self, LOG_LEVEL.WARN)
-        logger.add_monitor(self, LOG_LEVEL.DEBUG)
-        logger.add_monitor(self, LOG_LEVEL.ERROR)
-        logger.add_monitor(self, LOG_LEVEL.FATAL)
-        --添加协议监听
-        event_mgr:listen_trigger(self, "on_recv_tcp_message")
-        event_mgr:listen_trigger(self, "on_send_tcp_message")
-        --启动定时器
-        update_mgr:attach_second(self)
-        log_debug("[Loki][init] loki url: {}", self.loki_url)
-    end
+    --添加日志监听
+    logger.add_monitor(self, LOG_LEVEL.INFO)
+    logger.add_monitor(self, LOG_LEVEL.WARN)
+    logger.add_monitor(self, LOG_LEVEL.DEBUG)
+    logger.add_monitor(self, LOG_LEVEL.ERROR)
+    logger.add_monitor(self, LOG_LEVEL.FATAL)
+    --添加协议监听
+    event_mgr:listen_trigger(self, "on_recv_tcp_message")
+    event_mgr:listen_trigger(self, "on_send_tcp_message")
+    --启动定时器
+    update_mgr:attach_second(self)
+    log_debug("[Loki][init] loki url: {}", self.loki_url)
 end
 
 --协议接收

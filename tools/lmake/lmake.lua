@@ -216,7 +216,7 @@ end
 --收集文件
 local function collect_files(collect_dir, project_dir, source_dir, args, sub_dir, collects, is_hfile)
     local dir_files = ldir(collect_dir)
-    for _, file in pairs(dir_files) do
+    for _, file in pairs(dir_files or {}) do
         if file.type == "directory" then
             if args.RECURSION then
                 local rec_sub_dir = path_cut(file.name, project_dir)
@@ -307,7 +307,7 @@ local function build_projfile(solution_dir, project_dir, lmake_dir, defaults, co
     local lguid = require("lguid")
     local ltmpl = require("ltemplate")
     local dir_files = ldir(project_dir)
-    for _, file in pairs(dir_files) do
+    for _, file in pairs(dir_files or {}) do
         local fullname = file.name
         if file.type == "directory" then
             build_projfile(solution_dir, fullname, lmake_dir, defaults, conf)
@@ -373,7 +373,7 @@ local function build_lmak(solution_dir)
     end
     package.path = sformat("%s;%s/?.lua", package.path, lmake_dir)
     local dir_files = ldir(solution_dir)
-    for _, file in pairs(dir_files) do
+    for _, file in pairs(dir_files or {}) do
         if file.type == "directory" then
             build_projfile(solution_dir, file.name, lmake_dir, defaults, conf)
         end

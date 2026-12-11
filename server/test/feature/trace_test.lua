@@ -7,7 +7,7 @@ local name2sid      = service.name2sid
 local event_mgr     = quanta.get("event_mgr")
 local thread_mgr    = quanta.get("thread_mgr")
 local router_mgr    = quanta.get("router_mgr")
-local discover      = quanta.get("discover")
+local center_agent  = quanta.get("center_agent")
 
 local SERVICE_TEST  = name2sid("test")
 
@@ -22,7 +22,7 @@ function TraceTest:rpc_trace_echo(session)
 end
 
 ------------------------------------------------------------------
--- discover 观察(等待对端节点就绪)
+-- 注册中心观察(等待对端节点就绪)
 ------------------------------------------------------------------
 
 function TraceTest:on_service_ready(quanta_id, service_name, info)
@@ -71,7 +71,7 @@ function TraceTest:run()
     self.span_seq = {}
     self.readys = {}
 
-    --前置检查: 跨进程链路依赖 discover + router
+    --前置检查: 跨进程链路依赖 center + router
     local discover_on = environ.status("QUANTA_DISCOVER")
     local router_on = environ.status("QUANTA_ROUTER")
     self:report("env discover enabled", discover_on == true, discover_on, true)
@@ -82,7 +82,7 @@ function TraceTest:run()
     end
 
     event_mgr:listen_event(self, "rpc_trace_echo")
-    discover:watch_service(self, "test")
+    center_agent:watch_service(self, "test")
 
     ------------------------------------------------------------------
     -- A. 同进程嵌套链路
@@ -118,7 +118,7 @@ function TraceTest:run()
         local list = self.readys["test"]
         return list ~= nil and list[peer_id] ~= nil
     end)
-    self:report("discover peer ready", peer_ready, peer_id, "peer node info")
+    self:report("center peer ready", peer_ready, peer_id, "peer node info")
     if not peer_ready then
         self:report("cross trace chain", false, "peer test process not ready", "peer node info")
         return

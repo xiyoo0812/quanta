@@ -37,10 +37,9 @@ local function init_network()
     --加载协议
     import("kernel/protobuf_mgr.lua")
     --加载监控
-    import("driver/loki.lua")
-    import("driver/webhook.lua")
-    import("driver/prometheus.lua")
-    import("feature/metric.lua")
+    if environ.status("QUANTA_METRIC") then
+        import("feature/metric.lua")
+    end
 end
 
 --初始化loop
@@ -63,12 +62,13 @@ local function init_mainloop()
     end
 end
 
---初始化路由和服务发现
 local function init_discover()
     if environ.status("QUANTA_DISCOVER") then
-        import("agent/discover_agent.lua")
+        import("agent/center_agent.lua")
+        if environ.status("QUANTA_ROUTER") then
+            import("kernel/router_mgr.lua")
+        end
     end
-    import("kernel/router_mgr.lua")
 end
 
 function quanta.main()

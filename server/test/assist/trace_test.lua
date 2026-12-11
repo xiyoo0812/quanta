@@ -2,8 +2,8 @@
 
 local log_info      = logger.info
 
-local discover      = quanta.get("discover")
 local event_mgr     = quanta.get("event_mgr")
+local center_agent  = quanta.get("center_agent")
 
 --等待被调用的最长时间(毫秒): 需覆盖对端就绪+跨进程调用, 比基类默认 10s 更长
 local TRACE_WAIT_MS = 30000
@@ -33,7 +33,7 @@ function AssistTrace:rpc_trace_remote(client, payload)
 end
 
 ------------------------------------------------------------------
--- discover 观察(确认自身节点已注册就绪)
+-- 注册中心观察(确认自身节点已注册就绪)
 ------------------------------------------------------------------
 
 function AssistTrace:on_service_ready(quanta_id, service_name, info)
@@ -45,7 +45,7 @@ function AssistTrace:run()
     self.remote_count = 0
     self.readys = {}
 
-    --前置检查: 跨进程链路依赖 discover + router
+    --前置检查: 跨进程链路依赖 center + router
     local discover_on = environ.status("QUANTA_DISCOVER")
     local router_on = environ.status("QUANTA_ROUTER")
     self:report("env discover enabled", discover_on == true, discover_on, true)
@@ -55,9 +55,9 @@ function AssistTrace:run()
         return
     end
 
-    --注册应答 handler, 并观察 test 服务节点(确认自身已注册到 discover)
+    --注册应答 handler, 并观察 test 服务节点(确认自身已注册到 center)
     event_mgr:listen_event(self, "rpc_trace_remote")
-    discover:watch_service(self, "test")
+    center_agent:watch_service(self, "test")
 
     local self_ready = self:wait_until(function()
         local list = self.readys["test"]
