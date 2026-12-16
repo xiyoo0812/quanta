@@ -45,7 +45,7 @@
  *
  * This module provides networking routines.
  */
-#define MBEDTLS_NET_C
+#undef MBEDTLS_NET_C
 
 /**
  * \def MBEDTLS_TIMING_ALT
@@ -69,7 +69,7 @@
  *
  * Module:  library/timing.c
  */
-#define MBEDTLS_TIMING_C
+#undef MBEDTLS_TIMING_C
 
 /** \} name SECTION: Platform abstraction layer */
 
@@ -626,7 +626,7 @@
  *
  * Comment this macro to disable support for DTLS
  */
-#define MBEDTLS_SSL_PROTO_DTLS
+#undef MBEDTLS_SSL_PROTO_DTLS
 
 /**
  * \def MBEDTLS_SSL_PROTO_TLS1_2

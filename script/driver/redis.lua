@@ -179,10 +179,6 @@ function RedisDB:setup(conf)
     end)
 end
 
-function RedisDB:on_minute()
-    self:check_clusters()
-end
-
 function RedisDB:setup_pool(hosts)
     if not next(hosts) then
         log_err("[RedisDB][setup_pool] redis config err: hosts is empty")
@@ -223,7 +219,7 @@ function RedisDB:set_options(opts)
     if opts.cluster then
         log_debug("[RedisDB][set_options] cluster status open")
         self.cluster = true
-        update_mgr:attach_minute(self)
+        update_mgr:attach_minute(self, "check_clusters")
     end
 end
 

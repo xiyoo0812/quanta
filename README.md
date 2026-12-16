@@ -197,11 +197,42 @@ my-game/
 
 ## 引擎文档
 
-文档位于 [`document/`](document/README.md)，按模块组织：
+文档位于 [`document/`](document/README.md)，按模块组织。每篇文档统一结构：**原理 → API（C / LUA）→ 用法 → 文件引用参考**。
+
+### C 扩展库
 
 | 文档 | 内容 |
 | --- | --- |
-| [定时器](document/timer.md) | 原理、C / Lua API、用法、文件引用参考 |
+| [定时器](document/extend/timer.md) | 分层时间轮原理、C / Lua API、用法、文件引用参考 |
+| [JSON 编解码](document/extend/json.md) | yyjson 编解码原理、类型映射、C / Lua API、jsoncodec 挂载、文件引用参考 |
+| [文件系统](document/extend/stdfs.md) | std::filesystem 封装、返回约定、C / Lua API、目录遍历与日志清理、文件引用参考 |
+| [Excel 表格](document/extend/xlsx.md) | miniz + pugixml 解包、单元格 / 日期解析、C / Lua API、配置表导出、文件引用参考 |
+| [CSV 表格](document/extend/csv.md) | rapidcsv 原理、解码结构、编码规则、workbook 视图、C / Lua API、文件引用参考 |
+| [XML 解析](document/extend/xml.md) | pugixml 树映射、`__attr` / `__text` 约定、C / Lua API、文件引用参考 |
+| [TOML 配置](document/extend/toml.md) | toml11 类型映射、动态加载、C / Lua API、文件引用参考 |
+| [LMDB 存储](document/extend/lmdb.md) | 事务 / quick / batch / cursor 四层 API、codec、枚举、高层封装、文件引用参考 |
+| [SQLite 数据库](document/extend/sqlite.md) | exec / find / prepare 两条路径、返回码、BLOB 编解码、高层封装、文件引用参考 |
+| [导航寻路](document/extend/detour.md) | navmesh 反序列化、坐标缩放、取点 / 寻路 / 贴地 API、返回形态、文件引用参考 |
+| [压缩与 ZIP](document/extend/zip.md) | 六算法编解码、zipcodec、ZIP 内脚本加载、参数与返回约定、文件引用参考 |
+| [加密与安全](document/extend/tls.md) | 哈希 / HMAC / PBKDF2 / Base64 / CRC / XXTEA、RSA、tlscodec 握手、文件引用参考 |
+| [日志系统](document/extend/log.md) | 异步无锁队列、级别 / 标志、滚动文件、Lua 封装、文件引用参考 |
+| [Protobuf 协议](document/extend/protobuf.md) | 描述符加载、pb / grpc codec、字段类型、枚举查询、文件引用参考 |
+| [多线程 Worker](document/extend/worker.md) | 独立 Lua VM、RPC 路由、无锁队列、scheduler 封装、文件引用参考 |
+| [性能分析](document/extend/profile.md) | Lua hook 采样、统计字段、火焰图 SVG、watch / ignore、文件引用参考 |
+| [KCP 可靠 UDP](document/extend/kcp.md) | ikcp 封装、listen / accept、codec 衔接、帧驱动、文件引用参考 |
+| [AOI 视野管理](document/extend/aoi.md) | 网格地图、视野半径、enter / leave 通知、热区、文件引用参考 |
+| [协议编解码](document/extend/codec.md) | HTTP / HTTP2 / gRPC / WS / DB codec、GUID / 哈希 / bitset、文件引用参考 |
+| [BSON 编解码](document/extend/bson.md) | MongoDB BSON、特殊类型、mongocodec、文件引用参考 |
+
+> 定时器 / JSON / 文件系统由引擎静态注册；其余为动态加载库（`require`），对象方法用点号调用。
+
+### 核心组件
+
+| 文档 | 内容 |
+| --- | --- |
+| [Lua 工具库](document/core/luakit.md) | kit_state、codec_base、luabuf / slice、Lua 全局表与标准库扩展、文件引用参考 |
+| [网络总线](document/core/luabus.md) | socket_mgr / socket_node、事件循环、proto / flag / relay 常量、文件引用参考 |
+| [程序入口](document/core/quanta.md) | 启动链、全局 quanta 表、主循环、signal / daemon、嵌入模式、文件引用参考 |
 
 ## 引擎架构
 

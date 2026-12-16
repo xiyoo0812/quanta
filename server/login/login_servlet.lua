@@ -14,13 +14,16 @@ local protobuf_mgr          = quanta.get("protobuf_mgr")
 
 local FRAME_FAILED          = protobuf_mgr:error_code("FRAME_FAILED")
 local FRAME_SUCCESS         = protobuf_mgr:error_code("FRAME_SUCCESS")
+local FRAME_PARAMS          = protobuf_mgr:error_code("FRAME_PARAMS")
 local SERVER_UPHOLD         = protobuf_mgr:error_code("LOGIN_SERVER_UPHOLD")
+local ACCOUNT_BANS          = protobuf_mgr:error_code("LOGIN_ACCOUNT_BANS")
 local ACCOUNT_INLINE        = protobuf_mgr:error_code("LOGIN_ACCOUNT_INLINE")
 local VERIFY_FAILED         = protobuf_mgr:error_code("LOGIN_VERIFY_FAILED")
 local PLAYER_NOT_EXIST      = protobuf_mgr:error_code("LOGIN_PLAYER_NOT_EXIST")
 local PLAYER_NUM_LIMIT      = protobuf_mgr:error_code("LOGIN_PLAYER_NUM_LIMIT")
 local ACCOUNT_OFFLINE       = protobuf_mgr:error_code("LOGIN_ACCOUNT_OFFLINE")
-local REGION_INVALID        = protobuf_mgr:error_code("LOGIN_REGION_INVALID")
+local ACCOUNT_EXIST         = protobuf_mgr:error_code("LOGIN_ACCOUNT_EXIST")
+local ACCOUNT_NOT_EXIST     = protobuf_mgr:error_code("LOGIN_ACCOUNT_NOT_EXIST")
 
 local PLATFORM_PASSWORD     = protobuf_mgr:enum("platform_type", "PLATFORM_PASSWORD")
 local PLAYER_LIMIT          = 3
@@ -33,6 +36,7 @@ function LoginServlet:__init()
     protobuf_mgr:register(self, "NID_LOGIN_PLAYER_CREATE_REQ", "on_player_create_req")
     protobuf_mgr:register(self, "NID_LOGIN_PLAYER_CHOOSE_REQ", "on_player_choose_req")
     protobuf_mgr:register(self, "NID_LOGIN_PLAYER_DELETE_REQ", "on_player_delete_req")
+    protobuf_mgr:register(self, "NID_LOGIN_ACCOUNT_REGISTER_REQ", "on_account_register_req")
     protobuf_mgr:register(self, "NID_LOGIN_ACCOUNT_LOGIN_REQ", "on_account_login_req")
     protobuf_mgr:register(self, "NID_LOGIN_ACCOUNT_RELOAD_REQ", "on_account_reload_req")
     protobuf_mgr:register(self, "NID_LOGIN_SERVER_SELECT_REQ", "on_server_select_req")
@@ -50,71 +54,108 @@ function LoginServlet:pack_response(account, response)
     login_mgr:pack_servers(response)
 end
 
+--账号注册
+function LoginServlet:on_account_register_req(message, body, response, session)
+    local open_id, access_token, platform, channel = body.openid, body.session, body.platform, body.channel
+    log_debug("[LoginServlet][on_account_register_req] open_id({}) token({}) body:{} register req!", open_id, access_token, body)
+    if session.account then
+        return message:callback_code(ACCOUNT_INLINE)
+    end
+    if platform ~= PLATFORM_PASSWORD then
+        log_err("[LoginServlet][on_account_register_req] open_id({}) not password platform!", open_id)
+        return message:callback_code(FRAME_PARAMS)
+    end
+    --加载账号信息
+    local account = login_dao:load_account(open_id)
+    if not account then
+        log_err("[LoginServlet][on_account_register_req] load account failed! open_id: {} token:{}", open_id, access_token)
+        return message:callback_code(FRAME_FAILED)
+    end
+    if not account:is_newbee() then
+        log_err("[LoginServlet][on_account_register_req] open_id({}) account exist!", open_id)
+        return message:callback_code(ACCOUNT_EXIST)
+    end
+    --创建账号
+    if not account:create(access_token, body.device_id, {}, channel) then
+        log_err("[LoginServlet][on_account_register_req] open_id({}) create account failed!", open_id)
+        return message:callback_code(FRAME_FAILED)
+    end
+    session.account = account
+    event_mgr:notify_event("on_account_create", account, session.ip)
+    self:pack_response(account, response)
+    log_info("[LoginServlet][on_account_register_req] success! open_id: {}, user_id: {}", open_id, account:get_user_id())
+end
+
 --账号登陆
 function LoginServlet:on_account_login_req(message, body, response, session)
-    local open_id, access_token, platform, channel = body.openid, body.session, body.platform, body.package_channel
+    local open_id, access_token, platform, channel = body.openid, body.session, body.platform, body.channel
     log_debug("[LoginServlet][on_account_login_req] open_id({}) token({}) body:{} login req!", open_id, access_token, body)
     if session.account then
-        return message:callback_code(ACCOUNT_OFFLINE)
+        return message:callback_code(ACCOUNT_INLINE)
     end
-    local device_id = body.device_id
+    --黑名单拦截
+    if login_mgr:in_black_list(open_id) then
+        log_err("[LoginServlet][on_account_login_req] open_id({}) in black list!", open_id)
+        return message:callback_code(ACCOUNT_BANS)
+    end
     --加载账号信息
     local account = login_dao:load_account(open_id)
     if not account then
         log_err("[LoginServlet][on_account_login_req] load account failed! open_id: {} token:{}", open_id, access_token)
         return message:callback_code(FRAME_FAILED)
     end
-    local acc_params = {}
     local newbee = account:is_newbee()
     if platform ~= PLATFORM_PASSWORD then
-        --登录验证
+        --三方验证
         body.ip = session.ip
-        local ok, code, sdk_open_id, sdk_device_id = event_mgr:notify_event("on_platform_login", platform, open_id, access_token, body, acc_params, newbee)
+        local acc_params = {}
+        local ok, code, sdk_open_id, sdk_device_id = event_mgr:notify_event("on_platform_login", platform, open_id, access_token, body, acc_params, false)
         local login_failed, login_code = qfailed(code, ok)
         if login_failed then
             log_err("[LoginServlet][on_account_login_req] verify failed! open_id: {} token:{} code:{}", open_id, access_token, login_code)
             return message:callback_code(login_code)
         end
-        -- 三方信息
         open_id = sdk_open_id
-        device_id = sdk_device_id
-    end
-    --创建账号
-    if newbee then
-        if not account:create(access_token, device_id, acc_params, channel) then
-            log_err("[LoginServlet][on_account_login_req] open_id({}) create account failed!", open_id)
-            return message:callback_code(FRAME_FAILED)
+        if newbee then
+            if not account:create(access_token, sdk_device_id, acc_params, channel) then
+                log_err("[LoginServlet][on_account_login_req] open_id({}) create account failed!", open_id)
+                return message:callback_code(FRAME_FAILED)
+            end
+            event_mgr:notify_event("on_account_create", account, session.ip)
         end
-        session.account = account
-        event_mgr:notify_event("on_account_create", account, device_id, session.ip, acc_params.lang, acc_params.dev_plat)
-        log_info("[LoginServlet][on_account_login_req] newbee success! open_id: {}", open_id)
-        self:pack_response(account, response)
-        return
-    end
-    --密码验证
-    if platform == PLATFORM_PASSWORD and account:get_token() ~= access_token then
-        log_err("[LoginServlet][on_password_login] verify failed! open_id: {} token: {}-{}", open_id, access_token, account:get_token())
-        return message:callback_code(VERIFY_FAILED)
+        account:set_open_id(open_id)
+    else
+        --密码验证
+        if newbee then
+            log_info("[LoginServlet][on_account_login_req] open_id({}) account not exist!", open_id)
+            response.user_id = 0
+            return
+        end
+        local token = account:get_token()
+        if token ~= access_token then
+            log_err("[LoginServlet][on_account_login_req] verify failed! open_id: {} token: {}-{}", open_id, access_token, token)
+            return message:callback_code(VERIFY_FAILED)
+        end
     end
     session.account = account
-    account:save_token(access_token)
-    account:save_device_id(device_id)
-    account:update_params(acc_params)
-    event_mgr:notify_event("on_account_login", account:get_user_id(), open_id, device_id, session.ip, acc_params.lang, acc_params.dev_plat)
+    event_mgr:notify_event("on_account_login", account)
     self:pack_response(account, response)
     log_debug("[LoginServlet][on_account_login_req] success! open_id: {}, response: {}", open_id, response)
 end
 
 function LoginServlet:on_server_select_req(message, body, response, session)
-    local user_id, region = body.user_id, body.region
+    local user_id, region, code = body.user_id, body.region, body.code
     log_debug("[LoginServlet][on_server_select_req] user({}) body({}) select server req!", user_id, body)
     local account = session.account
     if not account or account.user_id ~= user_id then
         log_err("[LoginServlet][on_server_select_req] need login!")
         return message:callback_code(ACCOUNT_OFFLINE)
     end
-    if not login_mgr:resolve_region(region) then
-        return message:callback_code(REGION_INVALID)
+    --区服状态/白名单/激活码校验
+    local ok, errcode = login_mgr:verify_region(region, account:get_open_id(), code)
+    if not ok then
+        log_err("[LoginServlet][on_server_select_req] user_id({}) region({}) can't select server! code:{}", user_id, region, errcode)
+        return message:callback_code(errcode)
     end
     account:set_region(region)
     log_debug("[LoginServlet][on_server_select_req] user_id({}) region({})", account:get_user_id(), region)
@@ -200,6 +241,11 @@ function LoginServlet:on_account_reload_req(message, body, response, session)
     if session.account then
         return message:callback_code(ACCOUNT_INLINE)
     end
+    --黑名单拦截
+    if login_mgr:in_black_list(open_id) then
+        log_err("[LoginServlet][on_account_reload_req] open_id({}) in black list!", open_id)
+        return message:callback_code(ACCOUNT_BANS)
+    end
     --验证token
     local account = login_dao:load_account(open_id)
     if not account then
@@ -207,8 +253,8 @@ function LoginServlet:on_account_reload_req(message, body, response, session)
         return message:callback_code(FRAME_FAILED)
     end
     if account:is_newbee() then
-        log_err("[LoginServlet][on_account_reload_req] open_id({}) load account status failed!", open_id)
-        return message:callback_code(FRAME_FAILED)
+        log_err("[LoginServlet][on_account_reload_req] open_id({}) account not exist!", open_id)
+        return message:callback_code(ACCOUNT_NOT_EXIST)
     end
     local otoken = account:get_token()
     local odevice_id = account:get_device_id()
