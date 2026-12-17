@@ -50,6 +50,8 @@ MYCFLAGS += -I../../extend/lua/lua
 MYCFLAGS += -I../../extend/luakit/include
 
 #需要定义的选项
+MYCFLAGS += -DPUGIXML_NO_XPATH
+MYCFLAGS += -DPUGIXML_NO_EXCEPTIONS
 
 #LDFLAGS
 LDFLAGS =
