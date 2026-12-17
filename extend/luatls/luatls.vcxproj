@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Develop|x64">
@@ -24,8 +24,6 @@
     <ClInclude Include="src\include\mbedtls\lms.h" />
     <ClInclude Include="src\include\mbedtls\mbedtls_config.h" />
     <ClInclude Include="src\include\mbedtls\md.h" />
-    <ClInclude Include="src\include\mbedtls\memory_buffer_alloc.h" />
-    <ClInclude Include="src\include\mbedtls\net_sockets.h" />
     <ClInclude Include="src\include\mbedtls\nist_kw.h" />
     <ClInclude Include="src\include\mbedtls\oid.h" />
     <ClInclude Include="src\include\mbedtls\pem.h" />
@@ -75,10 +73,8 @@
     <ClInclude Include="src\include\mbedtls\ssl.h" />
     <ClInclude Include="src\include\mbedtls\ssl_cache.h" />
     <ClInclude Include="src\include\mbedtls\ssl_ciphersuites.h" />
-    <ClInclude Include="src\include\mbedtls\ssl_cookie.h" />
     <ClInclude Include="src\include\mbedtls\ssl_ticket.h" />
     <ClInclude Include="src\include\mbedtls\threading.h" />
-    <ClInclude Include="src\include\mbedtls\timing.h" />
     <ClInclude Include="src\include\mbedtls\version.h" />
     <ClInclude Include="src\include\mbedtls\x509.h" />
     <ClInclude Include="src\include\mbedtls\x509_crl.h" />
@@ -227,10 +223,7 @@
     <ClCompile Include="src\library\mbedtls_config.c" />
     <ClCompile Include="src\library\md.c" />
     <ClCompile Include="src\library\md5.c" />
-    <ClCompile Include="src\library\memory_buffer_alloc.c" />
     <ClCompile Include="src\library\mps_reader.c" />
-    <ClCompile Include="src\library\mps_trace.c" />
-    <ClCompile Include="src\library\net_sockets.c" />
     <ClCompile Include="src\library\nist_kw.c" />
     <ClCompile Include="src\library\oid.c" />
     <ClCompile Include="src\library\pem.c" />
@@ -273,7 +266,6 @@
     <ClCompile Include="src\library\ssl_cache.c" />
     <ClCompile Include="src\library\ssl_ciphersuites.c" />
     <ClCompile Include="src\library\ssl_client.c" />
-    <ClCompile Include="src\library\ssl_cookie.c" />
     <ClCompile Include="src\library\ssl_debug_helpers_generated.c" />
     <ClCompile Include="src\library\ssl_msg.c" />
     <ClCompile Include="src\library\ssl_ticket.c" />
@@ -286,8 +278,6 @@
     <ClCompile Include="src\library\ssl_tls13_server.c" />
     <ClCompile Include="src\library\tf_psa_crypto_config.c" />
     <ClCompile Include="src\library\tf_psa_crypto_version.c" />
-    <ClCompile Include="src\library\threading.c" />
-    <ClCompile Include="src\library\timing.c" />
     <ClCompile Include="src\library\version.c" />
     <ClCompile Include="src\library\version_features.c" />
     <ClCompile Include="src\library\x509.c" />
