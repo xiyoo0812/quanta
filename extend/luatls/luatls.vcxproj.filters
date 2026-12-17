@@ -40,6 +40,12 @@
     <ClInclude Include="src\include\mbedtls\md.h">
       <Filter>src\include\mbedtls</Filter>
     </ClInclude>
+    <ClInclude Include="src\include\mbedtls\memory_buffer_alloc.h">
+      <Filter>src\include\mbedtls</Filter>
+    </ClInclude>
+    <ClInclude Include="src\include\mbedtls\net_sockets.h">
+      <Filter>src\include\mbedtls</Filter>
+    </ClInclude>
     <ClInclude Include="src\include\mbedtls\nist_kw.h">
       <Filter>src\include\mbedtls</Filter>
     </ClInclude>
@@ -187,10 +193,16 @@
     <ClInclude Include="src\include\mbedtls\ssl_ciphersuites.h">
       <Filter>src\include\mbedtls</Filter>
     </ClInclude>
+    <ClInclude Include="src\include\mbedtls\ssl_cookie.h">
+      <Filter>src\include\mbedtls</Filter>
+    </ClInclude>
     <ClInclude Include="src\include\mbedtls\ssl_ticket.h">
       <Filter>src\include\mbedtls</Filter>
     </ClInclude>
     <ClInclude Include="src\include\mbedtls\threading.h">
+      <Filter>src\include\mbedtls</Filter>
+    </ClInclude>
+    <ClInclude Include="src\include\mbedtls\timing.h">
       <Filter>src\include\mbedtls</Filter>
     </ClInclude>
     <ClInclude Include="src\include\mbedtls\version.h">
@@ -633,7 +645,16 @@
     <ClCompile Include="src\library\md5.c">
       <Filter>src\library</Filter>
     </ClCompile>
+    <ClCompile Include="src\library\memory_buffer_alloc.c">
+      <Filter>src\library</Filter>
+    </ClCompile>
     <ClCompile Include="src\library\mps_reader.c">
+      <Filter>src\library</Filter>
+    </ClCompile>
+    <ClCompile Include="src\library\mps_trace.c">
+      <Filter>src\library</Filter>
+    </ClCompile>
+    <ClCompile Include="src\library\net_sockets.c">
       <Filter>src\library</Filter>
     </ClCompile>
     <ClCompile Include="src\library\nist_kw.c">
@@ -762,6 +783,9 @@
     <ClCompile Include="src\library\ssl_client.c">
       <Filter>src\library</Filter>
     </ClCompile>
+    <ClCompile Include="src\library\ssl_cookie.c">
+      <Filter>src\library</Filter>
+    </ClCompile>
     <ClCompile Include="src\library\ssl_debug_helpers_generated.c">
       <Filter>src\library</Filter>
     </ClCompile>
@@ -796,6 +820,12 @@
       <Filter>src\library</Filter>
     </ClCompile>
     <ClCompile Include="src\library\tf_psa_crypto_version.c">
+      <Filter>src\library</Filter>
+    </ClCompile>
+    <ClCompile Include="src\library\threading.c">
+      <Filter>src\library</Filter>
+    </ClCompile>
+    <ClCompile Include="src\library\timing.c">
       <Filter>src\library</Filter>
     </ClCompile>
     <ClCompile Include="src\library\version.c">
