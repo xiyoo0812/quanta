@@ -48,4 +48,6 @@ message test_message
         string str                  = 8;
         int32 num                   = 9;
     }
+    repeated string tags            = 10;
+    map<int32, string> idmap        = 11;
 }
