@@ -55,6 +55,13 @@ namespace luakit {
         return (size_t)obj;
     }
 
+    inline lua_State* main_thread(lua_State* L) {
+        lua_rawgeti(L, LUA_REGISTRYINDEX, LUA_RIDX_MAINTHREAD);
+        lua_State* mainL = lua_tothread(L, -1);
+        lua_pop(L, 1);
+        return mainL;
+    }
+
     class lua_guard {
     public:
         lua_guard(lua_State* L) : m_L(L) { m_top = lua_gettop(L); }

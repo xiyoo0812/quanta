@@ -25,6 +25,8 @@ message serv_info
     uint32 region               = 1;        // 区服id
     string name                 = 2;        // 区服名称
     uint32 status               = 3;        // server_status
+    uint32 mode                 = 4;        // 区服模式
+    bool advise                 = 5;        // 是否推荐
 }
 
 //平台定义
@@ -40,7 +42,8 @@ message login_account_login_req
     string openid               = 1;        // 第三方账号openid
     string session              = 2;        // 第三方账号登陆验证session
     platform_type platform      = 3;        // 平台类型
-    string device_id            = 9;        // 设备id
+    string device_id            = 4;        // 设备id
+    string channel              = 5;        // 渠道
 }
 
 //NID_LOGIN_ACCOUNT_LOGIN_RES
@@ -48,9 +51,29 @@ message login_account_login_res
 {
     uint32 error_code           = 1;        // 错误码
     uint64 user_id              = 2;        // 第三方账号openid
-    bool global                 = 4;        // 是否全球同服
-    repeated pla_info players   = 3;        // 账号所有角色列表
-    repeated serv_info servers  = 6;        // 所有区服信息
+    bool global                 = 3;        // 是否全球同服
+    repeated pla_info players   = 4;        // 账号所有角色列表
+    repeated serv_info servers  = 5;        // 所有区服信息
+}
+
+//NID_LOGIN_ACCOUNT_REGISTER_REQ
+message login_account_register_req
+{
+    string openid               = 1;        // 第三方账号openid
+    string session              = 2;        // 第三方账号注册验证session
+    platform_type platform      = 3;        // 平台类型
+    string device_id            = 4;        // 设备id
+    string channel              = 5;        // 渠道
+}
+
+//NID_LOGIN_ACCOUNT_REGISTER_RES
+message login_account_register_res
+{
+    uint32 error_code           = 1;        // 错误码
+    uint64 user_id              = 2;        // 账号id
+    bool global                 = 3;        // 是否全球同服
+    repeated pla_info players   = 4;        // 账号所有角色列表
+    repeated serv_info servers  = 5;        // 所有区服信息
 }
 
 //NID_LOGIN_SERVER_SELECT_REQ
@@ -58,6 +81,7 @@ message login_server_select_req
 {
     uint64 user_id              = 1;        // 账号id, 0表示不校验
     uint32 region               = 2;        // 选择的区服, 0表示账号当前区服
+    string code                 = 3;        // 激活码(仅区服为激活码模式时使用)
 }
 
 //NID_LOGIN_SERVER_SELECT_RES

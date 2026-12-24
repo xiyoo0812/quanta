@@ -54,7 +54,7 @@ function WSClient:close()
         if self.alive then
             self:send_data(0x8, "")
         end
-        self.session.close()
+        self.session:close()
         self.alive = false
         self.session = nil
         self.token = nil
@@ -69,7 +69,7 @@ function WSClient:connect(ws_addr)
         return false, "socket in connecting"
     end
     local ip, port = saddr(ws_addr)
-    local session, cerr = socket_mgr.connect(ip, port, CONNECT_TIMEOUT, PROTO_TEXT)
+    local session, cerr = socket_mgr:connect(ip, port, CONNECT_TIMEOUT, PROTO_TEXT)
     if not session then
         log_err("[WSClient][connect] failed to connect: {}:{} err={}", ip, port, cerr)
         return false, cerr
@@ -77,14 +77,14 @@ function WSClient:connect(ws_addr)
     --设置阻塞id
     local token = session.token
     local block_id = lnext_id()
-    session.on_connect = function(res)
+    session:set_connect_callback(function(res)
         local success = res == "ok"
         if not success then
             self.token = nil
             self.session = nil
         end
         thread_mgr:response(block_id, success, res)
-    end
+    end)
     self:init_session(session, token, ip, port)
     --阻塞挂起
     local ok, res = thread_mgr:yield(block_id, "connect", CONNECT_TIMEOUT)
@@ -99,8 +99,8 @@ end
 
 function WSClient:on_socket_connected(session, token)
     local session_id = lnext_id()
-    session.set_codec(self.hcodec)
-    session.call_text(session_id, "/", "GET", WS_HEADERS, "")
+    session:set_codec(self.hcodec)
+    session:call_text(session_id, "/", "GET", WS_HEADERS, "")
     local ok, res = thread_mgr:yield(session_id, "handshake", CONNECT_TIMEOUT)
     log_info("[WSClient][on_socket_connected] success {}:{}-{}", token, ok, res)
     if not ok then
@@ -110,7 +110,7 @@ function WSClient:on_socket_connected(session, token)
     self.alive = true
     self.handshake = true
     event_mgr:fire_frame(function()
-        session.set_codec(self.wcodec)
+        session:set_codec(self.wcodec)
     end)
     self.host:on_socket_connect(session, token)
     log_info("[WSClient][on_socket_connected] handshake success {}:{}", token, session_id)
@@ -125,12 +125,12 @@ function WSClient:init_session(session, token, ip, port)
     self.token = token
     self.session = session
     self.ip, self.port = ip, port
-    session.on_call_text = function(recv_len, ...)
+    session:set_call_text_callback(function(recv_len, ...)
         thread_mgr:fork(self.on_socket_recv, nil, self, ...)
-    end
-    session.on_error = function(stoken, err)
+    end)
+    session:set_error_callback(function(stoken, err)
         thread_mgr:fork(self.on_socket_error, nil, self, stoken, err)
-    end
+    end)
 end
 
 function WSClient:on_socket_error(token, err)
@@ -166,7 +166,7 @@ end
 
 function WSClient:send_data(opcode, data)
     if self.alive then
-        local send_len = self.session.call_text(opcode, data)
+        local send_len = self.session:call_text(opcode, data)
         return send_len > 0
     end
     return false, "socket not alive"

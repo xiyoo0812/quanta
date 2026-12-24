@@ -27,7 +27,9 @@ namespace laoi {
             "move", &aoi::move,
             "attach", &aoi::attach,
             "detach", &aoi::detach,
-            "add_hotarea", &aoi::add_hotarea
+            "add_hotarea", &aoi::add_hotarea,
+            "set_enter_callback", &aoi::set_enter_callback,
+            "set_leave_callback", &aoi::set_leave_callback
         );
         return kit_state.register_lib("aoi", llaoi);
     }

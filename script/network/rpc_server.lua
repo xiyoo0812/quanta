@@ -44,15 +44,15 @@ function RpcServer:__init(holder, ip, port, induce)
     elseif induce == INCR then
         port = derive_port(port + quanta.order - 1, ip)
     end
-    local listener = socket_mgr.listen(ip, port)
+    local listener = socket_mgr:listen(ip, port)
     if not listener then
         log_err("[RpcServer][setup] now listen {}:{} failed", ip, port)
         signalquit()
         return
     end
-    listener.on_accept = function(client)
+    listener:set_accept_callback(function(client)
         qxpcall(self.on_socket_accept, "on_socket_accept: {}", self, client)
-    end
+    end)
     self.holder = holder
     self.listener = listener
     self.ip, self.port = ip, port
@@ -65,7 +65,7 @@ end
 
 function RpcServer:on_quit()
     if self.listener then
-        self.listener.close()
+        self.listener:close()
         self.listener = nil
         self.codec = nil
         log_info("[RpcServer][on_quit]")
@@ -104,25 +104,25 @@ end
 --accept事件
 function RpcServer:on_socket_accept(client)
     -- 设置超时(心跳)
-    client.set_timeout(RPCLINK_TIMEOUT)
+    client:set_timeout(RPCLINK_TIMEOUT)
     -- 添加会话
     local token = client.token
     self.clients[token] = client
     -- 绑定call/回调
     client.call_rpc = function(rpc, session_id, flag, ...)
-        local send_len = client.forward_self(session_id, 0, 0, flag, 0, 0, 0, rpc, ...)
+        local send_len = client:forward_self(session_id, 0, 0, flag, 0, 0, 0, rpc, ...)
         return self:on_call_router(rpc, send_len)
     end
     client.callback = function(rpc, session_id, target, flag, ...)
-        local send_len = client.forward_self(session_id, target, 0, flag, 0, 0, quanta.id, rpc, ...)
+        local send_len = client:forward_self(session_id, target, 0, flag, 0, 0, quanta.id, rpc, ...)
         return self:on_call_router(rpc, send_len)
     end
-    client.on_call_rpc = function(recv_len, session_id, flag, trace_id, span_id, ...)
+    client:set_call_rpc_callback(function(recv_len, session_id, flag, trace_id, span_id, ...)
         thread_mgr:fork(self.dispatch_message, resume_trace(trace_id, span_id), self, client, recv_len, session_id, flag, ...)
-    end
-    client.on_error = function(ctoken, err)
+    end)
+    client:set_error_callback(function(ctoken, err)
         thread_mgr:fork(self.on_socket_error, nil, self, ctoken, err)
-    end
+    end)
     --通知收到新client
     self.holder:on_client_accept(client)
 end
@@ -193,7 +193,7 @@ end
 function RpcServer:close_client(client)
     if client then
         self.clients[client.token] = nil
-        client.close()
+        client:close()
     end
 end
 

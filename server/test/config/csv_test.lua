@@ -73,12 +73,12 @@ function CsvTest:run()
         rd_carol and rd_carol.value, 30)
 
     ------------------------------------------------------------------
-    --5. open: 返回 csv_file, workbooks 可查行列数(属性用点号, 不是方法)
+    --5. open: 返回 csv_file, workbooks 可查行列数(方法用冒号, 属性用点号)
     ------------------------------------------------------------------
     local file = csv.open(path)
     self:report("open returns csv_file", file ~= nil, file ~= nil, true)
     if file then
-        local books = file.workbooks()   --C 对象用点号
+        local books = file:workbooks()
         self:report("workbooks non-empty", type(books) == "table" and #books == 1, books and #books, 1)
         local book = books[1]
         --csv 把表头也算一行, 故 1 表头 + 3 数据 = 4 行

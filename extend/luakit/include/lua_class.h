@@ -4,13 +4,6 @@
 
 namespace luakit {
 
-    template<typename>
-    struct member_traits {};
-    template<typename class_type, typename member_type>
-    struct member_traits<member_type class_type::*> {
-        using type = member_type;
-    };
-
     template<typename T>
     struct has_member_gc {
         template<typename U> static auto check_gc(int) -> decltype(std::declval<U>().__gc(), std::true_type());
@@ -18,18 +11,29 @@ namespace luakit {
         enum { value = std::is_same<decltype(check_gc<T>(0)), std::true_type>::value };
     };
 
-    inline int lua_object_bridge(lua_State* L) {
-        void* obj = lua_touserdata(L, lua_upvalueindex(1));
-        object_function* func = (object_function*)lua_touserdata(L, lua_upvalueindex(2));
-        if (obj != nullptr && func != nullptr) {
-            return (*func)(obj, L);
+    //类成员函数包装器
+    struct class_function {
+        object_function func;
+    };
+
+    template <typename T>
+    int lua_class_method(lua_State* L) {
+        auto* fn = lua_to_object<class_function*>(L, lua_upvalueindex(1));
+        if (fn) {
+            T* obj = lua_to_object<T*>(L, 1);
+            if (obj) {
+                return fn->func(obj, L);
+            } else {
+                luaL_error(L, "call class method without self object");
+                return 0;
+            }
         }
         return 0;
     }
 
-    //类成员（变量、函数）包装器
+    //类成员（变量）包装器
     using member_wrapper = std::function<void(lua_State*, void*)>;
-    //C++函数导出lua辅助器
+    //C++属性成员导出lua辅助器
     struct lua_export_helper {
         template <typename T, typename MT>
         static member_wrapper getter(MT T::* member) {
@@ -43,29 +47,10 @@ namespace luakit {
                 ((T*)obj)->*member = lua_to_native<MT>(L, -1);
             };
         }
-        //类成员函数的get/set辅助器
-        template <typename return_type, typename T, typename... arg_types>
-        static member_wrapper getter(return_type(T::* func)(arg_types...)) {
-            return [adapter = lua_adapter(func)](lua_State* L, void* obj) mutable {
-                lua_pushlightuserdata(L, obj);
-                lua_pushlightuserdata(L, &adapter);
-                lua_pushcclosure(L, lua_object_bridge, 2);
-            };
-        }
-        //类const成员函数的get/set辅助器
-        template <typename return_type, typename T, typename... arg_types>
-        static member_wrapper getter(return_type(T::* func)(arg_types...) const) {
-            return [adapter = lua_adapter(func)](lua_State* L, void* obj) mutable {
-                lua_pushlightuserdata(L, obj);
-                lua_pushlightuserdata(L, &adapter);
-                lua_pushcclosure(L, lua_object_bridge, 2);
-            };
-        }
     };
 
-    //类成员元素的声
+    //类属性的描述信息
     struct class_member {
-        bool is_function = false;
         member_wrapper getter = nullptr;
         member_wrapper setter = nullptr;
     };
@@ -84,6 +69,11 @@ namespace luakit {
         }
         lua_pushstring(L, key);
         lua_rawget(L, -2);
+        if (lua_isfunction(L, -1)) {
+            //方法为元表共享函数，直接返回，不创建新闭包
+            lua_remove(L, -2);
+            return 1;
+        }
         auto member = lua_to_object<class_member*>(L, -1);
         lua_pop(L, 2);
         if (!member) {
@@ -106,7 +96,8 @@ namespace luakit {
         lua_rawget(L, -2);
         auto member = lua_to_object<class_member*>(L, -1);
         lua_pop(L, 2);
-        if (!member || member->is_function) {
+        if (!member) {
+            //方法名或自定义字段赋值：直接写入对象自身（rawset）
             lua_rawset(L, -3);
             return 0;
         }
@@ -130,24 +121,25 @@ namespace luakit {
 
     //class memeber wrapper
     //-------------------------------------------------------------------------------
+    template <typename T>
     inline void lua_wrap_member(lua_State* L) {}
 
-    template <typename MT>
+    template <typename T, typename MT>
     void lua_wrap_member(lua_State* L, cpchar name, MT member) {
         lua_pushstring(L, name);
-        if constexpr (std::is_function<typename member_traits<decltype(member)>::type>::value) {
-            lua_push_object(L, new class_member({ true, lua_export_helper::getter(member), nullptr }));
-        }
-        else {
-            lua_push_object(L, new class_member({ false, lua_export_helper::getter(member), lua_export_helper::setter(member) }));
+        if constexpr (std::is_member_function_pointer_v<MT>) {
+            lua_push_object(L, new class_function{ lua_adapter(member) });
+            lua_pushcclosure(L, &lua_class_method<T>, 1);
+        } else {
+            lua_push_object(L, new class_member({ lua_export_helper::getter(member), lua_export_helper::setter(member) }));
         }
         lua_rawset(L, -3);
     }
 
-    template <typename MT, typename... arg_types>
+    template <typename T, typename MT, typename... arg_types>
     void lua_wrap_member(lua_State* L, cpchar name, MT member, arg_types&&... args) {
-        lua_wrap_member(L, name, member);
-        lua_wrap_member(L, std::forward<arg_types>(args)...);
+        lua_wrap_member<T>(L, name, member);
+        lua_wrap_member<T>(L, std::forward<arg_types>(args)...);
     }
 
     template <typename T, typename... arg_types>
@@ -168,7 +160,7 @@ namespace luakit {
             luaL_setfuncs(L, meta, 0);
             //注册类成员
             static_assert(sizeof...(args) % 2 == 0, "You must have an even number of arguments for a key, value ... list.");
-            lua_wrap_member(L, std::forward<arg_types>(args)...);
+            lua_wrap_member<T>(L, std::forward<arg_types>(args)...);
         }
     }
 

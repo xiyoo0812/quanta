@@ -45,6 +45,8 @@ enum NCmdId
     NID_LOGIN_PLAYER_RELOAD_RES         = 10018;
     NID_LOGIN_SERVER_SELECT_REQ         = 10019;    //选服请求
     NID_LOGIN_SERVER_SELECT_RES         = 10020;
+    NID_LOGIN_ACCOUNT_REGISTER_REQ      = 10021;    //注册账号请求
+    NID_LOGIN_ACCOUNT_REGISTER_RES      = 10022;
 
     //实体系统&12101-12150
     NID_ENTITY_ENTER_SCENE_NTF          = 12101;    //实体进入场景通知

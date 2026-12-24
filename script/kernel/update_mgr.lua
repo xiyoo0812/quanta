@@ -177,14 +177,18 @@ function UpdateMgr:__static()
         --定义属性
         prop:reader(attr_oname, {})
         --定义函数
-        UpdateMgr[attach_name] = function(this, obj)
-            local attach_func = obj[attach_fname]
+        UpdateMgr[attach_name] = function(this, obj, fname, immediate)
+            local func_name = fname or attach_fname
+            local attach_func = obj[func_name]
             if not attach_func then
-                log_warn("[UpdateMgr][{}] obj({}) isn't {} method!", attach_name, obj:source(), attach_fname)
+                log_warn("[UpdateMgr][{}] obj({})'s method {} isn't defined!", attach_name, obj:source(), func_name)
                 return
             end
-            local functor = make_functer(attach_fname, lock_ms)
+            local functor = make_functer(func_name, lock_ms)
             this[attr_oname][functor] = obj
+            if immediate then
+                functor:run(obj, quanta.clock_ms)
+            end
         end
         UpdateMgr[detach_name] = function(this, obj)
             terase(this[attr_oname], obj)

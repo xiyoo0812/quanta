@@ -20,7 +20,7 @@ class lua_socket_mgr final
 {
 public:
     ~lua_socket_mgr(){}
-    bool setup(lua_State* L, int max_fd);
+    bool setup(int max_fd);
     int get_sendbuf_size(uint32_t token);
     int get_recvbuf_size(uint32_t token);
     void set_relay_service(uint8_t id);
@@ -40,7 +40,6 @@ public:
 
 private:
     luabuf m_buf;
-    lua_State* m_lvm;
     luarpc_codec m_codec;
     stdsptr<socket_mgr> m_mgr;
     stdsptr<socket_relay> m_relay;
