@@ -1,8 +1,8 @@
 -- robot_mgr.lua
-import("kernel/protobuf_mgr.lua")
+local json      = require("ljson")
 
-local log_debug     = logger.debug
-local jdecode       = json.decode
+local log_debug = logger.debug
+local jdecode   = json.decode
 
 local RobotMgr = singleton()
 local prop = property(RobotMgr)

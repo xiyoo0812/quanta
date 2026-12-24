@@ -66,6 +66,19 @@ OnlineStatus.INLINE         = 2
 OnlineStatus.OFFLINE        = 3
 OnlineStatus.CLOSE          = 4
 
+--区服状态
+local RegionStatus          = enum("RegionStatus", 0)
+RegionStatus.NORMAL         = 1     --正常
+RegionStatus.NEW            = 2     --新服
+RegionStatus.FULL           = 3     --爆满
+RegionStatus.UPHOLD         = 4     --维护中
+
+--区服模式
+local RegionMode            = enum("RegionMode", 0)
+RegionMode.NORMAL           = 1     --正常
+RegionMode.WHITE            = 2     --白名单
+RegionMode.CODE             = 3     --激活码
+
 -- 随机类型
 local RandType              = enum("RandType", 0)
 RandType.ALONE              = 1       -- 独立随机

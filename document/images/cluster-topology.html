@@ -5,7 +5,7 @@
 <title>Quanta 集群部署拓扑</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin:0; width:1400px; height:926px; background:#ffffff;
+  body { margin:0; width:1400px; height:986px; background:#ffffff;
          font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif; color:#334155; }
   .box { position:absolute; border:2px dashed #94a3b8; border-radius:18px; background:#fff; }
   .frame { position:absolute; border:2px solid #7dabdc; border-radius:22px; background:#f4f9ff; }
@@ -273,26 +273,26 @@
 <!-- ============ 数据总线（标注文字置于箭头右侧，不遮挡） ============ -->
 <div class="sl" style="left:700px;top:648px;width:1.8px;height:20px;color:#64748b;"></div>
 <div class="lbl" style="left:716px;top:672px;font-size:10px;color:#94a3b8;padding:0;">数据读写 · 日志 / 指标 / 链路采集</div>
-<div class="sl" style="left:240px;top:668px;width:920px;height:1.8px;color:#64748b;"></div>
-<div class="sl a-dn" style="left:240px;top:668px;width:1.8px;height:22px;color:#64748b;"></div>
+<div class="sl" style="left:210px;top:668px;width:980px;height:1.8px;color:#64748b;"></div>
+<div class="sl a-dn" style="left:210px;top:668px;width:1.8px;height:22px;color:#64748b;"></div>
 <div class="sl a-dn" style="left:700px;top:668px;width:1.8px;height:22px;color:#64748b;"></div>
-<div class="sl a-dn" style="left:1160px;top:668px;width:1.8px;height:22px;color:#64748b;"></div>
+<div class="sl a-dn" style="left:1190px;top:668px;width:1.8px;height:22px;color:#64748b;"></div>
 
 <!-- ============ 底部三格 ============ -->
 
 <!-- 数据层 -->
-<div class="box" style="left:30px;top:690px;width:420px;height:160px;"></div>
-<div class="cap" style="left:30px;top:702px;width:420px;text-align:center;">数据层（存储 / 缓存）</div>
+<div class="box" style="left:30px;top:690px;width:360px;height:214px;"></div>
+<div class="cap" style="left:30px;top:702px;width:360px;text-align:center;">数据层（存储 / 缓存）</div>
 
-<div class="logo" style="left:159px;top:724px;width:76px;height:76px;">
+<div class="logo" style="left:72px;top:752px;width:76px;height:76px;">
   <svg width="46" height="46" viewBox="0 0 24 24">
     <path d="M12 2.4c2.9 3.6 4.9 6.9 4.9 10.4 0 2.4-.9 4.3-2.3 5.5v2.5h-5.2v-2.5c-1.4-1.2-2.3-3.1-2.3-5.5 0-3.5 2-6.8 4.9-10.4z" fill="#4DB33D"/>
     <path d="M12 6.2v13.6" stroke="#FFFFFF" stroke-width="1.25" stroke-linecap="round" opacity=".9"/>
   </svg>
 </div>
-<div class="lbl" style="left:159px;top:806px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">MongoDB</div>
+<div class="lbl" style="left:72px;top:834px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">MongoDB</div>
 
-<div class="logo" style="left:245px;top:724px;width:76px;height:76px;">
+<div class="logo" style="left:172px;top:752px;width:76px;height:76px;">
   <svg width="44" height="44" viewBox="0 0 24 24">
     <g fill="#DC382D">
       <path d="M12 2.8 21 6.6l-9 3.8-9-3.8z"/>
@@ -302,15 +302,45 @@
     </g>
   </svg>
 </div>
-<div class="lbl" style="left:245px;top:806px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">Redis</div>
+<div class="lbl" style="left:172px;top:834px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">Redis</div>
 
-<div class="lbl" style="left:50px;top:826px;width:380px;text-align:center;padding:0;font-size:10px;color:#94a3b8;">主从 / 集群 · 缓存 · KV · 注册数据</div>
+<div class="logo" style="left:272px;top:752px;width:76px;height:76px;">
+  <svg width="46" height="46" viewBox="0 0 24 24">
+    <path d="M6.9 6.6C5.2 6.2 3.4 7.4 3.4 9.6c0 1.9 1.1 3.4 2.6 4.2z" fill="#336791" opacity=".85"/>
+    <path d="M17.1 6.6c1.7-.4 3.5.8 3.5 3 0 1.9-1.1 3.4-2.6 4.2z" fill="#336791" opacity=".85"/>
+    <path d="M12 3c-3.3 0-5.4 2.3-5.4 5.4 0 2 .8 3.5 1.9 4.6.7.7 1 1.6 1 2.8 0 1.1.5 1.9 1.3 2.1.6.1 1.1-.2 1.2-.8l.2-.9c.1-.6.4-.9.8-.9s.7.3.8.9l.2.9c.1.6.6.9 1.2.8.8-.2 1.3-1 1.3-2.1 0-1.2.3-2.1 1-2.8 1.1-1.1 1.9-2.6 1.9-4.6C17.4 5.3 15.3 3 12 3z" fill="#336791"/>
+    <path d="M13.8 17.6c.9.6 1.9.4 2.3-.4" fill="none" stroke="#336791" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="9.6" cy="9.4" r=".95" fill="#fff"/>
+    <circle cx="14.4" cy="9.4" r=".95" fill="#fff"/>
+    <path d="M9 13.3c-.4.9-.9 1.5-1.7 1.8M15 13.3c.4.9.9 1.5 1.7 1.8" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>
+  </svg>
+</div>
+<div class="lbl" style="left:272px;top:834px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">PgSQL</div>
+
+<div class="lbl" style="left:30px;top:856px;width:360px;text-align:center;padding:0;font-size:10px;color:#94a3b8;">主从 / 集群 · 缓存 · KV · 关系库 · 注册数据</div>
 
 <!-- 可观测性 -->
-<div class="box" style="left:490px;top:690px;width:420px;height:160px;"></div>
-<div class="cap" style="left:490px;top:702px;width:420px;text-align:center;">可观测性（日志 / 指标 / 链路）</div>
+<div class="box" style="left:430px;top:690px;width:540px;height:214px;"></div>
+<div class="cap" style="left:430px;top:702px;width:540px;text-align:center;">可观测性（日志 / 指标 / 链路）</div>
 
-<div class="logo" style="left:535px;top:724px;width:76px;height:76px;">
+<!-- Alloy 采集层（横条） -->
+<div style="position:absolute;left:452px;top:724px;width:496px;height:30px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;background:#f3f0ff;border:1px solid #c4b5fd;color:#5b21b6;font-size:11.5px;font-weight:500;box-shadow:0 1px 3px rgba(91,33,182,.06);">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2" stroke-linecap="round">
+    <circle cx="12" cy="12" r="2.2"/>
+    <path d="M12 3.2v3.6M12 17.2v3.6M3.2 12h3.6M17.2 12h3.6M5.8 5.8l2.5 2.5M15.7 15.7l2.5 2.5M18.2 5.8l-2.5 2.5M8.3 15.7l-2.5 2.5"/>
+  </svg>
+  <span>Grafana Alloy 采集层</span>
+  <span style="font-weight:400;color:#7c6bb0;">日志 · 指标 · 链路 采集 / 分发</span>
+</div>
+
+<!-- Alloy → 5 个后端 分发线 -->
+<div class="sl a-dn" style="left:499.4px;top:755px;width:1.2px;height:23px;color:#c4b5fd;"></div>
+<div class="sl a-dn" style="left:599.4px;top:755px;width:1.2px;height:23px;color:#c4b5fd;"></div>
+<div class="sl a-dn" style="left:699.4px;top:755px;width:1.2px;height:23px;color:#c4b5fd;"></div>
+<div class="sl a-dn" style="left:799.4px;top:755px;width:1.2px;height:23px;color:#c4b5fd;"></div>
+<div class="sl a-dn" style="left:899.4px;top:755px;width:1.2px;height:23px;color:#c4b5fd;"></div>
+
+<div class="logo" style="left:462px;top:778px;width:76px;height:76px;">
   <svg width="42" height="42" viewBox="0 0 24 24">
     <g fill="none" stroke="#F5A623" stroke-width="1.9" stroke-linecap="round">
       <path d="M4 5.5h11M4 9.5h16M4 13.5h9M4 17.5h13"/>
@@ -318,17 +348,17 @@
     <circle cx="19" cy="13.5" r="1.9" fill="#F5A623"/>
   </svg>
 </div>
-<div class="lbl" style="left:535px;top:806px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Loki</div>
+<div class="lbl" style="left:462px;top:860px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Loki</div>
 
-<div class="logo" style="left:613px;top:724px;width:76px;height:76px;">
+<div class="logo" style="left:562px;top:778px;width:76px;height:76px;">
   <svg width="42" height="42" viewBox="0 0 24 24">
     <path d="M12 21.4c-3.5 0-6.1-2.4-6.1-5.8 0-2.6 1.5-4.6 2.9-6.6 1-1.3 1.9-2.8 2.4-4.5.2-.6.9-.7 1.2-.1.9 1.9 1.7 3.2 2.5 4.4 1.4 1.9 2.9 3.8 2.9 6.5 0 3.6-2.4 6.1-5.8 6.1z" fill="#E6522C"/>
     <path d="M12 18.4c-1.3 0-2.3-1-2.3-2.3 0-1.1.7-2 1.4-2.9.4-.5.7-1 .9-1.5.1-.3.5-.3.6 0 .2.5.5 1 .8 1.4.6 1 1.4 1.8 1.4 3 0 1.3-1 2.3-2.8 2.3z" fill="#FBEAE4"/>
   </svg>
 </div>
-<div class="lbl" style="left:613px;top:806px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Prometheus</div>
+<div class="lbl" style="left:562px;top:860px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Prometheus</div>
 
-<div class="logo" style="left:691px;top:724px;width:76px;height:76px;">
+<div class="logo" style="left:662px;top:778px;width:76px;height:76px;">
   <svg width="42" height="42" viewBox="0 0 24 24">
     <g fill="#4F46E5">
       <rect x="3.5" y="5" width="13" height="3.2" rx="1.6"/>
@@ -337,55 +367,77 @@
     </g>
   </svg>
 </div>
-<div class="lbl" style="left:691px;top:806px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Tempo</div>
+<div class="lbl" style="left:662px;top:860px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Tempo</div>
 
-<div class="logo" style="left:769px;top:724px;width:76px;height:76px;">
+<div class="logo" style="left:762px;top:778px;width:76px;height:76px;">
+  <svg width="42" height="42" viewBox="0 0 24 24">
+    <defs>
+      <linearGradient id="ooGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#5B8DEF"/>
+        <stop offset="1" stop-color="#7C3AED"/>
+      </linearGradient>
+    </defs>
+    <circle cx="12" cy="12" r="9.2" fill="url(#ooGrad)"/>
+    <path d="M6.4 12c1.6-2.7 3.6-4 5.6-4s4 1.3 5.6 4c-1.6 2.7-3.6 4-5.6 4s-4-1.3-5.6-4z" fill="none" stroke="#FFFFFF" stroke-width="1.7" stroke-linejoin="round"/>
+    <circle cx="12" cy="12" r="1.9" fill="#FFFFFF"/>
+  </svg>
+</div>
+<div class="lbl" style="left:752px;top:860px;width:96px;text-align:center;padding:0;font-size:9.5px;color:#4a5568;">OpenObserve</div>
+
+<div class="logo" style="left:862px;top:778px;width:76px;height:76px;">
   <svg width="42" height="42" viewBox="0 0 24 24">
     <path d="M3.5 17.5c3.4-.2 4.6-3.2 6.8-6.8C12 7.6 13.4 5 16.2 5c1.9 0 3.3 1 4 2.6" fill="none" stroke="#F46800" stroke-width="2.2" stroke-linecap="round"/>
     <circle cx="16.6" cy="5.4" r="2.3" fill="#F46800"/>
     <path d="M3.5 20.5h17" stroke="#F46800" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
   </svg>
 </div>
-<div class="lbl" style="left:769px;top:806px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Grafana</div>
+<div class="lbl" style="left:862px;top:860px;width:76px;text-align:center;padding:0;font-size:10px;color:#4a5568;">Grafana</div>
 
-<div class="lbl" style="left:510px;top:826px;width:380px;text-align:center;padding:0;font-size:10px;color:#94a3b8;">采集 → 存储 → 展示 · 全链路追踪</div>
+<div class="lbl" style="left:430px;top:880px;width:540px;text-align:center;padding:0;font-size:10px;color:#94a3b8;">采集 → 存储 → 展示 · 全链路追踪</div>
 
 <!-- 文件存储 -->
-<div class="box" style="left:950px;top:690px;width:420px;height:160px;"></div>
-<div class="cap" style="left:950px;top:702px;width:420px;text-align:center;">文件存储（资源 / 配置）</div>
+<div class="box" style="left:1010px;top:690px;width:360px;height:214px;"></div>
+<div class="cap" style="left:1010px;top:702px;width:360px;text-align:center;">文件存储（资源 / 配置）</div>
 
-<div class="logo" style="left:1079px;top:724px;width:76px;height:76px;">
+<div class="logo" style="left:1052px;top:752px;width:76px;height:76px;">
   <svg width="42" height="42" viewBox="0 0 24 24">
     <path d="M3.5 6.5A2 2 0 0 1 5.5 4.5h4l1.8 2.2h6.2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2z" fill="#A855F7"/>
     <path d="M3.5 10.2h17" stroke="#FFFFFF" stroke-width="1.3"/>
   </svg>
 </div>
-<div class="lbl" style="left:1079px;top:806px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">文件 / OSS</div>
+<div class="lbl" style="left:1052px;top:834px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">文件 / OSS</div>
 
-<div class="logo" style="left:1165px;top:724px;width:76px;height:76px;">
+<div class="logo" style="left:1152px;top:752px;width:76px;height:76px;">
   <svg width="42" height="42" viewBox="0 0 24 24">
     <circle cx="12" cy="12" r="3.1" fill="#9333EA"/>
     <path d="M12 3.2v2.6M12 18.2v2.6M3.2 12h2.6M18.2 12h2.6M5.9 5.9l1.8 1.8M16.3 16.3l1.8 1.8M18.1 5.9l-1.8 1.8M7.7 16.3l-1.8 1.8"
           stroke="#9333EA" stroke-width="1.9" stroke-linecap="round"/>
   </svg>
 </div>
-<div class="lbl" style="left:1165px;top:806px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">配置表</div>
+<div class="lbl" style="left:1152px;top:834px;width:76px;text-align:center;padding:0;font-size:10.5px;color:#4a5568;">配置表</div>
 
-<div class="lbl" style="left:970px;top:826px;width:380px;text-align:center;padding:0;font-size:10px;color:#94a3b8;">protobuf / Excel 配置 · 热更新分发</div>
+<div class="logo" style="left:1252px;top:752px;width:76px;height:76px;">
+  <svg width="40" height="40" viewBox="0 0 24 24">
+    <path d="M10.985 10.715A1.565 1.565 0 1 1 9.42 9.151a1.566 1.566 0 0 1 1.565 1.564zm2.023 0a1.565 1.565 0 1 0 1.565-1.564 1.564 1.564 0 0 0-1.565 1.564zm10.653 1.698a4.295 4.295 0 0 1-.346.013 4.517 4.517 0 0 1-1.986-.462 18.448 18.448 0 0 0 .267-3.515 18.184 18.184 0 0 0-2.274-2.695 4.519 4.519 0 0 1 1.603-1.717l.294-.182-.23-.26a11.977 11.977 0 0 0-4.182-3.05l-.319-.138-.08.336a4.506 4.506 0 0 1-1.135 2.058 18.19 18.19 0 0 0-3.277-1.35 18.126 18.126 0 0 0-3.272 1.348A4.495 4.495 0 0 1 7.594.745L7.512.408l-.317.139a12.091 12.091 0 0 0-4.182 3.05l-.23.259.294.182a4.512 4.512 0 0 1 1.599 1.708 18.322 18.322 0 0 0-2.27 2.685 18.435 18.435 0 0 0 .26 3.538 4.505 4.505 0 0 1-1.975.458 4.224 4.224 0 0 1-.346-.013L0 12.386l.032.344a11.904 11.904 0 0 0 1.609 4.924l.175.298.263-.223a4.502 4.502 0 0 1 2.132-.998 18.29 18.29 0 0 0 1.824 2.971 18.473 18.473 0 0 0 3.457.85 4.493 4.493 0 0 1-.287 2.36l-.132.319.338.075a12.048 12.048 0 0 0 2.59.286l2.59-.286.338-.075-.131-.32a4.487 4.487 0 0 1-.287-2.361 18.476 18.476 0 0 0 3.443-.848 18.208 18.208 0 0 0 1.826-2.974 4.51 4.51 0 0 1 2.143.999l.263.223.175-.296a11.877 11.877 0 0 0 1.607-4.924l.032-.343zm-7.958 4.209a13.981 13.981 0 0 1-7.416 0 14.189 14.189 0 0 1-2.256-7.013 14.118 14.118 0 0 1 2.687-2.558 14.333 14.333 0 0 1 3.279-1.784 14.377 14.377 0 0 1 3.27 1.779 14.226 14.226 0 0 1 2.7 2.576 14.293 14.293 0 0 1-.675 3.652 14.365 14.365 0 0 1-1.59 3.348z" fill="#419EDA"/>
+  </svg>
+</div>
+<div class="lbl" style="left:1238px;top:834px;width:104px;text-align:center;padding:0;font-size:10px;color:#4a5568;">etcd 配置中心</div>
+
+<div class="lbl" style="left:1010px;top:856px;width:360px;text-align:center;padding:0;font-size:10px;color:#94a3b8;">protobuf / Excel 配置 · etcd 配置中心 · 热更新分发</div>
 
 <!-- ============ 说明框（集群外组件，独立成框） ============ -->
 <!-- ============ 图例（单行，flex 对齐） ============ -->
-<div class="box" style="left:30px;top:866px;width:1340px;height:48px;border-radius:16px;"></div>
-<div class="cap" style="left:48px;top:882px;font-size:12px;">图例</div>
+<div class="box" style="left:30px;top:920px;width:1340px;height:48px;border-radius:16px;"></div>
+<div class="cap" style="left:48px;top:936px;font-size:12px;">图例</div>
 
 <!-- 1 注册/心跳 -->
-<div class="fig" style="left:96px;top:882px;">
+<div class="fig" style="left:96px;top:936px;">
   <span class="fig-i"><i style="left:0;top:7.2px;width:30px;height:1.6px;background:repeating-linear-gradient(90deg,#22c55e 0 6px,transparent 6px 11px);"></i></span>
   <span class="fig-t">注册 / 心跳</span>
 </div>
 
 <!-- 2 RPC -->
-<div class="fig" style="left:252px;top:882px;">
+<div class="fig" style="left:252px;top:936px;">
   <span class="fig-i" style="width:14px;">
     <i style="left:6.3px;top:0;width:1.4px;height:16px;background:#6366f1;"></i>
     <i style="left:2.5px;top:0;border-bottom:7px solid #6366f1;border-left:4.5px solid transparent;border-right:4.5px solid transparent;"></i>
@@ -395,7 +447,7 @@
 </div>
 
 <!-- 3 客户端接入 -->
-<div class="fig" style="left:406px;top:882px;">
+<div class="fig" style="left:406px;top:936px;">
   <span class="fig-i">
     <i style="left:0;top:7.1px;width:22px;height:1.8px;background:#0ea5e9;"></i>
     <i style="right:0;top:3.5px;border-left:8px solid #0ea5e9;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent;"></i>
@@ -404,7 +456,7 @@
 </div>
 
 <!-- 4 HTTP -->
-<div class="fig" style="left:556px;top:882px;">
+<div class="fig" style="left:556px;top:936px;">
   <span class="fig-i">
     <i style="left:0;top:7.2px;width:22px;height:1.6px;background:#e11d48;"></i>
     <i style="left:0;top:3.5px;border-right:8px solid #e11d48;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent;"></i>
@@ -413,7 +465,7 @@
 </div>
 
 <!-- 5 Robot -->
-<div class="fig" style="left:722px;top:882px;">
+<div class="fig" style="left:722px;top:936px;">
   <span class="fig-i" style="width:14px;">
     <i style="left:6.1px;top:0;width:1.8px;height:16px;background:#f59e0b;"></i>
     <i style="left:2.1px;bottom:0;border-top:8px solid #f59e0b;border-left:4.5px solid transparent;border-right:4.5px solid transparent;"></i>
@@ -422,7 +474,7 @@
 </div>
 
 <!-- 6 CI/CD -->
-<div class="fig" style="left:892px;top:882px;">
+<div class="fig" style="left:892px;top:936px;">
   <span class="fig-i" style="width:14px;">
     <i style="left:6.1px;top:0;width:1.8px;height:16px;background:#a855f7;"></i>
     <i style="left:2.1px;bottom:0;border-top:8px solid #a855f7;border-left:4.5px solid transparent;border-right:4.5px solid transparent;"></i>
@@ -431,7 +483,7 @@
 </div>
 
 <!-- 7 数据 -->
-<div class="fig" style="left:1062px;top:882px;">
+<div class="fig" style="left:1062px;top:936px;">
   <span class="fig-i" style="width:14px;">
     <i style="left:6.1px;top:0;width:1.8px;height:16px;background:#64748b;"></i>
     <i style="left:2.1px;bottom:0;border-top:8px solid #64748b;border-left:4.5px solid transparent;border-right:4.5px solid transparent;"></i>
@@ -440,7 +492,7 @@
 </div>
 
 <!-- 8 进程内 -->
-<div class="fig" style="left:1206px;top:882px;">
+<div class="fig" style="left:1206px;top:936px;">
   <span class="fig-i">
     <i style="left:0;top:7.1px;width:22px;height:1.8px;background:#94a3b8;"></i>
     <i style="right:0;top:3.5px;border-left:8px solid #94a3b8;border-top:4.5px solid transparent;border-bottom:4.5px solid transparent;"></i>

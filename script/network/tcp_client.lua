@@ -119,7 +119,7 @@ function TcpClient:connect()
     if self.socket then
         return true
     end
-    local socket, cerr = socket_mgr.connect(self.ip, self.port, CONNECT_TIMEOUT, PROTO_PB)
+    local socket, cerr = socket_mgr:connect(self.ip, self.port, CONNECT_TIMEOUT, PROTO_PB)
     if not socket then
         log_err("[TcpClient][connect] failed to connect: {}:{} err={}", self.ip, self.port, cerr)
         return false, cerr
@@ -127,21 +127,21 @@ function TcpClient:connect()
     --设置阻塞id
     local block_id = lnext_id()
     -- 调用成功，开始安装回调函数
-    socket.set_codec(self.codec)
-    socket.on_connect = function(res)
+    socket:set_codec(self.codec)
+    socket:set_connect_callback(function(res)
         local success = (res == "ok")
         self.alive = success
         if not success then
             self:close()
         end
         thread_mgr:response(block_id, success, res)
-    end
+    end)
     socket.call_client = function(cmd_id, flag, type, session_id, target_id, body)
         if not self.alive then
             log_err("[TcpClient][call_client] session lost! cmd_id:{}-({})", cmd_id, body)
             return false
         end
-        local send_len = socket.call_pb(session_id, cmd_id, flag, type, target_id, body)
+        local send_len = socket:call_pb(session_id, cmd_id, flag, type, target_id, body)
         if send_len <= 0 then
             log_err("[TcpClient][call_client] call_pb failed! code:{}", send_len)
             return false
@@ -149,17 +149,17 @@ function TcpClient:connect()
         event_mgr:notify_trigger("on_send_tcp_message", cmd_id, body, send_len)
         return true
     end
-    socket.on_call_pb = function(msg, err)
+    socket:set_call_pb_callback(function(msg, err)
         if not msg then
             log_warn("[TcpClient][on_call_pb] decode failed: {}", err)
             return
         end
         local message = Message.attach(msg, socket)
         thread_mgr:fork(self.dispatch_message, nil, self, socket, message, msg.cmd_id, msg.session_id, msg.flag)
-    end
-    socket.on_error = function(token, err)
+    end)
+    socket:set_error_callback(function(token, err)
         thread_mgr:fork(self.on_socket_error, nil, self, token, err)
-    end
+    end)
     self.socket = socket
     local ok, res = thread_mgr:yield(block_id, "connect", CONNECT_TIMEOUT)
     if not ok then
@@ -184,7 +184,7 @@ end
 function TcpClient:close()
     self.timer:unregister()
     if self.socket then
-        self.socket.close()
+        self.socket:close()
         self.alive = false
         self.socket = nil
     end

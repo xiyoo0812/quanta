@@ -94,13 +94,13 @@ function KcpClient:connect()
         return false, "connect failed"
     end
     -- 调用成功，开始安装回调函数
-    socket.set_codec(self.codec)
+    socket:set_codec(self.codec)
     socket.call_client = function(cmd_id, flag, type, session_id, target_id, body)
         if not self.alive then
             log_err("[KcpClient][call_client] session lost! cmd_id:{}-({})", cmd_id, body)
             return false
         end
-        local send_len = socket.send_kcp(session_id, cmd_id, flag, type, target_id, body)
+        local send_len = socket:send_kcp(session_id, cmd_id, flag, type, target_id, body)
         if send_len <= 0 then
             log_err("[KcpClient][call_client] send_kcp failed! code:{}", send_len)
             return false
@@ -108,19 +108,19 @@ function KcpClient:connect()
         event_mgr:notify_trigger("on_send_kcp_message", cmd_id, body, send_len)
         return true
     end
-    socket.on_call = function(msg, err)
+    socket:set_call_callback(function(msg, err)
         if not msg then
             log_warn("[KcpClient][on_call] decode failed: {}", err)
             return
         end
         local message = Message.attach(msg, socket)
         thread_mgr:fork(self.dispatch_message, nil, self, socket, message, msg.cmd_id, msg.session_id, msg.flag)
-    end
-    socket.on_error = function(token, err)
+    end)
+    socket:set_error_callback(function(token, err)
         thread_mgr:fork(function()
             self:on_socket_error(token, err)
         end)
-    end
+    end)
     self.socket = socket
     self.alive = true
     return true
@@ -133,7 +133,7 @@ end
 -- 主动关闭连接
 function KcpClient:close()
     if self.socket then
-        self.socket.close()
+        self.socket:close()
         self.socket = nil
         self.alive = false
     end

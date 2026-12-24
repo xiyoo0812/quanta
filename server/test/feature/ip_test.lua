@@ -36,8 +36,8 @@ function IpTest:run()
     if not ip2region then return end
 
     for _, ip in ipairs(IPS) do
-        local ok, region = ip2region.search(ip)
-        self:report(sformat("ip2region.search(%s)", ip), ok == true and type(region) == "string",
+        local ok, region = ip2region:search(ip)
+        self:report(sformat("ip2region:search(%s)", ip), ok == true and type(region) == "string",
             region, "string")
         if ok then
             log_info("[ip2region] {} => {}", ip, region)
@@ -48,7 +48,7 @@ function IpTest:run()
     --3. 非法 IP: 查询应能处理(不抛异常)
     ------------------------------------------------------------------
     local ok_bad = pcall(function()
-        return ip2region.search("not-an-ip")
+        return ip2region:search("not-an-ip")
     end)
     self:report("ip2region invalid ip no throw", ok_bad == true, ok_bad, true)
 end
