@@ -5,9 +5,9 @@ local sformat       = string.format
 local deepcopy      = table.deepcopy
 local jencode       = json.encode
 
-local redis_mgr     = quanta.get("redis_mgr")
 local mongo_mgr     = quanta.get("mongo_mgr")
 local cache_mgr     = quanta.get("cache_mgr")
+local redis_mgr     = quanta.load("redis_mgr")
 
 local SUCCESS       = quanta.enum("KernCode", "SUCCESS")
 

@@ -17,6 +17,7 @@ quanta.startup(function()
     import("store/store_mgr.lua")
     import("login/login_dao.lua")
     import("login/login_mgr.lua")
+    import("login/login_gm.lua")
     import("login/login_servlet.lua")
     -- 协议过滤器
     import("base/admin/shield.lua")

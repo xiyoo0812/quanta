@@ -76,16 +76,16 @@ function TlsTest:run()
     ------------------------------------------------------------------
     local key = tls.rsa_key()
     --PEM 带换行, base64 decode 可能失败; 用 pcall 保护, 实际可用性由加解密/验签验证
-    local ok_pub = pcall(key.set_pubkey, PEM_PUB)
+    local ok_pub = pcall(key.set_pubkey, key, PEM_PUB)
     self:report("set_pubkey callable", ok_pub == true, ok_pub, true)
-    self:report("set_prikey", key.set_prikey(PEM_PRI) == true, true, true)
+    self:report("set_prikey", key:set_prikey(PEM_PRI) == true, true, true)
     local plain = "hello rsa"
-    local cipher = key.encrypt(plain)
+    local cipher = key:encrypt(plain)
     self:report("rsa encrypt", type(cipher) == "string" and #cipher > 0, type(cipher), "string")
-    self:report("rsa decrypt", key.decrypt(cipher) == plain, key.decrypt(cipher), plain)
-    local sig = key.sign(plain)
+    self:report("rsa decrypt", key:decrypt(cipher) == plain, key:decrypt(cipher), plain)
+    local sig = key:sign(plain)
     self:report("rsa sign", type(sig) == "string" and #sig > 0, type(sig), "string")
-    self:report("rsa verify", key.verify(plain, sig) == true, key.verify(plain, sig), true)
+    self:report("rsa verify", key:verify(plain, sig) == true, key:verify(plain, sig), true)
 end
 
 return TlsTest

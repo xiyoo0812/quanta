@@ -28,7 +28,7 @@ function XlsxTest:run()
     local excel = xlsx.open(self.addr)
     self:report("open returns excel", excel ~= nil, excel ~= nil, true)
     if not excel then return end
-    local books = excel.workbooks()   --点号调用
+    local books = excel:workbooks()
     self:report("workbooks non-empty", type(books) == "table" and #books > 0, books and #books, ">0")
 
     ------------------------------------------------------------------
@@ -43,28 +43,28 @@ function XlsxTest:run()
     self:report("sheet2 name is Sheet3", second and second.name == "Sheet3", second and second.name, "Sheet3")
 
     ------------------------------------------------------------------
-    --3. excel.open(sheet_name): 按名打开(点号调用, 冒号会段错误)
+    --3. excel:open(sheet_name): 按名打开
     ------------------------------------------------------------------
-    local book = excel.open("Sheet1")
+    local book = excel:open("Sheet1")
     self:report("open sheet by name", book ~= nil, book ~= nil, true)
     if book then
-        local a1 = book.get_cell_value(1, 1)
+        local a1 = book:get_cell_value(1, 1)
         self:report("get_cell_value callable", true, type(a1), "any")
     end
 
     ------------------------------------------------------------------
     --4. set_cell_value + save: 保存到临时副本并验证落盘
-    --   save 是"静态式"绑定: 用 local f = excel.save; f(path) 调用(不传 self)
+    --   save 是实例方法: 用 local f = excel.save; f(excel, path) 显式传 self 调用
     ------------------------------------------------------------------
     local ok = pcall(function()
-        first.set_cell_value(1, 1, "marker")
-        first.set_cell_value(2, 2, 123)
+        first:set_cell_value(1, 1, "marker")
+        first:set_cell_value(2, 2, 123)
     end)
     self:report("set_cell_value callable", ok == true, ok, true)
 
     local out = self:temp_path("copy.xlsx")
     local save_func = excel.save
-    local sok, serr = pcall(save_func, out)
+    local sok, serr = pcall(save_func, excel, out)
     self:report("save callable", sok == true, serr, true)
     self:report("save produced file", stdfs.exists(out) == true, stdfs.exists(out), true)
 end

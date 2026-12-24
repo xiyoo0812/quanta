@@ -42,7 +42,7 @@ end
 
 function Lmdb:close()
     if self.driver then
-        self.driver.close()
+        self.driver:close()
         self.driver = nil
     end
 end
@@ -50,23 +50,23 @@ end
 function Lmdb:open(name, sheet)
     local driver = lmdb.create()
     local lcodec = luakit.luacodec()
-    driver.set_max_dbs(128)
-    driver.set_codec(lcodec)
+    driver:set_max_dbs(128)
+    driver:set_codec(lcodec)
     self.driver = driver
     self.lcodec = lcodec
     self.sheet = sheet
     self.name = sformat("%s%s.mdb", KVDB_PATH, name)
-    local rc = driver.open(self.name, MDB_NOSUBDIR, 0644)
+    local rc = driver:open(self.name, MDB_NOSUBDIR, 0644)
     log_debug("[Lmdb][open] open lmdb {}:{}!", name, rc)
 end
 
 function Lmdb:puts(objects, sheet)
-    return self.driver.batch_put(objects, sheet or self.sheet) == MDB_SUCCESS
+    return self.driver:batch_put(objects, sheet or self.sheet) == MDB_SUCCESS
 end
 
 function Lmdb:put(key, value, sheet)
     log_dump("[Lmdb][put] {}.{}={}", key, sheet, value)
-    local code = self.driver.quick_put(key, value, sheet or self.sheet)
+    local code = self.driver:quick_put(key, value, sheet or self.sheet)
     if code ~= MDB_SUCCESS then
         log_err("[Lmdb][put] put key {} failed: {}!", key, code)
         return false
@@ -74,7 +74,7 @@ function Lmdb:put(key, value, sheet)
 end
 
 function Lmdb:get(key, sheet)
-    local data, rc = self.driver.quick_get(key, sheet or self.sheet)
+    local data, rc = self.driver:quick_get(key, sheet or self.sheet)
     log_dump("[Lmdb][get] {}.{}={}={}", key, sheet, data, rc)
     if rc == MDB_NOTFOUND or rc == MDB_SUCCESS then
         return data, true
@@ -83,7 +83,7 @@ function Lmdb:get(key, sheet)
 end
 
 function Lmdb:gets(keys, sheet)
-    local res, rc = self.driver.batch_get(keys, sheet or self.sheet)
+    local res, rc = self.driver:batch_get(keys, sheet or self.sheet)
     if rc == MDB_NOTFOUND or rc == MDB_SUCCESS then
         return res, true
     end
@@ -91,31 +91,31 @@ function Lmdb:gets(keys, sheet)
 end
 
 function Lmdb:del(key, sheet)
-    local rc =  self.driver.quick_del(key, sheet or self.sheet)
+    local rc =  self.driver:quick_del(key, sheet or self.sheet)
     return rc == MDB_NOTFOUND or rc == MDB_SUCCESS
 end
 
 function Lmdb:dels(keys, sheet)
-    local rc = self.driver.batch_del(keys, sheet or self.sheet)
+    local rc = self.driver:batch_del(keys, sheet or self.sheet)
     return rc == MDB_NOTFOUND or rc == MDB_SUCCESS
 end
 
 function Lmdb:drop(sheet)
-    return self.driver.quick_drop(sheet or self.sheet)
+    return self.driver:quick_drop(sheet or self.sheet)
 end
 
 function Lmdb:autoinc_id()
     local driver = self.driver
-    driver.begin_txn()
-    local id, rc = driver.get(AUTOINCKEY)
+    driver:begin_txn()
+    local id, rc = driver:get(AUTOINCKEY)
     if rc ~= MDB_NOTFOUND and rc ~= MDB_SUCCESS then
         return false
     end
     if not id then id = BENCHMARK end
-    if driver.put(AUTOINCKEY, id + 1) ~= MDB_SUCCESS then
+    if driver:put(AUTOINCKEY, id + 1) ~= MDB_SUCCESS then
         return false
     end
-    driver.commit_txn()
+    driver:commit_txn()
     return true, SUCCESS, id
 end
 
@@ -123,17 +123,17 @@ end
 function Lmdb:iter(sheet, key)
     local flag = nil
     local driver = self.driver
-    driver.cursor_open(sheet or self.sheet)
+    driver:cursor_open(sheet or self.sheet)
     local function iter()
         local _, k, v
         if not flag then
             flag = MDB_NEXT
-            _, k, v = driver.cursor_get(key, key and MDB_SET or MDB_FIRST )
+            _, k, v = driver:cursor_get(key, key and MDB_SET or MDB_FIRST )
         else
-            _, k, v = driver.cursor_get(key, flag)
+            _, k, v = driver:cursor_get(key, flag)
         end
         if not v then
-            driver.cursor_close()
+            driver:cursor_close()
         end
         return k, v
     end

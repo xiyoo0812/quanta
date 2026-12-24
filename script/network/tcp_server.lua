@@ -43,7 +43,7 @@ end
 
 function TcpServer:on_quit()
     if self.listener then
-        self.listener.close()
+        self.listener:close()
         self.listener = nil
         self.codec = nil
         log_info("[TcpServer][on_quit]")
@@ -62,7 +62,7 @@ function TcpServer:listen(ip, port, induce)
     elseif induce == INCR then
         port = derive_port(port + quanta.order - 1, ip)
     end
-    local listener = socket_mgr.listen(ip, port, PROTO_PB)
+    local listener = socket_mgr:listen(ip, port, PROTO_PB)
     if not listener then
         log_err("[TcpServer][setup] failed to listen: {}:{}", ip, port)
         signalquit()
@@ -70,12 +70,12 @@ function TcpServer:listen(ip, port, induce)
     end
     log_info("[TcpServer][listen] start listen at: {}:{}", ip, port)
     -- 安装回调
-    listener.on_accept = function(session)
+    listener:set_accept_callback(function(session)
         self:on_socket_accept(session)
-    end
-    listener.on_error = function(stoken, err)
+    end)
+    listener:set_error_callback(function(stoken, err)
         log_err("[TcpServer][listen] error: {}:{}", stoken, err)
-    end
+    end)
     self.listener = listener
     self.ip, self.port = ip, port
     self.broad_token = listener.token
@@ -104,9 +104,9 @@ function TcpServer:on_socket_accept(session)
     session.fc_packet = 0
     session.fc_bytes  = 0
     session.last_fc_time = quanta.clock_ms
-    session.set_codec(self.codec)
+    session:set_codec(self.codec)
     -- 设置超时(心跳)
-    session.set_timeout(NETWORK_TIMEOUT)
+    session:set_timeout(NETWORK_TIMEOUT)
     -- 添加会话
     self:add_session(session)
     -- 绑定call回调
@@ -115,7 +115,7 @@ function TcpServer:on_socket_accept(session)
             log_err("[TcpServer][call_client] session lost! cmd_id:{}-({})", cmd_id, body)
             return false
         end
-        local send_len = session.call_pb(session_id, cmd_id, flag, type, target_id, body)
+        local send_len = session:call_pb(session_id, cmd_id, flag, type, target_id, body)
         if send_len <= 0 then
             log_err("[TcpServer][call_client] call_pb failed! code:{}", send_len)
             return false
@@ -123,30 +123,30 @@ function TcpServer:on_socket_accept(session)
         event_mgr:notify_trigger("on_send_tcp_message", cmd_id, body, send_len)
         return true
     end
-    session.on_call_pb = function(recv_len, session_id, target_id, cmd_id, flag, body, err)
+    session:set_call_pb_callback(function(recv_len, session_id, target_id, cmd_id, flag, body, err)
         if body then
             local message = Message(session, session_id, recv_len, body, cmd_id, flag, target_id)
             thread_mgr:fork(self.dispatch_message, new_trace(), self, session, message)
             return
         end
         log_err("[TcpServer][on_call_pb] pb cmd_id({}) decode field: {}!", cmd_id, err and err or "pb not define")
-    end
+    end)
     -- 绑定网络错误回调（断开）
-    session.on_error = function(stoken, err)
+    session:set_error_callback(function(stoken, err)
         thread_mgr:fork(self.on_socket_error, nil, self, stoken, err)
-    end
+    end)
     --通知链接成功
     event_mgr:notify_event("on_socket_accept", session)
 end
 
 -- 广播数据
 function TcpServer:broadcast(cmd_id, data)
-    socket_mgr.broadcast(self.codec, self.broad_token, 0, cmd_id, FLAG_REQ, RELAY_SELF, 0, 0, data)
+    socket_mgr:broadcast(self.codec, self.broad_token, 0, cmd_id, FLAG_REQ, RELAY_SELF, 0, 0, data)
 end
 
 -- 广播数据
 function TcpServer:broadcast_groups(tokens, cmd_id, data)
-    socket_mgr.broadgroup(self.codec, tokens, 0, cmd_id, FLAG_REQ, RELAY_SELF, 0, 0, data)
+    socket_mgr:broadgroup(self.codec, tokens, 0, cmd_id, FLAG_REQ, RELAY_SELF, 0, 0, data)
 end
 
 -- 发送数据
@@ -157,7 +157,7 @@ end
 -- 关闭会话
 function TcpServer:close_session(session)
     if self:remove_session(session.token) then
-        session.close()
+        session:close()
     end
 end
 

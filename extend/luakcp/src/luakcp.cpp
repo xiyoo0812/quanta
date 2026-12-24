@@ -81,6 +81,18 @@ namespace luakcp {
             m_token = 0;
         }
 
+        void set_call_callback(callable cb) {
+            on_call = std::move(cb);
+        }
+
+        void set_error_callback(callable cb) {
+            on_error = std::move(cb);
+        }
+
+        void set_accept_callback(callable cb) {
+            on_accept = std::move(cb);
+        }
+        
         void set_codec(codec_base* codec) {
             m_codec = codec;
         }
@@ -122,7 +134,7 @@ namespace luakcp {
         bool update(uint64_t time) {
             if (m_status == LINK_CLOSED) return false;
             if (m_timeout > 0 && m_livetime > 0 && time - m_livetime > m_timeout) {
-                on_error("kcp timeout");
+                handle_error("kcp timeout");
                 return true;
             }
             ikcp_update(m_kcp, time);
@@ -133,7 +145,7 @@ namespace luakcp {
         int send_kcp(lua_State* L) {
             if (m_codec) {
                 size_t data_len = 0;
-                char* data = (char*)m_codec->encode(L, 1, &data_len);
+                char* data = (char*)m_codec->encode(L, 2, &data_len);
                 if (data && data_len <= USHRT_MAX && ikcp_send(m_kcp, data, data_len) > 0) {
                     lua_pushinteger(L, data_len);
                     return 1;
@@ -165,7 +177,7 @@ namespace luakcp {
             addr.sin_addr.s_addr = inet_addr(m_ip.c_str());
             int send_len = sendto(m_fd, data, data_len, 0, (SOCKADDR*)&addr, sizeof(addr));
             if (send_len < 0) {
-                on_error("udp sendto failed!");
+                handle_error("udp sendto failed!");
             }
         }
 
@@ -181,14 +193,14 @@ namespace luakcp {
                     if (errcode == WSAEWOULDBLOCK || errcode == 10054) {
                         return;
                     }
-                    on_error("udp recvfrom failed!");
+                    handle_error("udp recvfrom failed!");
                     return;
                 }
                 m_livetime = time;
                 auto ip = inet_ntoa(addr.sin_addr);
                 int port = ntohs(addr.sin_port);
                 if (ikcp_input(m_kcp, buf, recv_len) < 0) {
-                    on_error("kcp input failed!");
+                    handle_error("kcp input failed!");
                     return;
                 }
                 kcp_recv(time, ip, port);
@@ -203,7 +215,7 @@ namespace luakcp {
             if (recv_size < 0) {
                 //EAGAIN
                 if (recv_size == -1) return;
-                on_error("kcp recv failed!");
+                handle_error("kcp recv failed!");
                 return;
             }
             if (!m_mgr) {
@@ -214,7 +226,7 @@ namespace luakcp {
             if (skcp) {
                 swap_kcp(skcp);
                 skcp->m_livetime = time;
-                m_lvm->object_call(this, "on_accept", nullptr, std::tie(), skcp);
+                on_accept.call(nullptr, skcp);
                 skcp->on_recv(buf, recv_size, ip, port);
             }
         }
@@ -231,25 +243,28 @@ namespace luakcp {
             slice sli((uint8_t*)data, data_len);
             m_codec->set_slice(&sli);
             try {
-                m_lvm->object_call(this, "on_call", nullptr, m_codec, std::tie());
+                on_call.call(m_codec, nullptr);
             } catch (const std::exception& e) {
-                on_error(e.what());
+                handle_error(e.what());
             }
         }
 
-        void on_error(std::string_view err) {
+        void handle_error(std::string_view err) {
             if (m_status == LINK_CLOSED) return;
             m_status = LINK_CLOSED;
-            m_lvm->object_call(this, "on_error", nullptr, std::tie(), m_token, err);
+            on_error.call(nullptr, m_token, err);
         }
 
     public:
         int m_port = 0;
         int m_token = 0;
         std::string m_ip = "";
-
+        
     protected:
         int m_fd = 0;
+        callable on_call;
+        callable on_error;
+        callable on_accept;
         uint32_t m_timeout = 0;
         uint64_t m_livetime = 0;
         ikcpcb* m_kcp = nullptr;
@@ -348,7 +363,10 @@ namespace luakcp {
             "close", &kcp_socket::close,
             "send_kcp", &kcp_socket::send_kcp,
             "set_codec", &kcp_socket::set_codec,
-            "set_timeout", &kcp_socket::set_timeout
+            "set_timeout", &kcp_socket::set_timeout,
+            "set_call_callback", &kcp_socket::set_call_callback,
+            "set_error_callback", &kcp_socket::set_error_callback,
+            "set_accept_callback", &kcp_socket::set_accept_callback
         );
         kmgr.setup(L);
         auto lkcp = kit_state.new_table();

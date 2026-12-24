@@ -13,10 +13,10 @@ local UdpTest       = class(TestCase)
 
 function UdpTest:run()
     local server = luabus.udp(true)
-    local sok, serr = server.bind("127.0.0.1", PORT_SVR)
+    local sok, serr = server:bind("127.0.0.1", PORT_SVR)
     self:report("udp server bind", sok == true, serr, "ok")
     local client = luabus.udp(true)
-    local cok, cerr = client.bind("127.0.0.1", PORT_CLI)
+    local cok, cerr = client:bind("127.0.0.1", PORT_CLI)
     self:report("udp client bind", cok == true, cerr, "ok")
     if not sok or not cok then return end
 
@@ -27,11 +27,11 @@ function UdpTest:run()
     thread_mgr:fork(function()
         for i = 1, ROUNDS do
             for _ = 1, 50 do
-                local ok, buf, ip, port = server.recv()
+                local ok, buf, ip, port = server:recv()
                 if ok then
                     server_recvs[i] = buf
                     local reply = sformat("pong-%d", i)
-                    server.send(reply, #reply, ip, port)
+                    server:send(reply, #reply, ip, port)
                     break
                 end
                 thread_mgr:sleep(20)
@@ -43,9 +43,9 @@ function UdpTest:run()
     thread_mgr:fork(function()
         for i = 1, ROUNDS do
             local data = sformat("ping-%d", i)
-            client.send(data, #data, "127.0.0.1", PORT_SVR)
+            client:send(data, #data, "127.0.0.1", PORT_SVR)
             for _ = 1, 50 do
-                local ok, buf = client.recv()
+                local ok, buf = client:recv()
                 if ok then
                     client_recvs[i] = buf
                     break
@@ -71,8 +71,8 @@ function UdpTest:run()
     self:report("udp all rounds matched", all_ok, all_ok, true)
 
     --全部往返完成后关闭端点, 结束 case
-    pcall(function() client.close() end)
-    pcall(function() server.close() end)
+    pcall(function() client:close() end)
+    pcall(function() server:close() end)
     log_info("[udp] rounds={}, closed", #client_recvs)
 end
 

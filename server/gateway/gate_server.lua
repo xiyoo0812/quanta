@@ -114,8 +114,8 @@ function GateServer:on_bind_client_req(message, body, response, session)
     verify.token = session.token
     session.node_id = client_id
     self.clients[client_id] = session
-    socket_mgr.map_client(client_id, session.token)
-    socket_mgr.map_server(client_id, server_id, server.token)
+    socket_mgr:map_client(client_id, session.token)
+    socket_mgr:map_server(client_id, server_id, server.token)
     log_info("[GateServer][on_bind_client_req] client({}) bind server({}) bind!", client_id, server_id)
 end
 
@@ -141,7 +141,7 @@ function GateServer:on_bind_service_req(message, body, response, session)
     local client_id, server_id = body.client_id, body.server_id
     local client = self.clients[client_id]
     if client then
-        socket_mgr.map_server(client_id, session.server_id, session.token)
+        socket_mgr:map_server(client_id, session.server_id, session.token)
         log_info("[GateServer][on_bind_service_req] service({}-{}) bind!", client_id, server_id)
         return
     end
@@ -188,13 +188,13 @@ end
 function GateServer:on_socket_error(session, token, err)
     local client_id = session.node_id
     if client_id then
-        local servers = socket_mgr.query_servers(client_id)
+        local servers = socket_mgr:query_servers(client_id)
         log_err("[GateServer][on_socket_error] client({}-{}) lost servers: {} because: {}!", token, client_id, servers, err)
         for _, server_id in pairs(servers or {}) do
             local server = self.servers[server_id]
             client_mgr:call(server, "NID_GATE_LOST_CLIENT_NTF", { player_id = client_id }, client_id)
         end
-        socket_mgr.map_client(client_id, 0)
+        socket_mgr:map_client(client_id, 0)
         self.clients[client_id] = nil
         session.client_id = nil
         return
@@ -205,8 +205,8 @@ function GateServer:on_socket_error(session, token, err)
         session.server_id = nil
         self.servers[server_id] = nil
         for cli_id, client in pairs(self.clients) do
-            if socket_mgr.check_service(server_id, cli_id) then
-                socket_mgr.map_client(cli_id, 0)
+            if socket_mgr:check_service(server_id, cli_id) then
+                socket_mgr:map_client(cli_id, 0)
                 if self.main_service == session.service_name then
                     kickouts[cli_id] = client
                 end

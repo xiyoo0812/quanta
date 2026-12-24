@@ -31,14 +31,14 @@ end
 
 function Socket:close()
     if self.session then
-        self.session.close()
+        self.session:close()
         self.alive = false
         self.session = nil
         self.codec = nil
         self.token = nil
     end
     if self.listener then
-        self.listener.close()
+        self.listener:close()
         self.listener = nil
         self.codec = nil
     end
@@ -52,27 +52,27 @@ function Socket:listen(ip, port)
     if self.listener then
         return true
     end
-    self.listener = socket_mgr.listen(ip, port, PROTO_TEXT)
+    self.listener = socket_mgr:listen(ip, port, PROTO_TEXT)
     if not self.listener then
         log_err("[Socket][listen] failed to listen: {}:{}", ip, port)
         return false
     end
     self.ip, self.port = ip, port
     log_info("[Socket][listen] start listen at: {}:{}", ip, port)
-    self.listener.on_accept = function(session)
+    self.listener:set_accept_callback(function(session)
         thread_mgr:fork(self.on_socket_accept, nil, self, session)
-    end
+    end)
     return true
 end
 
 function Socket:set_codec(codec)
     if self.session then
         self.codec = codec
-        self.session.set_codec(codec)
+        self.session:set_codec(codec)
     end
     if self.listener then
         self.codec = codec
-        self.listener.set_codec(codec)
+        self.listener:set_codec(codec)
     end
 end
 
@@ -83,7 +83,7 @@ function Socket:connect(ip, port, timeout, proto)
         end
         return false, "socket in connecting"
     end
-    local session, cerr = socket_mgr.connect(ip, port, timeout or CONNECT_TIMEOUT, proto or PROTO_TEXT)
+    local session, cerr = socket_mgr:connect(ip, port, timeout or CONNECT_TIMEOUT, proto or PROTO_TEXT)
     if not session then
         log_err("[Socket][connect] failed to connect: {}:{} err={}", ip, port, cerr)
         return false, cerr
@@ -91,13 +91,13 @@ function Socket:connect(ip, port, timeout, proto)
     --设置阻塞id
     local token = session.token
     local block_id = lnext_id()
-    session.on_connect = function(res)
+    session:set_connect_callback(function(res)
         local success = res == "ok"
         if not success then
             self:close()
         end
         thread_mgr:response(block_id, success, res)
-    end
+    end)
     self:init_session(session, token, ip, port)
     --阻塞挂起
     local ok, res = thread_mgr:yield(block_id, "connect", CONNECT_TIMEOUT)
@@ -138,12 +138,12 @@ function Socket:init_session(session, token, ip, port)
     self.token = token
     self.session = session
     self.ip, self.port = ip, port
-    session.on_call_text = function(recv_len, ...)
+    session:set_call_text_callback(function(recv_len, ...)
         thread_mgr:fork(self.on_socket_recv, nil, self, ...)
-    end
-    session.on_error = function(stoken, err)
+    end)
+    session:set_error_callback(function(stoken, err)
         thread_mgr:fork(self.on_socket_error, nil, self, stoken, err)
-    end
+    end)
 end
 
 function Socket:accept(session, ip, port)
@@ -155,7 +155,7 @@ end
 
 function Socket:send_data(...)
     if self.alive then
-        local send_len = self.session.call_text(...)
+        local send_len = self.session:call_text(...)
         return send_len > 0
     end
     return false, "socket not alive"

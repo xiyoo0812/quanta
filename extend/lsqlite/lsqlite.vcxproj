@@ -66,7 +66,7 @@
       <Optimization>Disabled</Optimization>
       <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <AdditionalIncludeDirectories>..\lua\lua;..\luakit\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;SQLITE_OS_WIN;LUA_BUILD_AS_DLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;SQLITE_THREADSAFE=0;SQLITE_OMIT_DEPRECATED;SQLITE_OMIT_AUTOINIT;SQLITE_OMIT_UTF16;SQLITE_OMIT_SHARED_CACHE;SQLITE_OMIT_LOAD_EXTENSION;SQLITE_OMIT_PROGRESS_CALLBACK;SQLITE_OMIT_TRACE;SQLITE_OMIT_COMPILEOPTION_DIAGS;SQLITE_OMIT_DESERIALIZE;SQLITE_OMIT_AUTHORIZATION;SQLITE_OMIT_JSON;SQLITE_DQS=0;SQLITE_DEFAULT_MEMSTATUS=0;SQLITE_OS_WIN;LUA_BUILD_AS_DLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <BasicRuntimeChecks>Default</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -104,7 +104,7 @@ if not exist &quot;$(SolutionDir)bin\develop&quot; mkdir &quot;$(SolutionDir)bin
       <Optimization>MaxSpeed</Optimization>
       <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <AdditionalIncludeDirectories>..\lua\lua;..\luakit\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;SQLITE_OS_WIN;LUA_BUILD_AS_DLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_CRT_SECURE_NO_WARNINGS;SQLITE_THREADSAFE=0;SQLITE_OMIT_DEPRECATED;SQLITE_OMIT_AUTOINIT;SQLITE_OMIT_UTF16;SQLITE_OMIT_SHARED_CACHE;SQLITE_OMIT_LOAD_EXTENSION;SQLITE_OMIT_PROGRESS_CALLBACK;SQLITE_OMIT_TRACE;SQLITE_OMIT_COMPILEOPTION_DIAGS;SQLITE_OMIT_DESERIALIZE;SQLITE_OMIT_AUTHORIZATION;SQLITE_OMIT_JSON;SQLITE_DQS=0;SQLITE_DEFAULT_MEMSTATUS=0;SQLITE_OS_WIN;LUA_BUILD_AS_DLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <BasicRuntimeChecks>Default</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <ExceptionHandling>Sync</ExceptionHandling>

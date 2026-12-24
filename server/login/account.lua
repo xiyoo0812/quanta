@@ -10,7 +10,7 @@ local Account = class()
 local prop = property(Account)
 prop:reader("open_id", "")          --open_id
 prop:reader("region_players", {})   --region_players
-prop:accessor("region", 0)            --region
+prop:accessor("region", 0)          --region
 
 local store = storage(Account, "account")
 store:store_value("token", 0)       --token
