@@ -41,14 +41,14 @@ flowchart LR
     subgraph 主循环接入
         K["script/kernel.lua: run_frame()"]
         K --> D
-        D --> L["socket_mgr.wait(clock_ms, 10)"]
+        D --> L["socket_mgr:wait(clock_ms, 10)"]
     end
 ```
 
 关键设计点：
 
 1. **单一 socket_mgr**：master 在 `kernel.lua:init_network()` 中创建一个 `socket_mgr`（上限 `QUANTA_MAX_CONN`，默认 64），全局挂到 `quanta.socket_mgr`。
-2. **事件循环由 Lua 帧驱动**：`run_frame()` 每帧调用 `socket_mgr.wait(sclock_ms, 10)`，10ms 超时；随后 `update_mgr:update()`。网络与业务更新在同一循环内。
+2. **事件循环由 Lua 帧驱动**：`run_frame()` 每帧调用 `socket_mgr:wait(sclock_ms, 10)`，10ms 超时；随后 `update_mgr:update()`。网络与业务更新在同一循环内。
 3. **节点抽象**：`lua_socket_node` 代表一条连接，带 `ip` / `token` / `node_id` 属性，RPC 通过 `call_pb` / `call_text` 与六种 `forward_*` 方法路由。
 4. **协议常量驱动**：`proto_type` / `proto_flag` / `relay_type` 决定消息类型（PB / RPC / TEXT）、标志（REQ / RES / ZIP / CRYPT / UNREACH / BAD）与转发方式（SELF / GROUP / CLIENT / SERVICE / BROADCAST）。
 
@@ -156,12 +156,12 @@ class lua_socket_mgr {
 | 方法 / 属性 | 说明 |
 | --- | --- |
 | `node.ip` / `node.token` / `node.node_id` | 对端 IP / token / 节点 ID |
-| `node.call_pb(...)` / `call_text(...)` | PB / 文本 RPC 调用 |
-| `node.forward_self/hash/relay/target/master/broadcast(...)` | 六种转发方式 |
-| `node.set_codec(codec)` | 设置编解码器 |
-| `node.set_nodelay(on)` / `set_timeout(ms)` | TCP_NODELAY / 超时 |
-| `node.get_route_count()` | 路由数量 |
-| `node.close()` | 关闭连接 |
+| `node:call_pb(...)` / `call_text(...)` | PB / 文本 RPC 调用 |
+| `node:forward_self/hash/relay/target/master/broadcast(...)` | 六种转发方式 |
+| `node:set_codec(codec)` | 设置编解码器 |
+| `node:set_nodelay(on)` / `set_timeout(ms)` | TCP_NODELAY / 超时 |
+| `node:get_route_count()` | 路由数量 |
+| `node:close()` | 关闭连接 |
 
 ---
 
@@ -184,7 +184,7 @@ end
 -- 每帧驱动
 local function run_frame()
     local sclock_ms = timer.clock_ms()
-    socket_mgr.wait(sclock_ms, 10)
+    socket_mgr:wait(sclock_ms, 10)
     local now_ms, clock_ms = timer.time()
     update_mgr:update(now_ms, clock_ms, THREAD_MASTER)
 end
@@ -227,8 +227,8 @@ node:forward_broadcast(...)
 ### 3.5 注意事项
 
 1. **`luabus` 由 kernel.lua 加载**：C 库名与全局表名都是 `luabus`（`register_lib("luabus", ...)`），业务无需再 `require`。
-2. **必须每帧 `wait`**：`socket_mgr.wait(clock_ms, 10)` 驱动所有网络事件，遗漏会导致连接无响应；`kernel.lua` 已接入 `run_frame`。
-3. **对象方法点号调用**：`socket_mgr` / `lua_socket_node` 的方法是 `new_class` 静态绑定，用点号（`node.call_pb(...)`）。
+2. **必须每帧 `wait`**：`socket_mgr:wait(clock_ms, 10)` 驱动所有网络事件，遗漏会导致连接无响应；`kernel.lua` 已接入 `run_frame`。
+3. **对象方法冒号调用**：`socket_mgr` / `lua_socket_node` 的方法是 `new_class` 共享函数绑定，从第 1 个实参取 self，用冒号（`node:call_pb(...)`）；属性（`node.token` 等）仍用点号。
 4. **常量而非数字**：优先用 `luabus.proto_flag.*` / `relay_type.*` 等枚举，不要硬编码数值。
 5. **单 socket_mgr 全局共享**：master 只创建一个，业务通过 `quanta.socket_mgr` 访问，不要重复创建。
 6. **底层 socket vs 管理器**：`luabus.tcp` / `udp` 是底层 socket（KCP 等使用），一般业务用 `socket_mgr` 与 `lua_socket_node`。
@@ -259,10 +259,10 @@ require("luabus") → luabus 全局表
 
 启动:
   luabus.create_socket_mgr(max_fd) → lua_socket_mgr → quanta.socket_mgr
-  每帧: kernel.run_frame() → socket_mgr.wait(clock_ms, 10) → 事件/收发/分发
+  每帧: kernel.run_frame() → socket_mgr:wait(clock_ms, 10) → 事件/收发/分发
 
 连接:
-  socket_mgr.listen(ip,port) / connect(ip,port) → lua_socket_node
+  socket_mgr:listen(ip,port) / connect(ip,port) → lua_socket_node
       └─ set_codec(protobuf.pbcodec())
       └─ call_pb / call_text / forward_* → 消息经 proto_flag/relay_type 路由
 

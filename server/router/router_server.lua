@@ -31,7 +31,7 @@ end
 function RouterServer:on_client_error(client, client_token, err)
     log_info("[RouterServer][on_client_error] {} lost: {}", client.name, err)
     local policy = spolicy(client.service_name)
-    local new_master = socket_mgr.map_router(client.id, policy)
+    local new_master = socket_mgr:map_router(client.id, policy)
     log_info("[RouterServer][on_socket_error] {} master --> {}", client.service_name, new_master)
 end
 
@@ -44,7 +44,7 @@ end
 ------------------------------------------------------------------
 --注册服务器
 function RouterServer:on_client_register(client, node, client_id)
-    local master_id = socket_mgr.map_router(client_id, client.token)
+    local master_id = socket_mgr:map_router(client_id, client.token)
     local master = self.rpc_server:get_client_by_id(master_id)
     log_info("[RouterServer][on_client_register] {} register! master --> {}", client.name, master.name)
 end
@@ -52,14 +52,14 @@ end
 --服务清理
 function RouterServer:rpc_service_clean(client, player_id)
     log_info("[RouterServer][rpc_service_clean]: {} clean service", player_id)
-    socket_mgr.map_client(player_id, 0)
+    socket_mgr:map_client(player_id, 0)
 end
 
 --服务上线
 function RouterServer:rpc_service_online(client, player_id, services)
     log_info("[RouterServer][rpc_service_online]: {} online: {}", player_id, services)
     for serv_name, serv_id in pairs(services) do
-        socket_mgr.map_server(player_id, serv_id, client.token)
+        socket_mgr:map_server(player_id, serv_id, client.token)
     end
 end
 

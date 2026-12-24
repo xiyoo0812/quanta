@@ -22,7 +22,7 @@
 ```mermaid
 flowchart LR
     subgraph 发送
-        A["kcp_socket.send_kcp(table)"] --> B["codec.encode() → 业务数据"]
+        A["socket:send_kcp(table)"] --> B["codec.encode() → 业务数据"]
         B --> C["ikcp_send()"]
         C --> D["kcp_callback → udp_send() (sendto)"]
     end
@@ -121,15 +121,15 @@ class kcp_mgr : public ikcp_mgr {
 
 #### 2.2.2 `kcp_socket` 对象
 
-挂在 Lua 对象上的方法由业务直接调用（对象方法用点号，视封装而定）：
+挂在 Lua 对象上的方法由业务直接调用（对象方法用冒号）：
 
 | 属性 / 方法 | 说明 |
 | --- | --- |
 | `socket.ip` / `socket.port` / `socket.token` | 对端 IP / 端口 / 连接 token |
-| `socket.close()` | 关闭连接 |
-| `socket.send_kcp(...)` | 经 codec 编码后发送，返回字节数 |
-| `socket.set_codec(codec)` | 设置业务 codec（如 `protobuf.pbcodec()`） |
-| `socket.set_timeout(ms)` | 设置空闲超时 |
+| `socket:close()` | 关闭连接 |
+| `socket:send_kcp(...)` | 经 codec 编码后发送，返回字节数 |
+| `socket:set_codec(codec)` | 设置业务 codec（如 `protobuf.pbcodec()`） |
+| `socket:set_timeout(ms)` | 设置空闲超时 |
 
 > 业务Lua 侧还需在 socket 对象上实现回调 `on_call`（收到数据）、`on_accept`（新连接）、`on_error`（错误），由 C++ 通过 `object_call` 调用。
 
@@ -156,9 +156,9 @@ end
 
 function KcpServer:listen(ip, port)
     self.listener = kcp.listen(ip, port)
-    self.listener.set_codec(self.codec)
+    self.listener:set_codec(self.codec)
     self.listener.on_accept = function(new_socket)
-        new_socket.set_codec(self.codec)
+        new_socket:set_codec(self.codec)
         -- 注册会话
     end
 end
@@ -219,7 +219,7 @@ require("luakcp")
   └─ kcp.listen(ip,port) / kcp.connect(ip,port) → kcp_mgr → kcp_socket::setup()
       └─ ikcp_create + set_no_block(UDP fd)
 
-发送: socket.send_kcp(...) → codec.encode() → ikcp_send → kcp_callback → udp_send(sendto)
+发送: socket:send_kcp(...) → codec.encode() → ikcp_send → kcp_callback → udp_send(sendto)
 接收: 每帧 kcp.update() → ikcp_update + udp_recv(recvfrom)
       └─ ikcp_input → ikcp_recv → codec.decode() → on_call / on_accept / on_error
 ```

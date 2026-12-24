@@ -47,20 +47,20 @@ namespace luakit {
 
     //call object function
     //-------------------------------------------------------------------------------
-    //辅助调用C++类函数
+    //辅助调用C++类函数, 实例方法调用时self保留在索引1，业务参数从索引2开始
     template<size_t... integers, typename return_type, typename class_type, typename... arg_types>
     inline return_type call_helper(lua_State* L, class_type* obj, return_type(class_type::* func)(arg_types...), std::index_sequence<integers...>&&) {
-        return (obj->*func)(lua_to_native<arg_types>(L, integers + 1)...);
+        return (obj->*func)(lua_to_native<arg_types>(L, integers + 2)...);
     }
 
     template<size_t... integers, typename return_type, typename class_type, typename... arg_types>
     inline return_type call_helper(lua_State* L, class_type* obj, return_type(class_type::* func)(arg_types...) const, std::index_sequence<integers...>&&) {
-        return (obj->*func)(lua_to_native<arg_types>(L, integers + 1)...);
+        return (obj->*func)(lua_to_native<arg_types>(L, integers + 2)...);
     }
 
     template<size_t... integers, typename return_type, typename class_type, typename... arg_types>
     inline return_type call_helper(lua_State* L, class_type* obj, return_type(class_type::* func)(lua_State*, arg_types...), std::index_sequence<integers...>&&) {
-        return (obj->*func)(L, lua_to_native<arg_types>(L, integers + 1)...);
+        return (obj->*func)(L, lua_to_native<arg_types>(L, integers + 2)...);
     }
 
     //adapter global function
@@ -251,9 +251,21 @@ namespace luakit {
 
     //call function
     //-------------------------------------------------------------------------------
+    //判断值是否可调用（function 或带 __call 元方法的 table/userdata）
+    inline bool lua_is_callable(lua_State* L, int idx) {
+        if (lua_isfunction(L, idx)) return true;
+        if (!lua_istable(L, idx) && !lua_isuserdata(L, idx)) return false;
+        idx = lua_absindex(L, idx);
+        if (!lua_getmetatable(L, idx)) return false;
+        lua_getfield(L, -1, "__call");
+        bool callable = lua_isfunction(L, -1);
+        lua_pop(L, 2);
+        return callable;
+    }
+
     inline bool lua_call_function(lua_State* L, error_fn efn, int arg_count, int ret_count) {
         int func_idx = lua_gettop(L) - arg_count;
-        if (func_idx <= 0 || !lua_isfunction(L, func_idx))
+        if (func_idx <= 0 || !lua_is_callable(L, func_idx))
             return false;
 
         lua_getglobal(L, "debug");

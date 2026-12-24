@@ -205,12 +205,12 @@ class tlscodec : public codec_base {
 | 方法 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
 | `tls.rsa_key()` | 无（参数被忽略） | `lua_rsa_key` 对象 | 创建 RSA 对象 |
-| `key.set_pubkey(pem)` | base64 DER 公钥 | `boolean` | 设置加密 / 验签公钥 |
-| `key.set_prikey(pem)` | base64 DER 私钥 | `boolean` | 设置解密 / 签名私钥（同时导出公钥） |
-| `key.encrypt(data)` | 明文 | 密文串 | PKCS1V15，分块 |
-| `key.decrypt(data)` | 密文 | 明文串 | PKCS1V15，分块 |
-| `key.sign(data)` | 数据 | 签名串 | SHA256 + PKCS1V15 |
-| `key.verify(data, sig)` | 数据；签名 | `boolean` | 验签 |
+| `key:set_pubkey(pem)` | base64 DER 公钥 | `boolean` | 设置加密 / 验签公钥 |
+| `key:set_prikey(pem)` | base64 DER 私钥 | `boolean` | 设置解密 / 签名私钥（同时导出公钥） |
+| `key:encrypt(data)` | 明文 | 密文串 | PKCS1V15，分块 |
+| `key:decrypt(data)` | 密文 | 明文串 | PKCS1V15，分块 |
+| `key:sign(data)` | 数据 | 签名串 | SHA256 + PKCS1V15 |
+| `key:verify(data, sig)` | 数据；签名 | `boolean` | 验签 |
 
 #### 2.2.4 TLS 配置与 codec
 
@@ -219,8 +219,8 @@ class tlscodec : public codec_base {
 | `tls.init_cas(cafile)` | CA 证书文件路径 | 无 | 客户端加载信任链（仅首次生效） |
 | `tls.init_cert(certfile, keyfile)` | 证书；私钥路径 | 无 | 服务端加载证书，校验密钥匹配 |
 | `tls.tlscodec(hostname, protos, is_server)` | 主机名；ALPN 协议串；是否服务端（默认 false） | `tlscodec` 对象 | 创建 TLS 通道 codec；客户端必须给 hostname |
-| `codec.isfinish()` | 无 | `boolean` / `boolean, alpn` | 握手状态，完成时带 ALPN |
-| `codec.set_codec(inner)` | 下层 codec | 无 | 设置握手后的业务 codec |
+| `codec:isfinish()` | 无 | `boolean` / `boolean, alpn` | 握手状态，完成时带 ALPN |
+| `codec:set_codec(inner)` | 下层 codec | 无 | 设置握手后的业务 codec |
 | `codec.tls_handshaked` | Lua 回调属性 | — | 握手完成时由业务设置并调用（见 §3.4） |
 
 ---
@@ -255,14 +255,14 @@ local slot = tls.crc16("user_key") % 16384    -- Redis 槽位（driver/redis.lua
 
 ```lua
 local key = tls.rsa_key()
-key.set_pubkey(PUB_BASE64_DER)                -- base64 DER，不带 PEM header
-key.set_prikey(PRI_BASE64_DER)
+key:set_pubkey(PUB_BASE64_DER)                -- base64 DER，不带 PEM header
+key:set_prikey(PRI_BASE64_DER)
 
-local cipher = key.encrypt("hello rsa")
-local plain = key.decrypt(cipher)             -- "hello rsa"
+local cipher = key:encrypt("hello rsa")
+local plain = key:decrypt(cipher)             -- "hello rsa"
 
-local sig = key.sign("payload")
-local ok = key.verify("payload", sig)         -- true
+local sig = key:sign("payload")
+local ok = key:verify("payload", sig)         -- true
 ```
 
 ### 3.4 TLS 客户端连接

@@ -7,7 +7,7 @@
 | 状态封装 | `include/lua_kit.h` | `kit_state`：Lua VM 管理、库注册、函数调用、类 / 枚举绑定 |
 | 编解码抽象 | `include/lua_codec.h` | `codec_base` / `luacodec`、`encode_slice` / `decode_slice`、serialize 系列 |
 | 缓冲与切片 | `include/lua_buff.h`、`lua_slice.h` | `luabuf`（可复用缓冲）、`slice`（只读视图，支持 peek / pop） |
-| 类型与工具 | `include/lua_base.h`、`lua_extend.h`、`lua_table.h`、`lua_time.h` 等 | 类型别名、辅助函数、表操作、时间函数 |
+| 类型与工具 | `include/lua_base.h`、`lua_extend.h`、`lua_table.h`、`lua_callable.h`、`lua_time.h` 等 | 类型别名、辅助函数、表操作、回调封装、时间函数 |
 | Lua 导出 | `kit_state::init_luakit` | `luakit` 全局表 + `string` / `table` / `os` 扩展 |
 
 > `luakit` 是纯头文件库，没有 `src/*.cpp`，也不对应一个可 `require` 的 Lua C 模块；它在每个 `kit_state` 创建时被 `init_luakit()` 注入。
@@ -45,7 +45,7 @@ flowchart LR
 
 1. **库注册钩子**：`register_lib()` 把库名记入 `__library_loadeds__` 集合，并通知所有 `lib_hooker`（如 `lprofile` 借此记录 C 函数名）。`add_library_hooker()` 对已加载库补发通知。
 2. **两种 kit_state 构造**：`kit_state()` 新建 Lua VM（`luaL_newstate` + `openlibs` + `init_luakit`）；`kit_state(L, initlog)` 包装现有 `lua_State*`。
-3. **全局对象绑定**：`new_class<T>(...)` 用 `lua_wrap_class` 把 C++ 类方法 / 属性绑成 Lua 对象；`new_enum` 创建枚举表。这也是前几篇文档中"C++ 对象方法用点号调用"的来源——绑定方法是静态式的，对象由闭包捕获。
+3. **全局对象绑定**：`new_class<T>(...)` 用 `lua_wrap_class` 把 C++ 类方法 / 属性绑成 Lua 对象；`new_enum` 创建枚举表。实例方法以**共享 C 函数**存于类元表，调用时从第 1 个实参取 self，按 Lua 标准冒号 `a:xxx(...)` 调用（不再每次访问新建闭包）；属性仍走 `__index` / `__newindex` 回调动态读写。
 4. **线程级缓冲**：`t_lbuf`（`thread_local luabuf`）由 `get_buff()` 取得，多个库（codec / zip / tls 等）复用它。
 
 ### 1.2 codec_base 与序列化
@@ -78,6 +78,18 @@ flowchart LR
 | `os` | `setenv` |
 
 `slice` C++ 类导出属性方法 `size` / `recv` / `peek` / `string`。
+
+### 1.5 Lua 回调类型 callable
+
+`lua_callable.h` 提供 `luakit::callable`，用于在 C++ 侧持有 Lua 注册的回调（Lua → C++ 回调注册），替代原先通过 `object_call(obj, "on_xxx", ...)` 按函数名查找 Lua 回调的方式。
+
+- **值语义**：继承 `reference`，registry 引用及拷贝/移动/赋值/析构/判空/`push_stack` 全部由基类提供（拷贝新建独立引用、赋值先释放旧引用，避免 double unref；移动直接转移并置空源）。构造时用 `main_thread(L)` 并记录可调用值（function 或带 `__call` 元方法的 table/userdata）。
+- **空回调**：`callable()` 为空，对应 Lua 的 `nil`；读取空回调的属性得到 `nil`，向属性赋 `nil` 即清除回调。`valid()` / `operator bool()` 判空。
+- **codec 支持**：调用时通过 `call(codec, efn, ...)` 传入 codec，走 `lua_call_function` 的 codec 重载：先把普通参数压栈，再把 codec 流中解码出的参数追加到 Lua 参数表。
+- **零胶水接入现有绑定**：提供 `lua_to_native<callable>` / `native_to_lua<callable>` 特化（nil/非法值宽松转换为空回调，不报错；空回调推 `nil`）。因此类字段属性、方法参数/返回值、`lua_table::set_function` 的 lambda 参数、`kit_state::set/get` 都直接支持 `callable`。
+- **可调用对象判定**：`lua_call_function` 的校验为 `lua_is_callable`（function 或带 `__call` 元方法的 table/userdata），`callable` 调用复用同一条 `lua_pcall` + traceback 链路。
+- **失败处理**：有效回调调用失败（Lua 报错）时经 `error_fn` 收到带 traceback 的错误串并返回 `false`，不向 C++ 抛异常；空回调不触发调用并返回 `false`（不回调 `error_fn`）。
+- **现有使用**：`core/luabus` 的 `lua_socket_node`（`on_connect`/`on_error`/`on_accept`/`on_call_text`/`on_call_pb`/`on_call_rpc`/`on_relay_rpc`）、`extend/laoi` 的 `aoi`（`on_enter`/`on_leave`）、`extend/luakcp` 的 `kcp_socket`（`on_accept`/`on_call`/`on_error`）均把 callable 字段通过 `new_class` 注册为 `set_xxx_callback(callable)` 方法，Lua 侧用 `obj:set_xxx_callback(function(...) ... end)` 设置回调（传 `nil` 清除）。
 
 ---
 
@@ -112,7 +124,32 @@ class kit_state {
 | 环境 / 路径 | `set` / `get`、`set_env` 相关、`set_path`、`get_path`、`set_searchers` |
 | ID 生成 | `next_id<T>()`（跳过 0） |
 
-#### 2.1.2 `codec_base` / `luabuf` / `slice`
+#### 2.1.2 `callable`
+
+```cpp
+// extend/luakit/include/lua_callable.h
+class callable : public reference {
+    callable() noexcept;                          // 空回调（基类默认构造）
+    callable(lua_State* L);                       // 消费栈顶：可调用值 → 引用，nil/非法 → 空
+    // 值语义与 valid()/operator bool()/push_stack() 均由 reference 提供
+    template <typename... Args> bool call(error_fn efn, Args&&... args);                      // 无返回值
+    template <typename... Args> bool call(codec_base* codec, error_fn efn, Args&&... args);    // 带 codec 无返回值
+    template <typename... Rets, typename... Args>
+    bool call(error_fn efn, std::tuple<Rets&...>&& rets, Args&&... args);                     // 单/多返回值
+    template <typename... Rets, typename... Args>
+    bool call(codec_base* codec, error_fn efn, std::tuple<Rets&...>&& rets, Args&&... args);   // 带 codec 多返回值
+};
+```
+
+| 方法 | 说明 |
+| --- | --- |
+| `call(efn, args...)` | 无返回值调用；有效回调走 `lua_pcall` + traceback，Lua 报错经 `error_fn` 传出并返回 `false` |
+| `call(efn, std::tie(a, b), args...)` | 单/多返回值调用，用法同 `kit_state::call`；返回是否成功 |
+| `call(codec, efn, ...)` | 带 codec 调用：codec 解出的参数追加到 Lua 参数表 |
+| `valid()` / `operator bool()` | 是否持有有效回调 |
+| `push_stack()` | 把回调推回所属 Lua 栈（空返回 0）；`native_to_lua<callable>` 对空回调推 `nil` |
+
+#### 2.1.3 `codec_base` / `luabuf` / `slice`
 
 见 §1.2 / §1.3。核心类型别名（`lua_base.h`）：`cpchar` = `const char*`、`upchar` = `unsigned char*`、`sstring` = `std::string`、`vstring` = `std::string_view`。
 
@@ -175,27 +212,61 @@ local fields = string.split("a,b,c", ",")
 local cloned = table.deepcopy(config)
 ```
 
-### 3.4 codec 在扩展库中的使用
+### 3.4 callable 回调注册（Lua → C++）
+
+```cpp
+struct service {
+    luakit::callable on_event;                       // 回调作为类成员字段
+    void set_event_callback(luakit::callable cb) { on_event = std::move(cb); }
+    void emit(int id) {
+        on_event.call(nullptr, id);                  // 无返回值调用，空回调/失败返回 false
+    }
+    int query(int a) {
+        error_fn efn = [](vstring err) { LOG_ERROR("callback error: {}", err); };
+        int ret = 0;
+        (void)on_event.call(efn, std::tie(ret), a);  // 单返回值调用
+        return ret;
+    }
+};
+
+kit.new_class<service>("set_event_callback", &service::set_event_callback,
+    "emit", &service::emit, "query", &service::query);
+```
+
+```lua
+svc:set_event_callback(function(id) print("event", id) end)   -- 函数调用注册回调
+svc:emit(7)
+svc:set_event_callback(function(a) return a * 2 end)
+print(svc:query(7))                                           -- 14
+svc:set_event_callback(nil)                                   -- 清除回调
+```
+
+带 codec 的回调（如 `lua_socket_node`）：收包后 `on_call_text.call(m_codec, nullptr, slice->size())`，codec 解出的值作为后续参数传给 Lua 回调。
+
+### 3.5 codec 在扩展库中的使用
 
 前几篇文档中的 `set_codec(jsoncodec())` / `luakit.luacodec()` 都返回 `codec_base` 对象，由各驱动的 socket / driver 挂载：
 
 ```lua
 -- lmdb 用 luacodec 存 table
-driver.set_codec(luakit.luacodec())
+driver:set_codec(luakit.luacodec())
 -- sqlite / redis 用 jsoncodec
-driver.set_codec(json.jsoncodec())
+driver:set_codec(json.jsoncodec())
 ```
 
-### 3.5 注意事项
+### 3.6 注意事项
 
 1. **luakit 是头文件库**：没有独立 Lua 模块，随每个 `kit_state` 初始化注入；不能单独 `require("luakit")`。
 2. **`luakit` 全局表 vs `luakit` C++ 命名空间**：Lua 侧是全局表名，C++ 侧是命名空间 `luakit::`。
-3. **对象方法点号调用**：`new_class` 绑定的 C++ 方法在 Lua 用点号调用（如 `book.get_cell_value(...)`），用冒号会多传 self 导致错位。
+3. **对象方法用冒号调用**：`new_class` 绑定的 C++ 方法以共享 C 函数存于类元表，调用时从第 1 个实参取 self（标准 Lua 冒号模型），因此必须用冒号 `book:get_cell_value(...)`；点号 `book.get_cell_value(...)` 会因缺少 self 报错。方法函数在注册时创建一次、共享于元表，`book.get_cell_value == book.get_cell_value`；`local m = book.get_cell_value; m(book, ...)` 显式传 self 也可用。属性（非函数成员）仍用 `a.field` 读写，不走冒号。
 4. **`luakit.encode` 是自定义格式**：不是 JSON / protobuf，与 `json.encode` 不互通；跨系统用 json / protobuf。
 5. **缓冲复用**：`get_buff()` 返回线程级 `luabuf`，编解码结果字符串应及时使用或拷贝。
 6. **`next_id` 跳过 0**：0 通常用作"无效 ID"哨兵；有 `next_id16` / `next_id64` 变体。
 7. **库加载钩子**：`lib_hooker` 用于观察库加载（lprofile 用它记录 C 函数名），业务一般不用。
 8. **测试参考**：`server/test/basic/luakit_test.lua` 覆盖 luakit 工具函数（serialize / 表操作等）。
+9. **callable 使用约束**：与 Lua VM 同线程使用，不得比 `lua_State` 活得久（`lua_close` 后析构 `unref` 非法）；回调闭包的 upvalue 随引用保活，Lua 侧赋 `nil`（或 C++ 侧赋空 `callable`）才释放；注意 Lua → C++ 对象 → `callable` → Lua 闭包 的引用环。
+10. **C API 风格方法的栈索引约定**：`int(T::*)(lua_State*)` / `int(T::*)(lua_State*, args...)` 这类导出方法，self 始终保留在索引 1，业务参数从索引 2 开始。方法内部若直接按固定索引读栈（如 `luaL_optinteger(L, 4)`、`codec->encode(L, 4)`），必须按此约定写索引——arg_types 声明的参数占索引 2..N+1，其后的额外参数/变参数据从 N+2 起。`codec->encode(L, index)` 用 `lua_gettop - index + 1` 计算长度，因此 index 与 gettop 同步 +1 后编码内容不变。
+11. **callable 的赋值与 codec**：值语义由 `reference` 提供（拷贝为独立 registry 引用避免 double unref，赋值先释放自身旧引用）；codec 在 `call(codec, efn, ...)` 时按次传入；空回调调用返回 `false` 且不回调 `error_fn`，不抛异常。
 
 ---
 
@@ -208,6 +279,7 @@ driver.set_codec(json.jsoncodec())
 | `extend/luakit/include/lua_buff.h` | `luabuf` 缓冲实现 |
 | `extend/luakit/include/lua_slice.h` | `slice` 只读切片 |
 | `extend/luakit/include/lua_base.h`、`lua_stack.h`、`lua_table.h`、`lua_class.h` | 类型别名、栈操作、表绑定、类绑定 |
+| `extend/luakit/include/lua_callable.h` | `callable`：Lua 回调封装、codec 支持、`lua_to_native` / `native_to_lua` 特化 |
 | `extend/luakit/include/lua_extend.h`、`lua_time.h`、`lua_function.h`、`lua_logger.h`、`lua_reference.h`、`lua_ring.h` | 字符串 / 数字工具、时间、函数调用、日志、引用、环形缓冲 |
 | `server/test/basic/luakit_test.lua` | luakit 工具函数测试 |
 
@@ -227,4 +299,8 @@ kit_state() 创建 → init_luakit() 注入 luakit 表 + 扩展 string/table/os
 Lua 工具:
   luakit.next_id / encode / decode / luacodec
   string.split/title/serialize ...  table.deepcopy/size/is_array ...  os.setenv
+
+Lua 回调（Lua → C++）:
+  Lua 传 function / 带 __call 的对象 → lua_to_native<callable>（registry 引用）
+  C++ 成员 callable 字段/参数被 new_class 自动绑定；callable.call(efn, args...) / call(efn, std::tie(rets), args...) → lua_call_function（含 codec）
 ```

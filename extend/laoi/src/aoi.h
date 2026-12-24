@@ -151,19 +151,18 @@ namespace laoi {
             }
         }
 
-        bool attach(lua_State* L, aoi_obj* obj, int32_t x, int32_t z){
+        bool attach(aoi_obj* obj, int32_t x, int32_t z){
             uint16_t nxgrid = convert_x(x, m_grid_len);
             uint16_t nzgrid = convert_z(z, m_grid_len);
             if ((nxgrid >= m_xgrid_num) || (nzgrid >= m_zgrid_num)) {
                 return false;
             }
             if (obj->aoi_inst) {
-                obj->aoi_inst->detach(L, obj);
+                obj->aoi_inst->detach(obj);
             }
             obj->aoi_inst = this;
             //查询节点
             object_set objs;
-            kit_state kit_state(L);
             get_rect_objects(objs, nxgrid - m_aoi_radius, nxgrid + m_aoi_radius, nzgrid - m_aoi_radius, nzgrid + m_aoi_radius);
             std::vector<uint64_t> eenters;
             for (auto cobj : objs) {
@@ -179,7 +178,7 @@ namespace laoi {
             }
             //消息通知
             if (!eenters.empty() ) {
-                kit_state.object_call(this, "on_enter", nullptr, std::tie(), eenters);
+                on_enter.call(nullptr, eenters);
             }
             //放入格子
             insert(obj, nxgrid, nzgrid);
@@ -196,9 +195,8 @@ namespace laoi {
             cur_set->insert(obj);
         }
 
-        bool detach(lua_State* L, aoi_obj* obj) {
+        bool detach(aoi_obj* obj) {
             object_set objs;
-            kit_state kit_state(L);
             get_rect_objects(objs, obj->grid_x - m_aoi_radius, obj->grid_x + m_aoi_radius, obj->grid_z - m_aoi_radius, obj->grid_z + m_aoi_radius);
             //清空aoi_inst
             obj->aoi_inst = nullptr;
@@ -218,7 +216,7 @@ namespace laoi {
                 }
             }
             if (!eleaves.empty() ) {
-                kit_state.object_call(this, "on_leave", nullptr, std::tie(), eleaves);
+                on_leave.call(nullptr, eleaves);
             }
             return true;
         }
@@ -245,7 +243,6 @@ namespace laoi {
             }
             remove(obj);
             //消息通知
-            kit_state kit_state(L);
             object_set enters, leaves;
             get_around_objects(enters, leaves, obj->grid_x, obj->grid_z, nxgrid, nzgrid);
             //进入视野
@@ -274,14 +271,22 @@ namespace laoi {
                 }
             }
             if (!eleaves.empty() ) {
-                kit_state.object_call(this, "on_leave", nullptr, std::tie(), eleaves);
+                on_leave.call(nullptr, eleaves);
             }
             if (!eenters.empty()) {
-                kit_state.object_call(this, "on_enter", nullptr, std::tie(), eenters);
+                on_enter.call(nullptr, eenters);
             }
             //插入
             insert(obj, nxgrid, nzgrid);
             return find_hotarea_id(x, z);
+        }
+
+        void set_enter_callback(callable cb) {
+            on_enter = std::move(cb);
+        }
+
+        void set_leave_callback(callable cb) {
+            on_leave = std::move(cb);
         }
 
     private:
@@ -295,7 +300,10 @@ namespace laoi {
         uint16_t m_aoi_radius = 1;  //视野格子数
         //格子信息
         grid_map m_grids;           //二维数组保存将地图xy轴切割后的格子
-        hotarea_map m_hotmaps = {};
+        hotarea_map m_hotmaps = {}; 
+        //回调函数
+        callable on_enter;
+        callable on_leave;
     };
 }
 

@@ -25,14 +25,14 @@ flowchart LR
     C --> D["read_worksheet → workbook<br/>cells[row][col]"]
     D --> E["read_styles + read_sstrings<br/>格式 / 共享字符串"]
 
-    F["book.get_cell_value(r,c)"] --> G["cell::get_value()"]
+    F["book:get_cell_value(r,c)"] --> G["cell::get_value()"]
     G --> H{"单元格类型 t / fmt"}
     H -->|日期格式| I["Excel 序列号 → Unix 秒"]
     H -->|共享字符串 t=s| J["sharedStrings → string"]
     H -->|普通值| K["string / number"]
 
-    L["book.set_cell_value(r,c,v)"] --> M["cell::set_value()"]
-    M --> N["excel_file.save(path)"]
+    L["book:set_cell_value(r,c,v)"] --> M["cell::set_value()"]
+    M --> N["excel_file::save(path)"]
     N --> O["book.save() 重建 sheetData<br/>→ miniz 写 zip"]
 ```
 
@@ -58,7 +58,7 @@ flowchart LR
 | 普通值 | `string` | `<v>` 文本原样返回 |
 | 空单元格 | 无返回值 | Lua 侧接收为 `nil` |
 
-> 注意带格式的单元格可能返回 **3 个值**，调用 `local value, fmt_id, fmt_code = book.get_cell_value(r, c)` 可完整接收；只取第一个则拿到原始值。日期换算固定减 `28800` 秒（UTC+8），跨时区业务需自行校正。
+> 注意带格式的单元格可能返回 **3 个值**，调用 `local value, fmt_id, fmt_code = book:get_cell_value(r, c)` 可完整接收；只取第一个则拿到原始值。日期换算固定减 `28800` 秒（UTC+8），跨时区业务需自行校正。
 
 ### 1.3 写入与合并单元格
 
@@ -77,8 +77,8 @@ flowchart LR
 这是本篇最容易踩坑的地方，请务必注意：
 
 1. **按需 `require`**：`xlsx` 未列入 `core/quanta/src/dynmic.cpp` 的静态注册，业务中需先 `require("luaxlsx")`，再把返回的库表赋给局部变量使用。加载后 Lua 全局表 `xlsx` 也可用（`register_lib("xlsx", ...)`）。
-2. **对象方法用点号调用**：`workbook` / `excel_file` 的绑定方法是"静态式"的——方法参数里不含 self，对象通过闭包捕获。因此必须用**点号** `book.get_cell_value(1, 1)`，用冒号 `book:get_cell_value(1, 1)` 会因多传一个 self 造成参数错位甚至段错误。测试文件对此有明确注释。
-3. **`save` 可脱离对象调用**：`local f = excel.save; f(path)` 依然可用，因为对象已从闭包捕获，不依赖调用时的 self。
+2. **对象方法用冒号调用**：`workbook` / `excel_file` 的绑定方法以共享 C 函数存于类元表，调用时从第 1 个实参取 self（标准 Lua 冒号模型），因此必须用**冒号** `book:get_cell_value(1, 1)`；点号 `book.get_cell_value(1, 1)` 会因缺少 self 报错。属性（`name` / `last_row` / `last_col`）仍用点号读取。
+3. **`save` 需显式传 self**：`local f = excel.save; f(excel, path)` 等价于 `excel:save(path)`。
 
 ---
 
@@ -137,29 +137,29 @@ class excel_file {
 
 | 函数 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `xlsx.open(filename)` | xlsx / xlsm 文件路径 | `excel_file` 对象 | 打开失败抛 error；用点号调用 |
+| `xlsx.open(filename)` | xlsx / xlsm 文件路径 | `excel_file` 对象 | 打开失败抛 error；模块函数用点号调用 |
 
 #### 2.2.2 `excel_file` 对象
 
-所有方法用**点号**调用。
+所有方法用**冒号**调用。
 
 | 方法 / 属性 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `excel.workbooks()` | 无 | `workbook[]` | 全部工作表数组 |
-| `excel.open(name)` | sheet 名 | `workbook` / `nil` | 按名打开工作表；用冒号会段错误 |
-| `excel.save(path)` | 输出路径 | 无 | 另存为 xlsx；可 `local f = excel.save; f(path)` 调用 |
+| `excel:workbooks()` | 无 | `workbook[]` | 全部工作表数组 |
+| `excel:open(name)` | sheet 名 | `workbook` / `nil` | 按名打开工作表 |
+| `excel:save(path)` | 输出路径 | 无 | 另存为 xlsx；可 `local f = excel.save; f(excel, path)` 调用 |
 
 #### 2.2.3 `workbook` 对象
 
-所有方法用**点号**调用，行列均从 **1** 开始。
+所有方法用**冒号**调用，行列均从 **1** 开始。
 
 | 方法 / 属性 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
 | `book.name` | — | `string` | sheet 名，如 `"Sheet1"` |
 | `book.last_row` | — | `number` | 有效最大行号 |
 | `book.last_col` | — | `number` | 有效最大列号 |
-| `book.get_cell_value(row, col)` | 1-based 行列 | 值 / `值, fmt_id, fmt_code` / `nil` | 空单元格返回 `nil`；带格式可能返回 3 值 |
-| `book.set_cell_value(row, col, value)` | 1-based 行列；值 | 无 | 值为 `nil` 时清空；类型决定写入形式 |
+| `book:get_cell_value(row, col)` | 1-based 行列 | 值 / `值, fmt_id, fmt_code` / `nil` | 空单元格返回 `nil`；带格式可能返回 3 值 |
+| `book:set_cell_value(row, col, value)` | 1-based 行列；值 | 无 | 值为 `nil` 时清空；类型决定写入形式 |
 
 ---
 
@@ -173,21 +173,21 @@ class excel_file {
 require("luaxlsx")
 
 local excel = xlsx.open("config/skill.xlsx")
-local book = excel.open("Skill")           -- 按 sheet 名，点号调用
+local book = excel:open("Skill")           -- 按 sheet 名
 log_info("sheet: {}, rows: {}, cols: {}", book.name, book.last_row, book.last_col)
 
-local a1 = book.get_cell_value(1, 1)       -- 第 1 行第 1 列
+local a1 = book:get_cell_value(1, 1)       -- 第 1 行第 1 列
 -- 带格式单元格取第一个值即可
-local value, fmt_id, fmt_code = book.get_cell_value(2, 3)
+local value, fmt_id, fmt_code = book:get_cell_value(2, 3)
 ```
 
 ### 3.2 遍历全部工作表
 
 ```lua
-for _, book in ipairs(excel.workbooks()) do
+for _, book in ipairs(excel:workbooks()) do
     log_info("sheet: {}", book.name)
     if book.last_row > 0 and book.last_col > 0 then
-        local head = book.get_cell_value(4, 1)   -- 例如第 4 行是表头
+        local head = book:get_cell_value(4, 1)   -- 例如第 4 行是表头
     end
 end
 ```
@@ -214,20 +214,20 @@ end
 ```lua
 require("luaxlsx")
 local excel = xlsx.open("template.xlsx")
-local book = excel.open("Sheet1")
+local book = excel:open("Sheet1")
 
-book.set_cell_value(1, 1, "marker")
-book.set_cell_value(2, 2, 123)
-book.set_cell_value(3, 3, nil)      -- 清空单元格
+book:set_cell_value(1, 1, "marker")
+book:set_cell_value(2, 2, 123)
+book:set_cell_value(3, 3, nil)      -- 清空单元格
 
-excel.save("output.xlsx")                 -- 原文件不变，写到新路径
--- 或：local save = excel.save; save("copy.xlsx")
+excel:save("output.xlsx")                 -- 原文件不变，写到新路径
+-- 或：local save = excel.save; save(excel, "copy.xlsx")
 ```
 
 ### 3.5 注意事项
 
 1. **先 `require("luaxlsx")`**：否则 `xlsx` 全局表不存在。
-2. **对象方法一律点号**：`book.get_cell_value(1, 1)` 而非 `book:get_cell_value(1, 1)`，否则可能段错误。
+2. **对象方法一律冒号**：`book:get_cell_value(1, 1)`；点号会因缺少 self 报错。
 3. **行列从 1 开始**：与 Lua 数组习惯一致，0 越界返回 `nil`。
 4. **空单元格返回 `nil`**：读取后先判空再用；`get_cell_value` 在无值时压入 0 个返回值。
 5. **日期值已被换算为 Unix 秒**（含 -28800 时区修正），不是 Excel 原始序列号。
@@ -247,7 +247,7 @@ excel.save("output.xlsx")                 -- 原文件不变，写到新路径
 | `extend/luaxlsx/src/miniz.h`、`pugixml.hpp` | zip 解压 / 压缩与 XML 解析第三方库 |
 | `extend/luaxlsx/luaxlsx.lmak`、`luaxlsx.mak`、`luaxlsx.vcxproj` | xlsx 模块构建配置 |
 | `extend/luakit/include/lua_kit.h` | `new_class` / `register_lib` 绑定机制 |
-| `tools/excel2lua/excel2lua.lua` | `require("luaxlsx")`、`xlsx.open()`、`book.get_cell_value()` 的配置表导出主流程 |
+| `tools/excel2lua/excel2lua.lua` | `require("luaxlsx")`、`xlsx.open()`、`book:get_cell_value()` 的配置表导出主流程 |
 | `server/test/config/xlsx_test.lua` | xlsx 打开、属性、单元格读写与另存测试用例 |
 
 **调用链速查**
@@ -259,10 +259,10 @@ require("luaxlsx") → xlsx.open(path)
       ├─ read_workbook() → workbook{name,last_row,last_col}
       └─ read_worksheet() → cells[row][col]
 
-  excel.open("Sheet1") → workbook*
-  book.get_cell_value(r,c) → cell::get_value()
+  excel:open("Sheet1") → workbook*
+  book:get_cell_value(r,c) → cell::get_value()
       ├─ 日期格式 → Unix 秒
       └─ 共享字符串 / 内联字符串 → string
-  book.set_cell_value(r,c,v) → cell::set_value()
-  excel.save(path) → book.save() → miniz 写 zip
+  book:set_cell_value(r,c,v) → cell::set_value()
+  excel:save(path) → book.save() → miniz 写 zip
 ```

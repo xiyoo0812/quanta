@@ -24,7 +24,7 @@ flowchart LR
     subgraph 环境与环境配置
         A["lmdb.create()"] --> B["mdb_env_create()"]
         B --> C["set_mapsize / set_max_dbs / set_max_readers"]
-        C --> D["driver.open(path, flags, mode)"]
+        C --> D["driver:open(path, flags, mode)"]
     end
 
     subgraph 事务模型
@@ -158,34 +158,34 @@ class mdb_driver {
 
 | 方法 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `db.open(path, flags, mode)` | 路径；`MDB_ENV_FLAG`；权限 | `rc` | 打开环境；`MDB_NOSUBDIR` 表示单文件 |
-| `db.close()` | 无 | 无 | 关闭环境（析构时也会调用） |
-| `db.sync(force)` | 是否强制 | `rc` | `mdb_env_sync`，刷盘持久化 |
-| `db.set_flags(flags, onoff)` | 标志；开关 | `rc` | 环境标志设置 |
-| `db.set_mapsize(size)` | 字节数 | `rc` | 映射空间大小，需在 open 前设置 |
-| `db.set_max_dbs(count)` | 数量 | `rc` | 最大 DB 数，需在 open 前设置 |
-| `db.set_max_readers(count)` | 数量 | `rc` | 最大并发读事务数 |
-| `db.set_codec(codec)` | codec 对象 | 无 | 设置值编解码器，如 `luakit.luacodec()` |
-| `db.begin_txn(name)` | sheet 名 | `rc` | 开始写事务并打开 DB；name 省略时用空 DB |
-| `db.commit_txn()` | 无 | `rc` | 提交事务 |
-| `db.abort_txn()` | 无 | 无 | 中止事务 |
-| `db.reset_txn()` | 无 | 无 | 重置写事务 |
+| `db:open(path, flags, mode)` | 路径；`MDB_ENV_FLAG`；权限 | `rc` | 打开环境；`MDB_NOSUBDIR` 表示单文件 |
+| `db:close()` | 无 | 无 | 关闭环境（析构时也会调用） |
+| `db:sync(force)` | 是否强制 | `rc` | `mdb_env_sync`，刷盘持久化 |
+| `db:set_flags(flags, onoff)` | 标志；开关 | `rc` | 环境标志设置 |
+| `db:set_mapsize(size)` | 字节数 | `rc` | 映射空间大小，需在 open 前设置 |
+| `db:set_max_dbs(count)` | 数量 | `rc` | 最大 DB 数，需在 open 前设置 |
+| `db:set_max_readers(count)` | 数量 | `rc` | 最大并发读事务数 |
+| `db:set_codec(codec)` | codec 对象 | 无 | 设置值编解码器，如 `luakit.luacodec()` |
+| `db:begin_txn(name)` | sheet 名 | `rc` | 开始写事务并打开 DB；name 省略时用空 DB |
+| `db:commit_txn()` | 无 | `rc` | 提交事务 |
+| `db:abort_txn()` | 无 | 无 | 中止事务 |
+| `db:reset_txn()` | 无 | 无 | 重置写事务 |
 
 #### 2.2.3 读写方法
 
 | 方法 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `db.put(key, value)` | key；value | `rc` | 在**当前事务**写入 |
-| `db.get(key)` | key | `value, rc` | 在当前事务读取；未找到返回 `nil, MDB_NOTFOUND` |
-| `db.del(key, value)` | key；可选 value | `boolean` | 删除键（带 value 时仅删匹配的重复值） |
-| `db.quick_put(key, value, sheet)` | key；value；sheet 名（可省略） | `rc` | 自动事务单条写 |
-| `db.quick_get(key, sheet)` | key；sheet 名 | `value, rc` | 自动只读事务单条读 |
-| `db.quick_del(key, sheet, value)` | key；sheet；可选 value | `rc` | 自动事务单条删 |
-| `db.batch_put(table, sheet)` | `{key=value}`；sheet | `rc` | 一个事务批量写 |
-| `db.batch_get(keys, sheet)` | key 数组；sheet | `result, rc` | 批量读，返回 `{key=value}`；跳过不存在的键 |
-| `db.batch_del(keys, sheet)` | key 数组；sheet | `rc` | 一个事务批量删 |
-| `db.drop(sheet, del)` | sheet；是否删 DB | `rc` | 在**当前事务**删除 / 清空 DB |
-| `db.quick_drop(sheet, del)` | sheet；是否删 DB | `rc` | 自动事务版本 |
+| `db:put(key, value)` | key；value | `rc` | 在**当前事务**写入 |
+| `db:get(key)` | key | `value, rc` | 在当前事务读取；未找到返回 `nil, MDB_NOTFOUND` |
+| `db:del(key, value)` | key；可选 value | `boolean` | 删除键（带 value 时仅删匹配的重复值） |
+| `db:quick_put(key, value, sheet)` | key；value；sheet 名（可省略） | `rc` | 自动事务单条写 |
+| `db:quick_get(key, sheet)` | key；sheet 名 | `value, rc` | 自动只读事务单条读 |
+| `db:quick_del(key, sheet, value)` | key；sheet；可选 value | `rc` | 自动事务单条删 |
+| `db:batch_put(table, sheet)` | `{key=value}`；sheet | `rc` | 一个事务批量写 |
+| `db:batch_get(keys, sheet)` | key 数组；sheet | `result, rc` | 批量读，返回 `{key=value}`；跳过不存在的键 |
+| `db:batch_del(keys, sheet)` | key 数组；sheet | `rc` | 一个事务批量删 |
+| `db:drop(sheet, del)` | sheet；是否删 DB | `rc` | 在**当前事务**删除 / 清空 DB |
+| `db:quick_drop(sheet, del)` | sheet；是否删 DB | `rc` | 自动事务版本 |
 
 > sheet 名在 `quick_*` / `batch_*` 中是最后一个参数；省略时使用默认（空名）数据库。高层封装 `driver/lmdb.lua` 会统一补上默认 sheet。
 
@@ -193,11 +193,11 @@ class mdb_driver {
 
 | 方法 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `db.cursor_open(sheet)` | sheet 名 | `rc` | 打开游标事务 |
-| `db.cursor_get(key, op)` | 起始 key；`MDB_CUR_OP` | `rc, key, value` | 按操作定位；失败只返回 `rc` |
-| `db.cursor_put(key, value, flag)` | key；value；`MDB_WRITE_FLAG` | `rc` | 游标写入 |
-| `db.cursor_del(flag)` | 删除标志 | `rc` | 删除当前项 |
-| `db.cursor_close()` | 无 | 无 | 关闭游标并提交事务 |
+| `db:cursor_open(sheet)` | sheet 名 | `rc` | 打开游标事务 |
+| `db:cursor_get(key, op)` | 起始 key；`MDB_CUR_OP` | `rc, key, value` | 按操作定位；失败只返回 `rc` |
+| `db:cursor_put(key, value, flag)` | key；value；`MDB_WRITE_FLAG` | `rc` | 游标写入 |
+| `db:cursor_del(flag)` | 删除标志 | `rc` | 删除当前项 |
+| `db:cursor_close()` | 无 | 无 | 关闭游标并提交事务 |
 
 ---
 
@@ -212,42 +212,42 @@ local MDB_NOTFOUND = lmdb.MDB_CODE.MDB_NOTFOUND
 local MDB_NOSUBDIR = lmdb.MDB_ENV_FLAG.MDB_NOSUBDIR
 
 local db = lmdb.create()
-db.set_max_dbs(10)
-db.set_codec(luakit.luacodec())          -- value 支持 table 等类型
-db.open("./data/test.mdb", MDB_NOSUBDIR, 0644)
+db:set_max_dbs(10)
+db:set_codec(luakit.luacodec())          -- value 支持 table 等类型
+db:open("./data/test.mdb", MDB_NOSUBDIR, 0644)
 
 -- 写：begin → put → commit
-db.begin_txn("test")
-db.put("k1", 100)
-db.put("k2", "hello")
-db.commit_txn()
+db:begin_txn("test")
+db:put("k1", 100)
+db:put("k2", "hello")
+db:commit_txn()
 
 -- 读
-db.begin_txn("test")
-local v, rc = db.get("k1")
+db:begin_txn("test")
+local v, rc = db:get("k1")
 if rc == MDB_SUCCESS then
     log_info("k1 = {}", v)
 elseif rc == MDB_NOTFOUND then
     log_info("k1 not found")
 end
-db.commit_txn()
+db:commit_txn()
 ```
 
 ### 3.2 quick 系列（免手动事务）
 
 ```lua
-db.quick_put("q1", { a = 1 }, "test")    -- table 值，返回 rc
-local v, rc = db.quick_get("q1", "test")
+db:quick_put("q1", { a = 1 }, "test")    -- table 值，返回 rc
+local v, rc = db:quick_get("q1", "test")
 log_info("a = {}", v.a)
-db.quick_del("q1", "test")
+db:quick_del("q1", "test")
 ```
 
 ### 3.3 batch 批量操作
 
 ```lua
-db.batch_put({ b1 = "v1", b2 = "v2", b3 = "v3" }, "test")
-local result, rc = db.batch_get({ "b1", "b2" }, "test")   -- result = {b1="v1", b2="v2"}
-db.batch_del({ "b1", "b2" }, "test")
+db:batch_put({ b1 = "v1", b2 = "v2", b3 = "v3" }, "test")
+local result, rc = db:batch_get({ "b1", "b2" }, "test")   -- result = {b1="v1", b2="v2"}
+db:batch_del({ "b1", "b2" }, "test")
 ```
 
 ### 3.4 游标遍历
@@ -256,13 +256,13 @@ db.batch_del({ "b1", "b2" }, "test")
 local MDB_FIRST = lmdb.MDB_CUR_OP.MDB_FIRST
 local MDB_NEXT  = lmdb.MDB_CUR_OP.MDB_NEXT
 
-db.cursor_open("test")
-local _, _, value = db.cursor_get("", MDB_FIRST)
+db:cursor_open("test")
+local _, _, value = db:cursor_get("", MDB_FIRST)
 while value do
     log_info("value = {}", value)
-    _, _, value = db.cursor_get(0, MDB_NEXT)
+    _, _, value = db:cursor_get(0, MDB_NEXT)
 end
-db.cursor_close()                        -- 关闭时自动提交事务
+db:cursor_close()                        -- 关闭时自动提交事务
 ```
 
 ### 3.5 高层封装 `quanta.lmdb`
@@ -286,9 +286,9 @@ end
 ### 3.6 持久化与关闭
 
 ```lua
-db.quick_put("persist_key", { v = 42 }, "persist")
-db.sync(true)                            -- 刷盘
-db.close()                               -- 关闭环境；重新 open 后数据仍在
+db:quick_put("persist_key", { v = 42 }, "persist")
+db:sync(true)                            -- 刷盘
+db:close()                               -- 关闭环境；重新 open 后数据仍在
 ```
 
 服务退出时 `driver/lmdb.lua` 通过 `update_mgr:attach_quit` 自动调用 `close()`。

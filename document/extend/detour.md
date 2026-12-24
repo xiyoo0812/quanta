@@ -24,7 +24,7 @@ flowchart LR
     A["读取 detour.bin"] --> B["detour.create_mesh(buf, size)"]
     B --> C["nav_mesh::create(): 校验 magic/version<br/>init + addTile 逐块加载"]
     C --> D["nav_mesh 对象"]
-    D --> E["mesh.create_query(max_nodes, scale)"]
+    D --> E["mesh:create_query(max_nodes, scale)"]
     E --> F["nav_query: init + 分配 polys/points 缓存"]
     F --> G["random_point / around_point / find_path /<br/>raycast / point_valid / find_valid_point / find_ground_point"]
 
@@ -37,7 +37,7 @@ flowchart LR
 关键设计点：
 
 1. **二进制格式校验**：`nav_mesh::create()` 读取头部 `nav_set_header`（magic / version / num_tiles / params），magic 必须是 `'MSET'`，version 为 1，否则返回失败，`create_mesh` 返回 `nil`。
-2. **两层对象**：`nav_mesh` 负责数据与 tile，`nav_query` 负责查询；查询器由 `mesh.create_query(max_nodes, scale)` 创建。
+2. **两层对象**：`nav_mesh` 负责数据与 tile，`nav_query` 负责查询；查询器由 `mesh:create_query(max_nodes, scale)` 创建。
 3. **坐标缩放**：Lua 侧用整数坐标，内部 Detour 用浮点（单位通常是厘米）；`scale` 是"米 → 厘米"的倍率（测试用 100），输入 `x / scale`，输出 `x * scale`（`pformat()` 取整）。
 4. **查询滤波器**：`nav_query` 持有 `dtQueryFilter`，`raycast` 会显式设置 include/exclude flags，其余方法用默认 filter（继承默认 area cost）。
 
@@ -136,20 +136,20 @@ class nav_query {
 
 | 方法 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `mesh.get_max_tiles()` | 无 | `number` | 网格最大 tile 数 |
-| `mesh.create_query(max_nodes, scale)` | 缓存节点数；坐标倍率 | `nav_query` / `nil` | scale 通常 100（米→厘米） |
+| `mesh:get_max_tiles()` | 无 | `number` | 网格最大 tile 数 |
+| `mesh:create_query(max_nodes, scale)` | 缓存节点数；坐标倍率 | `nav_query` / `nil` | scale 通常 100（米→厘米） |
 
 #### 2.2.3 `nav_query` 对象
 
 | 方法 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `query.random_point()` | 无 | `x, y, z` / `false` | 网格上的随机可导航点 |
-| `query.around_point(x, y, z, radius)` | 圆心 + 半径 | `x, y, z` / `false` | 半径内随机点，内部上限 40 |
-| `query.point_valid(x, y, z)` | 坐标 | `boolean` | 点是否可导航 |
-| `query.find_path(sx,sy,sz,ex,ey,ez)` | 起点 + 终点 | `count, path` / `0` | `path` 为扁平坐标数组；不可达返回 0 |
-| `query.raycast(sx,sy,sz,ex,ey,ez)` | 起点 + 终点 | `true[, x, y, z]` / `false` | 射线检测，命中时给出交点 |
-| `query.find_valid_point(sx,sy,sz,ex,ey,ez,along)` | 起点、目标点、是否贴地 | `true, x, y, z` / `false` | 最远可达点；`along=true` 用 nav path，false 用 raycast |
-| `query.find_ground_point(x, y, z, y_offset)` | 坐标 + y 偏移 | `x, y, z` / `false` | 查找点所在地面，y 搜索上限 32 |
+| `query:random_point()` | 无 | `x, y, z` / `false` | 网格上的随机可导航点 |
+| `query:around_point(x, y, z, radius)` | 圆心 + 半径 | `x, y, z` / `false` | 半径内随机点，内部上限 40 |
+| `query:point_valid(x, y, z)` | 坐标 | `boolean` | 点是否可导航 |
+| `query:find_path(sx,sy,sz,ex,ey,ez)` | 起点 + 终点 | `count, path` / `0` | `path` 为扁平坐标数组；不可达返回 0 |
+| `query:raycast(sx,sy,sz,ex,ey,ez)` | 起点 + 终点 | `true[, x, y, z]` / `false` | 射线检测，命中时给出交点 |
+| `query:find_valid_point(sx,sy,sz,ex,ey,ez,along)` | 起点、目标点、是否贴地 | `true, x, y, z` / `false` | 最远可达点；`along=true` 用 nav path，false 用 raycast |
+| `query:find_ground_point(x, y, z, y_offset)` | 坐标 + y 偏移 | `x, y, z` / `false` | 查找点所在地面，y 搜索上限 32 |
 
 > 所有坐标参数是整数；方法内部按 `1/scale` 转浮点计算，返回前乘 `scale` 取整。
 
@@ -171,27 +171,27 @@ if not mesh then
     log_err("load navmesh failed")
     return
 end
-log_info("max tiles = {}", mesh.get_max_tiles())
+log_info("max tiles = {}", mesh:get_max_tiles())
 
-local query = mesh.create_query(64, 100)   -- 64 节点缓存，scale=100（米→厘米）
+local query = mesh:create_query(64, 100)   -- 64 节点缓存，scale=100（米→厘米）
 ```
 
 ### 3.2 随机取点与合法性判断
 
 ```lua
-local x, y, z = query.random_point()
-if x ~= false and query.point_valid(x, y, z) then
+local x, y, z = query:random_point()
+if x ~= false and query:point_valid(x, y, z) then
     log_info("random point: ({}, {}, {})", x, y, z)
 end
 
 -- 指定半径内的随机点（radius 单位与内部坐标一致，内部上限 40）
-local rx, ry, rz = query.around_point(x, y, z, 3000)
+local rx, ry, rz = query:around_point(x, y, z, 3000)
 ```
 
 ### 3.3 寻路
 
 ```lua
-local count, path = query.find_path(sx, sy, sz, ex, ey, ez)
+local count, path = query:find_path(sx, sy, sz, ex, ey, ez)
 if count > 0 then
     for i = 1, count do
         local px, py, pz = path[(i - 1) * 3 + 1], path[(i - 1) * 3 + 2], path[(i - 1) * 3 + 3]
@@ -207,7 +207,7 @@ end
 ### 3.4 射线检测与贴地
 
 ```lua
-local hit, hx, hy, hz = query.raycast(sx, sy, sz, ex, ey, ez)
+local hit, hx, hy, hz = query:raycast(sx, sy, sz, ex, ey, ez)
 if hit then
     if hx then log_info("hit at ({}, {}, {})", hx, hy, hz)  -- 命中
     else log_info("ray passed through")                      -- t>1，无交点
@@ -215,10 +215,10 @@ if hit then
 end
 
 -- 最远可达点（贴地模式）
-local ok, vx, vy, vz = query.find_valid_point(sx, sy, sz, ex, ey, ez, true)
+local ok, vx, vy, vz = query:find_valid_point(sx, sy, sz, ex, ey, ez, true)
 
 -- 地面点（y 偏移 600，内部 y 搜索上限 32）
-local gx, gy, gz = query.find_ground_point(x, y - 500, z, 600)
+local gx, gy, gz = query:find_ground_point(x, y - 500, z, 600)
 ```
 
 ### 3.5 性能建议
@@ -261,7 +261,7 @@ require("ldetour")
       ├─ 校验 MSET magic / version=1
       └─ dtNavMesh::init + addTile()
 
-  mesh.create_query(max_nodes, scale) → nav_query::create()
+  mesh:create_query(max_nodes, scale) → nav_query::create()
       └─ dtNavMeshQuery::init + 分配 polys/points 缓存
 
   查询（坐标 ÷scale → Detour，结果 ×scale → Lua 整数）:

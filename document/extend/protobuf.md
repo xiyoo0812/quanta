@@ -73,8 +73,8 @@ uint8_t  crc8;        // 校验（字段存在，当前编码未计算）
 编解码细节：
 
 - **varint**：`read_varint` / `write_varint` 实现变长整数；`int32` / `int64` 负数按 64 位无符号 varint 编码；`sint32/64` 用 ZigZag（`encode_sint` / `decode_sint`）。
-- **默认值**：`encode_default` 选项控制是否编码默认值；`decode` 时未出现的字段填默认值，或设置带 `__index` 默认值的 metatable（`use_mteatable` 选项）。
-- **map / repeated / oneof**：map 用 `decode_map` / `encode_map` 转成 Lua 表；repeated 支持 packed；oneof 只编码 / 保留一个字段。
+- **默认值**：`encode_default` 选项控制是否编码默认值；`decode` 时未出现的字段填默认值，或设置带 `__index` 默认值的 metatable（`use_mteatable` 选项，加载后可随时切换）。
+- **map / repeated / oneof**：map 用 `decode_map` / `encode_map` 转成 Lua 表；repeated 解码兼容 packed / unpacked，编码元素与 map 的 key/value 不裁剪默认值；oneof 成员按字段名存于表中，未激活成员为 nil。
 
 ### 1.4 枚举与查询
 

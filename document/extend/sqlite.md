@@ -69,13 +69,13 @@ flowchart LR
 | `SQLITE_CONSTRAINT` | 约束冲突 | 主键 / 唯一键冲突 |
 | `SQLITE_NOTFOUND` | 未找到 | 高层封装用作"无数据"判断 |
 
-`handler_err()` 统一约定：`rc == SQLITE_OK` 时只压入 rc（1 个返回值），否则压入 `rc, errmsg`（`SQLITE_ERROR` 时）。因此失败时常用 `local rc, err = driver.exec(...)` 接收。
+`handler_err()` 统一约定：`rc == SQLITE_OK` 时只压入 rc（1 个返回值），否则压入 `rc, errmsg`（`SQLITE_ERROR` 时）。因此失败时常用 `local rc, err = driver:exec(...)` 接收。
 
 > 注意 `sqlite_stmt::exec` 成功结束返回 `SQLITE_DONE`，而 `sqlite_driver::exec` 成功返回 `SQLITE_OK`——两者不同，测试中对 stmt 的判断写 `rc == SQLITE_OK or rc == SQLITE_DONE`。
 
 ### 1.3 查询结果结构
 
-`find(sql)` 与 `stmt.exec()` / `stmt.run()` 都返回**数组 + rc**：`rc, rows`，其中 `rows[i]` 是 `{列名 = 值}` 的字典。
+`find(sql)` 与 `stmt:exec()` / `stmt:run()` 都返回**数组 + rc**：`rc, rows`，其中 `rows[i]` 是 `{列名 = 值}` 的字典。
 
 - `find` 用 `sqlite3_get_table`，第一行是列名，按 `列名 → 值` 填入；值经 `lua_push_autonum` 处理（纯整数串转 number）。
 - `stmt.exec` 用 `sqlite3_step` 逐行 `sqlite3_column_*`，按列类型映射：INTEGER → integer、FLOAT → number、TEXT → string、BLOB → codec 解码、NULL → nil。
@@ -106,13 +106,13 @@ init_sheet(sheet, primary_id)
       ├─ REPLACE INTO sheet (KEY, VALUE) VALUES (?, ?) → update
       └─ DELETE FROM sheet where KEY=?           → delete
 
-put(id, data, sheet) → update.run(id, data)      -- data 经 codec 编成 BLOB
-get(id, sheet)       → select.run(id) → data[1].VALUE
-del(id, sheet)       → delete.run(id)
+put(id, data, sheet) → update:run(id, data)      -- data 经 codec 编成 BLOB
+get(id, sheet)       → select:run(id) → data[1].VALUE
+del(id, sheet)       → delete:run(id)
 autoinc_id()         → find("INSERT ...; SELECT last_insert_rowid()")
 ```
 
-`prepares` 表按 sheet 缓存三类语句，`close()` 时统一 `stmt.close()` 再关连接。
+`prepares` 表按 sheet 缓存三类语句，`close()` 时统一 `stmt:close()` 再关连接。
 
 ---
 
@@ -181,28 +181,28 @@ class sqlite_stmt {
 
 | 方法 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `driver.open(path)` | 路径（默认 `":memory:"`） | `rc [, errmsg]` | 打开 / 重开数据库 |
-| `driver.close()` | 无 | 无 | 关闭连接（析构时也会调用） |
-| `driver.exec(sql)` | SQL 字符串 | `rc [, errmsg]` | 执行无返回集的 SQL（DDL / DML / 事务） |
-| `driver.find(sql)` | SQL 字符串 | `rc, rows` | 查询，返回 `{列名=值}` 数组 |
-| `driver.prepare(sql)` | SQL 字符串 | `rc, stmt` | 预编译语句 |
-| `driver.changes()` | 无 | `rc [, errmsg]` | 最近一次变更行数（注意返回的是 rc 形式的封装） |
-| `driver.last_insert_rowid()` | 无 | `number` | 最后插入的 rowid |
-| `driver.interrupt()` | 无 | 无 | 中断正在执行的操作 |
-| `driver.set_codec(codec)` | codec 对象 | 无 | 设置 BLOB 序列化器，如 `json.jsoncodec()` |
+| `driver:open(path)` | 路径（默认 `":memory:"`） | `rc [, errmsg]` | 打开 / 重开数据库 |
+| `driver:close()` | 无 | 无 | 关闭连接（析构时也会调用） |
+| `driver:exec(sql)` | SQL 字符串 | `rc [, errmsg]` | 执行无返回集的 SQL（DDL / DML / 事务） |
+| `driver:find(sql)` | SQL 字符串 | `rc, rows` | 查询，返回 `{列名=值}` 数组 |
+| `driver:prepare(sql)` | SQL 字符串 | `rc, stmt` | 预编译语句 |
+| `driver:changes()` | 无 | `rc [, errmsg]` | 最近一次变更行数（注意返回的是 rc 形式的封装） |
+| `driver:last_insert_rowid()` | 无 | `number` | 最后插入的 rowid |
+| `driver:interrupt()` | 无 | 无 | 中断正在执行的操作 |
+| `driver:set_codec(codec)` | codec 对象 | 无 | 设置 BLOB 序列化器，如 `json.jsoncodec()` |
 
 #### 2.2.3 `sqlite_stmt` 对象
 
 | 方法 | 参数 | 返回 | 说明 |
 | --- | --- | --- | --- |
-| `stmt.bind(index, value)` | 位置下标或 `:name`；值 | 无 | 绑定单个参数 |
-| `stmt.bind(table)` | `{key=value}` | 无 | 批量绑定 |
-| `stmt.run(...)` | 可变参数 / 表 | `rc, rows` | 绑定后立即执行 |
-| `stmt.exec()` | 无 | `rc, rows` | 执行已绑定的语句 |
-| `stmt.reset()` | 无 | 无 | 重置语句以便重复执行 |
-| `stmt.close()` | 无 | 无 | 释放语句 |
-| `stmt.sql()` | 无 | `string` | 返回 SQL 文本 |
-| `stmt.parameter_count()` | 无 | `number` | 参数个数 |
+| `stmt:bind(index, value)` | 位置下标或 `:name`；值 | 无 | 绑定单个参数 |
+| `stmt:bind(table)` | `{key=value}` | 无 | 批量绑定 |
+| `stmt:run(...)` | 可变参数 / 表 | `rc, rows` | 绑定后立即执行 |
+| `stmt:exec()` | 无 | `rc, rows` | 执行已绑定的语句 |
+| `stmt:reset()` | 无 | 无 | 重置语句以便重复执行 |
+| `stmt:close()` | 无 | 无 | 释放语句 |
+| `stmt:sql()` | 无 | `string` | 返回 SQL 文本 |
+| `stmt:parameter_count()` | 无 | `number` | 参数个数 |
 
 ---
 
@@ -216,43 +216,43 @@ local json = require("ljson")
 local SQLITE_OK = sqlite.SQLITE_CODE.SQLITE_OK
 
 local driver = sqlite.create()
-driver.set_codec(json.jsoncodec())       -- table ↔ BLOB
-local rc = driver.open("./data/test.db") -- 不传参数用 :memory:
+driver:set_codec(json.jsoncodec())       -- table ↔ BLOB
+local rc = driver:open("./data/test.db") -- 不传参数用 :memory:
 assert(rc == SQLITE_OK)
 
-local rc, err = driver.exec("create table PLAYER (KEY int primary key, VALUE text, SCORE int)")
-driver.exec("insert into PLAYER (KEY, VALUE, SCORE) values (1, 'Paul', 80)")
+local rc, err = driver:exec("create table PLAYER (KEY int primary key, VALUE text, SCORE int)")
+driver:exec("insert into PLAYER (KEY, VALUE, SCORE) values (1, 'Paul', 80)")
 
-local code, rows = driver.find("select VALUE, SCORE from PLAYER where KEY = 1")
+local code, rows = driver:find("select VALUE, SCORE from PLAYER where KEY = 1")
 log_info("{} / {}", rows[1].VALUE, rows[1].SCORE)
 ```
 
 ### 3.2 prepare + bind + exec
 
 ```lua
-local code, stmt = driver.prepare("insert into PLAYER (KEY, VALUE, SCORE) values (?, ?, ?)")
-stmt.bind(1, 2)
-stmt.bind(2, "Paul2")
-stmt.bind(3, 90)
-local rc = stmt.exec()                    -- SQLITE_DONE 表示成功
-stmt.close()
+local code, stmt = driver:prepare("insert into PLAYER (KEY, VALUE, SCORE) values (?, ?, ?)")
+stmt:bind(1, 2)
+stmt:bind(2, "Paul2")
+stmt:bind(3, 90)
+local rc = stmt:exec()                    -- SQLITE_DONE 表示成功
+stmt:close()
 ```
 
 ### 3.3 run 快捷执行
 
 ```lua
-local code, stmt = driver.prepare("select VALUE from PLAYER where KEY = ?")
-local rc, rows = stmt.run(3)              -- 绑定 + 执行一步完成
+local code, stmt = driver:prepare("select VALUE from PLAYER where KEY = ?")
+local rc, rows = stmt:run(3)              -- 绑定 + 执行一步完成
 log_info("{}", rows[1].VALUE)
-stmt.close()
+stmt:close()
 ```
 
 ### 3.4 事务
 
 ```lua
-driver.exec("begin")
-driver.exec("insert into PLAYER (KEY, VALUE, SCORE) values (99, 'tmp', 1)")
-local rc, err = driver.exec("rollback")   -- 回滚后数据不变
+driver:exec("begin")
+driver:exec("insert into PLAYER (KEY, VALUE, SCORE) values (99, 'tmp', 1)")
+local rc, err = driver:exec("rollback")   -- 回滚后数据不变
 ```
 
 ### 3.5 高层封装 `quanta.sqlite`
@@ -307,15 +307,15 @@ require("lsqlite")
       └─ open(path)
 
 直接执行:
-  driver.exec(sql) → sqlite3_exec() → rc
-  driver.find(sql) → sqlite3_get_table() → rc, {列名=值}[]
+  driver:exec(sql) → sqlite3_exec() → rc
+  driver:find(sql) → sqlite3_get_table() → rc, {列名=值}[]
 
 预编译:
-  driver.prepare(sql) → sqlite_stmt
+  driver:prepare(sql) → sqlite_stmt
     └─ bind(index, value) / run(...) / exec() → sqlite3_step()
     └─ push_column(): INTEGER/FLOAT/TEXT/BLOB → Lua 值
 
 高层: quanta.sqlite (script/driver/sqlite.lua)
-  put/get/del → prepare 缓存(select/update/delete).run()
+  put/get/del → prepare 缓存(select/update/delete):run()
   autoinc_id() → find("... last_insert_rowid()")
 ```

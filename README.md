@@ -224,7 +224,7 @@ my-game/
 | [协议编解码](document/extend/codec.md) | HTTP / HTTP2 / gRPC / WS / DB codec、GUID / 哈希 / bitset、文件引用参考 |
 | [BSON 编解码](document/extend/bson.md) | MongoDB BSON、特殊类型、mongocodec、文件引用参考 |
 
-> 定时器 / JSON / 文件系统由引擎静态注册；其余为动态加载库（`require`），对象方法用点号调用。
+> 定时器 / JSON / 文件系统由引擎静态注册；其余为动态加载库（`require`），对象方法用冒号调用。
 
 ### 核心组件
 

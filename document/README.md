@@ -29,7 +29,7 @@
 | 19 | [协议编解码](extend/codec.md) | HTTP / HTTP2 / gRPC / WS / DB codec、GUID / 哈希 / bitset、文件引用参考 |
 | 20 | [BSON 编解码](extend/bson.md) | MongoDB BSON、特殊类型、mongocodec、文件引用参考 |
 
-> 第 01–03 篇由引擎在 C++ 层静态注册；第 04–20 篇为动态加载库（`require`）。动态库中日志 / Protobuf / 协议编解码由引擎启动流程加载，其余按需加载；C++ 对象方法用点号调用。
+> 第 01–03 篇由引擎在 C++ 层静态注册；第 04–20 篇为动态加载库（`require`）。动态库中日志 / Protobuf / 协议编解码由引擎启动流程加载，其余按需加载；C++ 对象方法用冒号调用。
 
 ## 核心组件
 

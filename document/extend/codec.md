@@ -22,7 +22,7 @@
 ```mermaid
 flowchart LR
     subgraph 协议 codec 链
-        A["socket.send(table)"] --> B["外层 codec（TLS/WebSocket）"]
+        A["socket:send(table)"] --> B["外层 codec（TLS/WebSocket）"]
         B --> C["协议 codec（HTTP/Redis/MySQL/PG）"]
         C --> D["内容 codec（json/protobuf）"]
         D --> E["字节流 → 网络"]
@@ -175,17 +175,17 @@ local slot = codec.hash_code("user_key", 100)  -- [0,100)
 ```lua
 local hexab = codec.hex_encode("AB")      -- "4142"（复用缓冲，立即用）
 local bs = codec.bitset()
-bs.set(1, true)
-bs.set(2, true)
-local ok = bs.check(2)                    -- 前 2 位全为 1 → true
-bs.flip(3)
-local bits = bs.tostring(true)            -- 完整位串
+bs:set(1, true)
+bs:set(2, true)
+local ok = bs:check(2)                    -- 前 2 位全为 1 → true
+bs:flip(3)
+local bits = bs:tostring(true)            -- 完整位串
 local copy = codec.bitset()
-copy.loadbin(bs.binary())                 -- 二进制往返
-copy.loadhex(bs.hex())                    -- hex 往返
+copy:loadbin(bs:binary())                 -- 二进制往返
+copy:loadhex(bs:hex())                    -- hex 往返
 ```
 
-> bitset 方法用点号调用，索引从 1 开始；`check(pos)` 语义是"前 pos 位全为 1"。
+> bitset 方法用冒号调用，索引从 1 开始；`check(pos)` 语义是"前 pos 位全为 1"。
 
 ### 3.3 Redis / MySQL / PostgreSQL 驱动
 
@@ -224,7 +224,7 @@ socket:set_content_codec("application/grpc", codec.grpcccodec())
 
 1. **`codec` 由 kernel.lua 加载**：C 库名 `lcodec`，全局表名 `codec`，业务无需再 `require`。
 2. **codec 链顺序**：外层协议 codec 持有内层 codec（`set_codec` / `set_content_codec`），顺序错误会导致解析失败。
-3. **bitset 索引 1-based 且点号调用**：`bs.set(1, true)`；`check(pos)` 是前缀检查，不是取位。
+3. **bitset 索引 1-based 且冒号调用**：`bs:set(1, true)`；`check(pos)` 是前缀检查，不是取位。
 4. **复用缓冲**：`hex_encode` 等返回值用静态 / 线程缓冲，连续调用会覆盖，立即使用。
 5. **`wsscodec` 的 mask 参数**：客户端通常 `mask=true`，服务端 `false`。
 6. **`mysqlcodec` 需 session_id**：用于 MySQL 认证握手关联。

@@ -156,16 +156,16 @@ class csv_file {
 
 #### 2.2.2 `csv_file` 与 `workbook` 对象
 
-对象方法用**点号**调用（同 xlsx）。
+对象方法用**冒号**调用（同 xlsx）。
 
 | 对象 / 方法 | 返回 | 说明 |
 | --- | --- | --- |
-| `file.workbooks()` | `workbook[]` | 全部 workbook（CSV 通常 1 个） |
-| `file.open(name)` | `workbook` / `nil` | 按 name 查 workbook |
+| `file:workbooks()` | `workbook[]` | 全部 workbook（CSV 通常 1 个） |
+| `file:open(name)` | `workbook` / `nil` | 按 name 查 workbook |
 | `book.name` | `string` | 文件名（去扩展名） |
 | `book.last_row` | `number` | 行数，**含表头** |
 | `book.last_col` | `number` | 列数 |
-| `book.get_cell_value(row, col)` | `string` / `nil` | 1-based；第 1 行为表头名 |
+| `book:get_cell_value(row, col)` | `string` / `nil` | 1-based；第 1 行为表头名 |
 
 ---
 
@@ -220,10 +220,10 @@ local text = csv.encode(stable)
 ```lua
 local file = csv.open("./data.csv")
 if file then
-    local book = file.workbooks()[1]
+    local book = file:workbooks()[1]
     log_info("{}: {} rows x {} cols", book.name, book.last_row, book.last_col)
-    local header = book.get_cell_value(1, 1)   -- 表头 "name"
-    local cell = book.get_cell_value(2, 1)     -- 第 2 行第 1 列
+    local header = book:get_cell_value(1, 1)   -- 表头 "name"
+    local cell = book:get_cell_value(2, 1)     -- 第 2 行第 1 列
 end
 ```
 
@@ -233,9 +233,9 @@ end
 
 ```lua
 local workbook = load_workbook(ext, filename)  -- 见 xlsx.md §3.3
-for _, book in ipairs(workbook.workbooks()) do
+for _, book in ipairs(workbook:workbooks()) do
     for col = 1, book.last_col do
-        local header = book.get_cell_value(4, col)  -- 表头行
+        local header = book:get_cell_value(4, col)  -- 表头行
     end
 end
 ```
@@ -243,7 +243,7 @@ end
 ### 3.5 注意事项
 
 1. **先 `require("luacsv")`**：否则 `csv` 全局表不存在。
-2. **对象方法用点号**：`file.workbooks()`、`book.get_cell_value(1, 1)`，不用冒号。
+2. **对象方法用冒号**：`file:workbooks()`、`book:get_cell_value(1, 1)`；属性（`book.name` / `last_row` / `last_col`）用点号。
 3. **值只在解码时自动转数字**：`lua_push_autonum` 只把纯整数串转 number，小数仍是 string；编码侧只接受 string / number。
 4. **`keycol` 改变返回结构**：传参后返回字典，`#rows` 失效；不传才是数组。
 5. **编码列序不稳定**：对象行的表头来自 map 遍历，不要依赖列下标；需稳定顺序时传数组行。
@@ -278,5 +278,5 @@ require("luacsv")
 
   csv.open(path) → csv_file
       └─ workbook::load() → rapidcsv::Document
-      └─ file.workbooks() / book.get_cell_value(r,c)
+      └─ file:workbooks() / book:get_cell_value(r,c)
 ```

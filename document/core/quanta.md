@@ -65,7 +65,7 @@ flowchart TD
 
 - `quanta.startup(entry)`：初始化时钟（`quanta.now_ms` / `clock_ms` / `now`）、随机种子，调用 `quanta.main()`，再 `qxpcall(entry, ...)` 执行业务入口。
 - `quanta.main()`：依次 `init_library()`（thread_mgr / event_mgr / config_mgr / timer_mgr）、`init_mainloop()`（environ / logger / service / update_mgr，master 额外 signal / scheduler）、`init_network()`（创建 socket_mgr、加载 protobuf_mgr）、`init_discover()`（服务发现）。
-- `quanta.run`：包装 `run_frame()`——`socket_mgr.wait(clock_ms, 10)` → `update_mgr:update()` → 慢帧告警。
+- `quanta.run`：包装 `run_frame()`——`socket_mgr:wait(clock_ms, 10)` → `update_mgr:update()` → 慢帧告警。
 
 每帧调用链见 §1.5。
 
@@ -243,7 +243,7 @@ main(argc, argv)
       └─ init(): 构建全局 quanta 表 → require(QUANTA_SANDBOX) → require(QUANTA_ENTRY)
   └─ run(): while quanta.run() → quanta.call()
       └─ kernel.lua run_frame()
-          ├─ socket_mgr.wait(clock_ms, 10)
+          ├─ socket_mgr:wait(clock_ms, 10)
           └─ update_mgr:update(now_ms, clock_ms, master)
 
 启动链: server/xxx.lua → quanta.startup(entry) → quanta.main() → 业务入口
