@@ -65,7 +65,7 @@ quanta.startup(function()
     }
 
     --单模块测试配置
-    local MODULE_TEST_CASE = { name = "rpc", enable = true }
+    local MODULE_TEST_CASE = { name = "timer", enable = true }
 
     --测试套件配置
     local TestSuite = import("test/suite.lua")

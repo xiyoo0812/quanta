@@ -12,7 +12,7 @@ local TcpTest       = class(TestCase)
 
 function TcpTest:run()
     local tcp = luabus.tcp(true)
-    local ok, err = tcp.listen("127.0.0.1", PORT)
+    local ok, err = tcp:listen("127.0.0.1", PORT)
     self:report("tcp listen", ok == true, err, "ok")
     if not ok then return end
 
@@ -24,18 +24,18 @@ function TcpTest:run()
     --server 协程: accept + 循环收 ROUNDS 次并逐条回包
     thread_mgr:fork(function()
         for _ = 1, 50 do
-            server_conn = tcp.accept(100, true)
+            server_conn = tcp:accept(100, true)
             if server_conn then break end
             thread_mgr:sleep(20)
         end
         if not server_conn then return end
         for i = 1, ROUNDS do
             for _ = 1, 50 do
-                local rok, buf = server_conn.recv()
+                local rok, buf = server_conn:recv()
                 if rok then
                     server_recvs[i] = buf
                     local reply = sformat("pong-%d", i)
-                    server_conn.send(reply, #reply)
+                    server_conn:send(reply, #reply)
                     break
                 end
                 thread_mgr:sleep(20)
@@ -47,16 +47,16 @@ function TcpTest:run()
     thread_mgr:fork(function()
         for _ = 1, 50 do
             client_conn = luabus.tcp(true)
-            local cok = client_conn.connect("127.0.0.1", PORT, 100)
+            local cok = client_conn:connect("127.0.0.1", PORT, 100)
             if cok then break end
             thread_mgr:sleep(20)
         end
         if not client_conn then return end
         for i = 1, ROUNDS do
             local data = sformat("ping-%d", i)
-            client_conn.send(data, #data)
+            client_conn:send(data, #data)
             for _ = 1, 50 do
-                local rok, buf = client_conn.recv()
+                local rok, buf = client_conn:recv()
                 if rok then
                     client_recvs[i] = buf
                     break
@@ -82,8 +82,8 @@ function TcpTest:run()
     self:report("tcp all rounds matched", all_ok, all_ok, true)
 
     --全部往返完成后关闭连接, 结束 case
-    if client_conn then client_conn.close() end
-    if server_conn then server_conn.close() end
+    if client_conn then client_conn:close() end
+    if server_conn then server_conn:close() end
     log_info("[tcp] rounds={}, closed", #client_recvs)
 end
 

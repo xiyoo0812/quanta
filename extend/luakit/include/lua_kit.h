@@ -7,6 +7,7 @@
 #include "lua_codec.h"
 #include "lua_table.h"
 #include "lua_class.h"
+#include "lua_callable.h"
 #include "lua_logger.h"
 #include "lua_extend.h"
 
@@ -62,6 +63,7 @@ namespace luakit {
                 new_class<kit_state>();
                 new_class<codec_base>();
                 new_class<class_member>();
+                new_class<class_function>();
                 new_class<function_wrapper>();
                 new_class<slice>(
                     "size", &slice::size,

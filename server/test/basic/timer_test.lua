@@ -1,5 +1,5 @@
 -- timer_test.lua
-local sformat       = string.format
+local lformat       = log.format
 
 local TIMER_POLL_MS = 50
 
@@ -25,18 +25,18 @@ function TimerTest:run()
     ------------------------------------------------------------------
     local now1, now2 = timer.now(), timer.now()
     self:report("now is number", type(now1) == "number", type(now1), "number")
-    self:report("now monotonic", now2 >= now1, sformat("{}/{}", now1, now2), "nondecreasing")
+    self:report("now monotonic", now2 >= now1, lformat("{}/{}", now1, now2), "nondecreasing")
     local ms1, ms2 = timer.now_ms(), timer.now_ms()
-    self:report("now_ms monotonic", ms2 >= ms1, sformat("{}/{}", ms1, ms2), "nondecreasing")
+    self:report("now_ms monotonic", ms2 >= ms1, lformat("{}/{}", ms1, ms2), "nondecreasing")
     local cs1, cs2 = timer.now_cs(), timer.now_cs()
-    self:report("now_cs monotonic", cs2 >= cs1, sformat("{}/{}", cs1, cs2), "nondecreasing")
+    self:report("now_cs monotonic", cs2 >= cs1, lformat("{}/{}", cs1, cs2), "nondecreasing")
     local clk1, clk2 = timer.clock(), timer.clock()
-    self:report("clock monotonic", clk2 >= clk1, sformat("{}/{}", clk1, clk2), "nondecreasing")
+    self:report("clock monotonic", clk2 >= clk1, lformat("{}/{}", clk1, clk2), "nondecreasing")
     local ckms1, ckms2 = timer.clock_ms(), timer.clock_ms()
-    self:report("clock_ms monotonic", ckms2 >= ckms1, sformat("{}/{}", ckms1, ckms2), "nondecreasing")
+    self:report("clock_ms monotonic", ckms2 >= ckms1, lformat("{}/{}", ckms1, ckms2), "nondecreasing")
     local tmsec, tmsteady = timer.time()
     self:report("time returns two numbers", type(tmsec) == "number" and type(tmsteady) == "number",
-        sformat("{}/{}", tmsec, tmsteady), "number/number")
+        lformat("{}/{}", tmsec, tmsteady), "number/number")
     self:report("now_ms ~= clock_ms scale", ms2 > 1000000000, ms2, ">1e9(epoch ms)")
 
     ------------------------------------------------------------------
@@ -69,7 +69,7 @@ function TimerTest:run()
     local before_stop = loop_count
     timer_mgr:unregister(loop_id)
     thread_mgr:sleep(300)
-    self:report("unregister stops loop", loop_count == before_stop, sformat("{}/{}", before_stop, loop_count), "stable")
+    self:report("unregister stops loop", loop_count == before_stop, lformat("{}/{}", before_stop, loop_count), "stable")
 
     ------------------------------------------------------------------
     --4. timer_mgr.register(interval, period, times): 限定次数
@@ -95,7 +95,7 @@ function TimerTest:run()
     self:report("Timer.once sets timer_id", type(tobj.timer_id) == "number" and tobj.timer_id > 0, tobj.timer_id, ">0")
     if timer_mgr.timers[tobj.timer_id] then timer_mgr.timers[tobj.timer_id].tag = "TimerTest" end
     self:wait_until(function() return t_fired >= 1 end, nil, TIMER_POLL_MS)
-    self:report("Timer.once fired", t_fired == 1 and t_arg == "T-once", sformat("{}/{}", t_fired, t_arg), "1/T-once")
+    self:report("Timer.once fired", t_fired == 1 and t_arg == "T-once", lformat("{}/{}", t_fired, t_arg), "1/T-once")
 
     local lobj = Timer()
     local l_count = 0
@@ -107,7 +107,7 @@ function TimerTest:run()
     lobj:unregister()
     local stopped_at = l_count
     thread_mgr:sleep(250)
-    self:report("Timer.unregister stops", l_count == stopped_at, sformat("{}/{}", stopped_at, l_count), "stable")
+    self:report("Timer.unregister stops", l_count == stopped_at, lformat("{}/{}", stopped_at, l_count), "stable")
 end
 
 return TimerTest

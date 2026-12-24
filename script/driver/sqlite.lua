@@ -40,11 +40,11 @@ function Sqlite:close()
         log_debug("[Sqlite][close] close sqlite!")
         for _, stmts in pairs(self.prepares) do
             for _, stmt in pairs(stmts) do
-                stmt.close()
+                stmt:close()
             end
         end
         self.prepares = {}
-        self.driver.close()
+        self.driver:close()
         self.driver = nil
     end
 end
@@ -52,19 +52,19 @@ end
 function Sqlite:open(name)
     local driver = sqlite.create()
     local jcodec = json.jsoncodec()
-    driver.set_codec(jcodec)
+    driver:set_codec(jcodec)
     self.driver = driver
     self.jcodec = jcodec
     self.name = sformat("%s%s.db", KVDB_PATH, name)
-    driver.open(self.name)
+    driver:open(self.name)
     self:init_db()
     log_debug("[Sqlite][open] open sqlite {}!", name)
 end
 
 function Sqlite:register_prepare(sheet)
-    local _, select = self.driver.prepare(sformat("SELECT VALUE FROM '%s' WHERE KEY = ?", sheet))
-    local _, update = self.driver.prepare(sformat("REPLACE INTO '%s' (KEY, VALUE) VALUES (?, ?);", sheet))
-    local _, delete = self.driver.prepare(sformat("DELETE FROM '%s' where KEY=?", sheet))
+    local _, select = self.driver:prepare(sformat("SELECT VALUE FROM '%s' WHERE KEY = ?", sheet))
+    local _, update = self.driver:prepare(sformat("REPLACE INTO '%s' (KEY, VALUE) VALUES (?, ?);", sheet))
+    local _, delete = self.driver:prepare(sformat("DELETE FROM '%s' where KEY=?", sheet))
     self.prepares[sheet] = {
         select = select,
         update = update,
@@ -81,12 +81,12 @@ end
 
 function Sqlite:init_db()
     -- 判断自增表是否存在
-    local code, record = self.driver.find(sformat("SELECT name FROM sqlite_master WHERE type='table' AND name='%s';", AUTOINCKEY))
+    local code, record = self.driver:find(sformat("SELECT name FROM sqlite_master WHERE type='table' AND name='%s';", AUTOINCKEY))
     if code ~= SQLITE_OK or (code == SQLITE_OK and not next(record)) then
         -- 创建自增表
-        self.driver.exec(sformat("CREATE TABLE '%s' (KEY INTEGER PRIMARY KEY AUTOINCREMENT, VALUE INTEGER);", AUTOINCKEY))
+        self.driver:exec(sformat("CREATE TABLE '%s' (KEY INTEGER PRIMARY KEY AUTOINCREMENT, VALUE INTEGER);", AUTOINCKEY))
         -- 插入初始数据
-        self.driver.exec(sformat("INSERT INTO '%s' (KEY,VALUE) VALUES(%s,%s);", AUTOINCKEY, BENCHMARK, quanta.now))
+        self.driver:exec(sformat("INSERT INTO '%s' (KEY,VALUE) VALUES(%s,%s);", AUTOINCKEY, BENCHMARK, quanta.now))
     end
     self:register_prepare(AUTOINCKEY)
 end
@@ -94,13 +94,13 @@ end
 function Sqlite:init_sheet(sheet, primary_id)
     log_debug("[Sqlite][init_sheet] sheet:{} primary_id:{}", sheet, primary_id)
     local sql = "CREATE TABLE IF NOT EXISTS '%s' (KEY %s PRIMARY KEY NOT NULL, VALUE BLOB);"
-    self.driver.exec(sformat(sql, sheet, type(primary_id) == "string" and "TEXT" or "INTEGER"))
+    self.driver:exec(sformat(sql, sheet, type(primary_id) == "string" and "TEXT" or "INTEGER"))
     self:register_prepare(sheet)
 end
 
 function Sqlite:put(primary_id, data, sheet)
     log_dump("[Sqlite][put] primary_id:{} data:{} sheet:{}", primary_id, data, sheet)
-    local rc = self:get_prepare(sheet, primary_id).update.run(primary_id, data)
+    local rc = self:get_prepare(sheet, primary_id).update:run(primary_id, data)
     if rc ~= SQLITE_DONE then
         log_debug("[Sqlite][put] fail rc={}", rc)
         return false
@@ -110,7 +110,7 @@ end
 
 function Sqlite:get(primary_id, sheet)
     log_dump("[Sqlite][get] sheet:{} primary_id:{}", sheet, primary_id)
-    local rc, data = self:get_prepare(sheet, primary_id).select.run(primary_id)
+    local rc, data = self:get_prepare(sheet, primary_id).select:run(primary_id)
     if rc == SQLITE_NFOUND or rc == SQLITE_DONE then
         return (data[1] and data[1].VALUE) and data[1].VALUE or {}, true
     end
@@ -118,17 +118,17 @@ function Sqlite:get(primary_id, sheet)
 end
 
 function Sqlite:del(primary_id, sheet)
-    local rc = self:get_prepare(sheet, primary_id).delete.run(primary_id)
+    local rc = self:get_prepare(sheet, primary_id).delete:run(primary_id)
     return rc == SQLITE_NFOUND or rc == SQLITE_OK
 end
 
 function Sqlite:drop(dbname)
-    self.driver.exec(sformat("DROP TABLE '%s';", dbname))
+    self.driver:exec(sformat("DROP TABLE '%s';", dbname))
 end
 
 function Sqlite:autoinc_id()
     local sql = "INSERT INTO '%s' (VALUE) VALUES(%s); SELECT last_insert_rowid() AS AUTOINC_ID;"
-    local code, record = self.driver.find(sformat(sql, AUTOINCKEY, quanta.now))
+    local code, record = self.driver:find(sformat(sql, AUTOINCKEY, quanta.now))
     if code ~= SQLITE_OK or not next(record) then
         log_err("[Sqlite][autoinc_id] update fail code:{} record:{}", code, record)
         return false

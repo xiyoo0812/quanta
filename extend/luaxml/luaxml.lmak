@@ -24,6 +24,8 @@ LIBS = {
 }
 
 DEFINES = {
+    "PUGIXML_NO_XPATH",
+    "PUGIXML_NO_EXCEPTIONS"
 }
 
 --依赖项目

@@ -8,9 +8,9 @@
 #include "lua_socket_node.h"
 
 namespace luabus {
-    static lua_socket_mgr* create_socket_mgr(lua_State* L, int max_fd) {
+    static lua_socket_mgr* create_socket_mgr(int max_fd) {
         lua_socket_mgr* mgr = new lua_socket_mgr();
-        if (!mgr->setup(L, max_fd)) {
+        if (!mgr->setup(max_fd)) {
             delete mgr;
             return nullptr;
         }
@@ -116,6 +116,13 @@ namespace luabus {
             "ip", &lua_socket_node::m_ip,
             "token", &lua_socket_node::m_token,
             "node_id", &lua_socket_node::m_node_id,
+            "set_error_callback", &lua_socket_node::set_error_callback,
+            "set_accept_callback", &lua_socket_node::set_accept_callback,
+            "set_connect_callback", &lua_socket_node::set_connect_callback,
+            "set_call_pb_callback", &lua_socket_node::set_call_pb_callback,
+            "set_call_rpc_callback", &lua_socket_node::set_call_rpc_callback,
+            "set_call_text_callback", &lua_socket_node::set_call_text_callback,
+            "set_relay_rpc_callback", &lua_socket_node::set_relay_rpc_callback,
             "close", &lua_socket_node::close,
             "call_pb", &lua_socket_node::call_pb,
             "call_text", &lua_socket_node::call_text,

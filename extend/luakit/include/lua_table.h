@@ -89,7 +89,10 @@ namespace luakit {
 
     template <typename T> requires std::same_as<T, lua_table>
     int native_to_lua(lua_State* L, T tb) {
-        return tb.push_stack();
+        if (tb.push_stack() == 0) {
+            lua_pushnil(L);
+        }
+        return 1;
     }
 
     template <typename T> requires std::same_as<T, lua_table>
