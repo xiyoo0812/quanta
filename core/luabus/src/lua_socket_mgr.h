@@ -24,7 +24,7 @@ class lua_socket_mgr final
 {
 public:
     ~lua_socket_mgr();
-    bool setup(lua_State* L, int max_fd);
+    bool setup(int max_fd);
     int get_sendbuf_size(uint32_t token);
     int get_recvbuf_size(uint32_t token);
     void set_relay_service(uint8_t id);
@@ -50,7 +50,6 @@ private:
     luabuf m_lua_buf;                   // 解码缓冲（Lua线程）
     luabuf m_dec_buf;                   // 拆包缓冲（网络线程）
     luabuf m_evt_buf;                   // 事件落地缓冲（Lua线程）
-    lua_State* m_lvm = nullptr;
     luarpc_codec m_encode_codec;        // Lua线程：广播/路由编码
     luarpc_codec m_decode_codec;        // 网络线程：只做拆包
     luarpc_codec m_lua_codec;           // Lua线程：事件解码

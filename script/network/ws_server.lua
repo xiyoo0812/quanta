@@ -45,7 +45,7 @@ end
 
 function WSServer:on_quit()
     if self.listener then
-        self.listener.close()
+        self.listener:close()
         self.listener = nil
         self.wcodec = nil
         self.hcodec = nil
@@ -65,15 +65,15 @@ function WSServer:listen(ip, port, induce)
     elseif induce == INCR then
         port = derive_port(port + quanta.order - 1, ip)
     end
-    local listener = socket_mgr.listen(ip, port, PROTO_TEXT)
+    local listener = socket_mgr:listen(ip, port, PROTO_TEXT)
     if not listener then
         log_err("[WSServer][listen] failed to listen: {}:{}", ip, port)
         signalquit(1)
         return
     end
-    listener.on_accept = function(session)
+    listener:set_accept_callback(function(session)
         qxpcall(self.on_socket_accept, "on_socket_accept: {}", self, session)
-    end
+    end)
     log_info("[WSServer][listen] start listen at: {}:{}", ip, port)
     self.ip, self.port = ip, port
     self.listener = listener
@@ -82,16 +82,16 @@ end
 -- 连接回调
 function WSServer:on_socket_accept(session)
     local token = session.token
-    session.set_codec(self.hcodec)
+    session:set_codec(self.hcodec)
     -- 设置超时(心跳)
-    session.set_timeout(NETWORK_TIMEOUT)
+    session:set_timeout(NETWORK_TIMEOUT)
     -- 设置回调
-    session.on_call_text = function(recv_len, ...)
+    session:set_call_text_callback(function(recv_len, ...)
         thread_mgr:fork(self.on_socket_recv, nil, self, session, token, ...)
-    end
-    session.on_error = function(stoken, err)
+    end)
+    session:set_error_callback(function(stoken, err)
         thread_mgr:fork(self.on_socket_error, nil, self, stoken, err)
-    end
+    end)
     --通知链接成功
     event_mgr:notify_event("on_socket_accept", session)
 end
@@ -117,7 +117,7 @@ function WSServer:on_wss_recv(socket, token, opcode, message)
         return
     end
     if opcode == 0x9 then --Ping
-        socket.call_text(0xA, "PONG")
+        socket:call_text(0xA, "PONG")
         return
     end
     if opcode <= 0x02 then
@@ -130,22 +130,22 @@ function WSServer:on_handshake(socket, token, method, url, params, headers, body
     local upgrade = headers["Upgrade"]
     if not upgrade or upgrade ~= "websocket" then
         log_err("[WSServer][on_handshake] handshake failed: can upgrade only to websocket")
-        return socket.call_text(400, nil, "can upgrade only to websocket!")
+        return socket:call_text(400, nil, "can upgrade only to websocket!")
     end
     local connection = headers["Connection"]
     if not connection or connection ~= "Upgrade" then
         log_err("[WSServer][on_handshake] handshake failed: connection must be upgrade")
-        return socket.call_text(400, nil, "connection must be upgrade!")
+        return socket:call_text(400, nil, "connection must be upgrade!")
     end
     local version = headers["Sec-WebSocket-Version"]
     if not version or version ~= "13" then
         log_err("[WSServer][on_handshake] handshake failed: Upgrade Required Sec-WebSocket-Version: 13")
-        return socket.call_text(400, nil, "Upgrade Required Sec-WebSocket-Version: 13")
+        return socket:call_text(400, nil, "Upgrade Required Sec-WebSocket-Version: 13")
     end
     local key = headers["Sec-WebSocket-Key"]
     if not key then
         log_err("[WSServer][on_handshake] handshake failed: Sec-WebSocket-Key must not be nil")
-        return socket.call_text(400, nil, "Sec-WebSocket-Key must not be nil!")
+        return socket:call_text(400, nil, "Sec-WebSocket-Key must not be nil!")
     end
     local cbheaders = {
         ["Upgrade"] = "websocket",
@@ -155,11 +155,11 @@ function WSServer:on_handshake(socket, token, method, url, params, headers, body
     if headers["Sec-WebSocket-Protocol"] then
         cbheaders["Sec-WebSocket-Protocol"] = "mqtt"
     end
-    socket.call_text(101, cbheaders, "")
+    socket:call_text(101, cbheaders, "")
     --handshake 完成
     socket.handshake = true
     event_mgr:fire_frame(function()
-        socket.set_codec(self.wcodec)
+        socket:set_codec(self.wcodec)
     end)
     self:add_session(socket)
     log_info("[WSServer][on_handshake] handshake success {}", token)
@@ -171,7 +171,7 @@ function WSServer:write(session, data)
         log_err("[WSServer][write] session lost! data:({})", data)
         return false
     end
-    return session.call_text(0x01, data)
+    return session:call_text(0x01, data)
 end
 
 -- 发送数据
@@ -182,7 +182,7 @@ end
 -- 关闭会话
 function WSServer:close_session(session)
     if self:remove_session(session.token) then
-        session.close()
+        session:close()
     end
 end
 
@@ -191,7 +191,7 @@ function WSServer:close_session_by_token(token)
     local session = self.sessions[token]
     if session then
         self:remove_session(token)
-        session.close()
+        session:close()
     end
 end
 

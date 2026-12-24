@@ -3,6 +3,7 @@
 #include "lua_base.h"
 
 namespace luakit {
+
     template <typename T> inline constexpr bool is_smart_ptr_v = false;
     template <typename T> inline constexpr bool is_smart_ptr_v<std::weak_ptr<T>> = true;
     template <typename T> inline constexpr bool is_smart_ptr_v<std::shared_ptr<T>> = true;
@@ -88,6 +89,12 @@ namespace luakit {
     T lua_to_object(lua_State* L, int idx);
     template <typename T>
     void lua_push_object(lua_State* L, T obj);
+
+    class callable;
+    template <typename T> requires std::same_as<T, callable>
+    T lua_to_native(lua_State* L, int i);
+    template <typename T> requires std::same_as<T, callable>
+    int native_to_lua(lua_State* L, T cb);
     
     template <std_pointer T>
     T lua_to_native(lua_State* L, int i) {

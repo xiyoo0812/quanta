@@ -38,7 +38,7 @@ end
 
 function Socketls:set_codec(codec)
     if self.codec then
-        self.codec.set_codec(codec)
+        self.codec:set_codec(codec)
         self.tls_codec = codec
     else
         Socket.set_codec(self, codec)
@@ -54,7 +54,7 @@ function Socketls:is_ready()
 end
 
 function Socketls:on_tls_handshake(codec)
-    if codec.isfinish() then
+    if codec:isfinish() then
         self.tls_handshake = true
         codec.tls_handshaked()
     else
@@ -108,7 +108,7 @@ end
 function Socketls:send_packet(url, ...)
     if self.tls_handshake then
         local session_id = lnext_id()
-        local send_len = self.session.call_text(session_id, url, ...)
+        local send_len = self.session:call_text(session_id, url, ...)
         if send_len <= 0 then
             return false, "send data failed"
         end

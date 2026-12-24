@@ -8,8 +8,7 @@ lua_socket_mgr::~lua_socket_mgr() {
     }
 }
 
-bool lua_socket_mgr::setup(lua_State* L, int max_fd) {
-    m_lvm = L;
+bool lua_socket_mgr::setup(int max_fd) {
     m_encode_codec.set_buff(&m_buf);
     m_lua_codec.set_buff(&m_lua_buf);
     m_decode_codec.set_buff(&m_dec_buf);
@@ -34,9 +33,9 @@ int lua_socket_mgr::listen(lua_State* L, const char* ip, int port) {
     if (token == 0) {
         return luakit::variadic_return(L, nullptr, err);
     }
-    proto_type ptype = (proto_type)luaL_optinteger(L, 3, (int)PROTO_RPC);
+    proto_type ptype = (proto_type)luaL_optinteger(L, 4, (int)PROTO_RPC);
     codec_base* codec = ptype == PROTO_RPC ? &m_decode_codec : nullptr;
-    auto listener = new lua_socket_node(m_mgr, m_registry, token, m_lvm, ptype, ip, codec, codec == nullptr ? nullptr : &m_lua_codec);
+    auto listener = new lua_socket_node(m_mgr, m_registry, token, ptype, ip, codec, codec == nullptr ? nullptr : &m_lua_codec);
     listener->set_relay(m_relay);
     listener->set_router(m_router);
     return luakit::variadic_return(L, listener, "ok");
@@ -51,9 +50,9 @@ int lua_socket_mgr::connect(lua_State* L, const char* ip, int port, int timeout)
     if (token == 0) {
         return luakit::variadic_return(L, nullptr, err);
     }
-    proto_type ptype = (proto_type)luaL_optinteger(L, 4, (int)PROTO_RPC);
+    proto_type ptype = (proto_type)luaL_optinteger(L, 5, (int)PROTO_RPC);
     codec_base* codec = ptype == PROTO_RPC ? &m_decode_codec : nullptr;
-    auto socket_node = new lua_socket_node(m_mgr, m_registry, token, m_lvm, ptype, ip, codec, codec == nullptr ? nullptr : &m_lua_codec);
+    auto socket_node = new lua_socket_node(m_mgr, m_registry, token, ptype, ip, codec, codec == nullptr ? nullptr : &m_lua_codec);
     return luakit::variadic_return(L, socket_node, "ok");
 }
 
@@ -180,7 +179,7 @@ void lua_socket_mgr::dispatch_event(net_head& head, slice* body) {
 
 int lua_socket_mgr::broadcast(lua_State* L, codec_base* codec, uint32_t kind) {
     size_t data_len = 0;
-    char* data = (char*)codec->encode(L, 3, &data_len);
+    char* data = (char*)codec->encode(L, 4, &data_len);
     if (data_len <= SOCKET_RPC_MSG_LEN) {
         //发送数据
         m_mgr->broadcast(kind, data, data_len);
@@ -193,8 +192,8 @@ int lua_socket_mgr::broadcast(lua_State* L, codec_base* codec, uint32_t kind) {
 
 int lua_socket_mgr::broadgroup(lua_State* L, codec_base* codec) {
     size_t data_len = 0;
-    auto groups = lua_to_native<std::vector<uint32_t>>(L, 2);
-    char* data = (char*)codec->encode(L, 3, &data_len);
+    auto groups = lua_to_native<std::vector<uint32_t>>(L, 3);
+    char* data = (char*)codec->encode(L, 4, &data_len);
     if (data_len <= SOCKET_RPC_MSG_LEN) {
         //发送数据
         m_mgr->broadgroup(groups, data, data_len);

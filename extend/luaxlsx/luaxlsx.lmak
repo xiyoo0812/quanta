@@ -30,6 +30,14 @@ WINDOWS_DEFINES = {
     "LUA_BUILD_AS_DLL"
 }
 
+--需要定义的选项（体积裁剪：复用 pugixml/miniz 源码；luaxlsx 要用 zip 读写，不能关 STDIO/ARCHIVE_WRITING）
+DEFINES = {
+    "PUGIXML_NO_XPATH",
+    "PUGIXML_NO_EXCEPTIONS",
+    "MINIZ_NO_TIME",
+    "MINIZ_NO_ZLIB_APIS"
+}
+
 --源文件路径
 SRC_DIRS = {
     "src",

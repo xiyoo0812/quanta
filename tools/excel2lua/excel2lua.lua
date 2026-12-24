@@ -108,7 +108,7 @@ local value_func = {
 
 --获取cell value
 local function get_cell_value(book, row, col, field_type)
-    local value = book.get_cell_value(row, col)
+    local value = book:get_cell_value(row, col)
     if not value or value == "" then
         return nil
     end
@@ -360,11 +360,11 @@ local function export_config(input, output)
                 goto continue
             end
             local validates = {}
-            local vbook = workbook.open("validate")
+            local vbook = workbook:open("validate")
             if vbook then
                 validates = export_workbook_to_output(vbook, nil, fname, "validate")
             end
-            local workbooks = workbook.workbooks()
+            local workbooks = workbook:workbooks()
             for _, book in ipairs(workbooks) do
                 local bookname = slower(book.name)
                 if book.last_row < start_line or book.last_col <= 0 or bookname == "validate" then

@@ -97,7 +97,7 @@ end
 
 local function run_frame()
     local sclock_ms = lclock_ms()
-    socket_mgr.wait(sclock_ms, 10)
+    socket_mgr:wait(sclock_ms, 10)
     --系统更新
     local now_ms, clock_ms = ltime()
     update_mgr:update(now_ms, clock_ms, THREAD_MASTER)

@@ -4,7 +4,7 @@
   "name": "login_base",
   "group": "login",
   "root": 1,
-  "nextId": 23,
+  "nextId": 25,
   "exec": {
     "params": [
       {
@@ -73,9 +73,9 @@
       },
       "before": "",
       "exec": false,
-      "after": "for _, server in pairs(vars.servers) do\n    robot.region = server.region\n    break\nend\nlocal count = 0\nfor _, player in pairs(vars.players) do\n    if robot.region == player.region then\n         vars.player_id = player.player_id\n         count = count + 1\n    end\nend\nrobot.player_count = count\nvars.servers = nil\nvars.players= nil\n",
+      "after": "",
       "name": "账号登陆",
-      "next": 20
+      "next": 22
     },
     "3": {
       "type": "COND",
@@ -133,8 +133,8 @@
           "value": "user_id"
         },
         "name": {
-          "type": "string",
-          "value": "test_001"
+          "type": "attr",
+          "value": "open_id"
         }
       },
       "outputs": {
@@ -243,56 +243,129 @@
       "outputs": {},
       "name": "选择区服",
       "next": 3
+    },
+    "22": {
+      "type": "COND",
+      "cond": "vars.user_id == 0",
+      "name": "账号是否存在",
+      "result": {
+        "success": 23,
+        "failed": 24
+      }
+    },
+    "23": {
+      "type": "REQ",
+      "cmd_id": "NID_LOGIN_ACCOUNT_REGISTER_REQ",
+      "inputs": {
+        "openid": {
+          "type": "attr",
+          "value": "open_id"
+        },
+        "session": {
+          "type": "string",
+          "value": "123456"
+        },
+        "platform": {
+          "type": "number",
+          "value": "1"
+        },
+        "device_id": {
+          "type": "attr",
+          "value": "device_id"
+        }
+      },
+      "outputs": {
+        "user_id": {
+          "type": "attr",
+          "value": "user_id"
+        },
+        "global": {
+          "type": "attr",
+          "value": "global"
+        },
+        "servers": {
+          "type": "var",
+          "value": "servers"
+        },
+        "players": {
+          "type": "var",
+          "value": "players"
+        }
+      },
+      "before": "",
+      "exec": false,
+      "after": "",
+      "name": "注册账号",
+      "next": 24
+    },
+    "24": {
+      "type": "SCRIPT",
+      "script": "for _, server in pairs(vars.servers or {}) do\n    robot.region = server.region\n    break\nend\nlocal count = 0\nfor _, player in pairs(vars.players or {}) do\n    if robot.region == player.region then\n        vars.player_id = player.player_id\n        count = count + 1\n    end\nend\nrobot.player_count = count\nvars.servers = nil\nvars.players = nil\n",
+      "outputs": {},
+      "name": "初始化角色数据",
+      "next": 20
     }
   },
   "nodeedits": {
     "1": {
-      "x": 34,
-      "y": 70
+      "x": 46,
+      "y": 67
     },
     "2": {
       "x": 276,
       "y": 33
     },
     "3": {
-      "x": 636,
-      "y": 198
+      "x": 393,
+      "y": 200
     },
     "4": {
-      "x": 46,
-      "y": 212
+      "x": 18,
+      "y": 244
     },
     "5": {
-      "x": 605,
-      "y": 315
+      "x": 361,
+      "y": 341
     },
     "6": {
-      "x": 112,
-      "y": 494
+      "x": 77,
+      "y": 530
     },
     "7": {
-      "x": 947,
-      "y": 475
+      "x": 1023,
+      "y": 510
     },
     "8": {
-      "x": 970,
-      "y": 295
+      "x": 1048,
+      "y": 345
     },
     "11": {
-      "x": 700,
-      "y": 475
+      "x": 723,
+      "y": 513
     },
     "12": {
-      "x": 350,
-      "y": 468
+      "x": 341,
+      "y": 505
     },
     "20": {
-      "x": 641,
-      "y": 66
+      "x": 718,
+      "y": 201
     },
     "21": {
-      "x": 926,
-      "y": 87
+      "x": 717,
+      "y": 346
+    },
+    "22": {
+      "x": 666,
+      "y": 53
+    },
+    "23": {
+      "x": 965,
+      "y": 20
+    },
+    "24": {
+      "x": 1050,
+      "y": 207
     }
   }
 }

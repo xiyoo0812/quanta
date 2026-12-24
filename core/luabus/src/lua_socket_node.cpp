@@ -2,10 +2,9 @@
 #include "lua_socket_node.h"
 
 lua_socket_node::lua_socket_node(stdsptr<socket_mgr> mgr, stdsptr<node_registry> reg, uint32_t token,
-        lua_State* L, proto_type type, const char* ip, codec_base* net_codec, codec_base* lua_codec)
-        : m_ip(ip != nullptr ? ip : ""), m_token(token), m_type(type), m_L(L),
+        proto_type type, const char* ip, codec_base* net_codec, codec_base* lua_codec)
+        : m_ip(ip != nullptr ? ip : ""), m_token(token), m_type(type),
           m_codec(net_codec), m_lua_codec(lua_codec), m_mgr(mgr), m_reg(reg) {
-    m_lvm = std::make_shared<kit_state>(L);
     if (m_reg) {
         m_reg->map(token, this);
     }
@@ -43,9 +42,9 @@ int lua_socket_node::call_text(lua_State* L) {
     const char* data = nullptr;
     size_t data_len = 0;
     if (m_lua_codec) {
-        data = (const char*)m_lua_codec->encode(L, 1, &data_len);
+        data = (const char*)m_lua_codec->encode(L, 2, &data_len);
     } else {
-        data = lua_tolstring(L, 1, &data_len);
+        data = lua_tolstring(L, 2, &data_len);
     }
     if (data_len > 0 && data_len <= SOCKET_PACKET_MAX) {
         m_mgr->send(m_token, data, data_len);
@@ -59,7 +58,7 @@ int lua_socket_node::call_text(lua_State* L) {
 int lua_socket_node::call_pb(lua_State* L) {
     if (m_lua_codec) {
         size_t data_len = 0;
-        char* data = (char*)m_lua_codec->encode(L, 1, &data_len);
+        char* data = (char*)m_lua_codec->encode(L, 2, &data_len);
         if (data_len > 0) {
             m_mgr->send(m_token, data, data_len);
             lua_pushinteger(L, data_len);
@@ -71,7 +70,7 @@ int lua_socket_node::call_pb(lua_State* L) {
 }
 
 lua_socket_node* lua_socket_node::spawn(uint32_t token, const char* ip) {
-    auto node = new lua_socket_node(m_mgr, m_reg, token, m_L, m_type, ip, m_codec, m_lua_codec);
+    auto node = new lua_socket_node(m_mgr, m_reg, token, m_type, ip, m_codec, m_lua_codec);
     node->set_relay(m_relay);
     node->set_router(m_router);
     return node;
@@ -81,7 +80,7 @@ void lua_socket_node::dispatch_connect(bool ok, const char* reason) {
     if (m_closed) {
         return;
     }
-    m_lvm->object_call(this, "on_connect", nullptr, std::tie(), ok ? "ok" : reason);
+    on_connect.call(nullptr, ok ? "ok" : reason);
 }
 
 void lua_socket_node::dispatch_error(const char* err) {
@@ -90,7 +89,7 @@ void lua_socket_node::dispatch_error(const char* err) {
     }
     m_closed = true;
     m_router = nullptr;
-    m_lvm->object_call(this, "on_error", nullptr, std::tie(), m_token, err);
+    on_error.call(nullptr, m_token, err);
 }
 
 void lua_socket_node::dispatch_package(slice* slice) {
@@ -110,7 +109,7 @@ void lua_socket_node::dispatch_package(slice* slice) {
     } catch (const std::range_error&) {
         m_mgr->close(m_token);
     } catch (const std::exception& e) {
-        m_lvm->object_call(this, "on_error", nullptr, std::tie(), m_token, e.what());
+        on_error.call(nullptr, m_token, e.what());
         m_mgr->close(m_token);
     }
 }
@@ -121,22 +120,22 @@ void lua_socket_node::dispatch_accept(uint32_t token, const char* ip) {
         return;
     }
     auto node = spawn(token, ip);
-    m_lvm->object_call(this, "on_accept", nullptr, std::tie(), node);
+    on_accept.call(nullptr, node);
 }
 
 void lua_socket_node::on_recv(slice* slice) {
     switch (m_type) {
-        case PROTO_PB: on_call_pb(slice); break;
-        case PROTO_TEXT: on_call_text(slice); break;
-        default: on_call_rpc(slice); break;
+        case PROTO_PB: handle_call_pb(slice); break;
+        case PROTO_TEXT: handle_call_text(slice); break;
+        default: handle_call_rpc(slice); break;
     }
 }
 
-void lua_socket_node::on_call_text(slice* slice) {
-    m_lvm->object_call(this, "on_call_text", nullptr, m_lua_codec, std::tie(), slice->size());
+void lua_socket_node::handle_call_text(slice* slice) {
+    on_call_text.call(m_lua_codec, nullptr, slice->size());
 }
 
-void lua_socket_node::on_call_pb(slice* slice) {
+void lua_socket_node::handle_call_pb(slice* slice) {
     relay_header* header = (relay_header*)slice->peek(sizeof(relay_header));
     if (header == nullptr) {
         return;
@@ -144,7 +143,7 @@ void lua_socket_node::on_call_pb(slice* slice) {
     if (m_relay) {
         switch (header->type) {
         case RELAY_SELF:
-            m_lvm->object_call(this, "on_call_pb", nullptr, m_lua_codec, std::tie());
+            on_call_pb.call(m_lua_codec, nullptr);
             break;
         case RELAY_BROADCAST:
             m_relay->do_forward_broadcast(header, slice->head(), slice->size());
@@ -160,32 +159,36 @@ void lua_socket_node::on_call_pb(slice* slice) {
             break;
         }
     } else {
-        m_lvm->object_call(this, "on_call_pb", nullptr, m_lua_codec, std::tie());
+        on_call_pb.call(m_lua_codec, nullptr);
     }
 }
 
-void lua_socket_node::on_rpc_reply(router_header* h, slice* slice) {
+void lua_socket_node::handle_rpc_reply(router_header* h, slice* slice) {
     if (m_relay) {
         auto service_id = m_relay->do_forward_relay(h, slice->head(), slice->size());
         if (service_id && m_router) {
             m_router->do_forward_relay(service_id, m_token, h, slice->head(), slice->size());
         }
     } else {
-        m_lvm->object_call(this, "on_relay_rpc", nullptr, m_lua_codec, std::tie(), h->len, h->session_id, h->target_id, h->service_id);
+        uint32_t len = h->len;
+        on_relay_rpc.call(m_lua_codec, nullptr, len, h->session_id, h->target_id, h->service_id);
     }
 }
 
-void lua_socket_node::on_call_rpc(slice* slice) {
+void lua_socket_node::handle_call_rpc(slice* slice) {
     router_header* header = (router_header*)slice->erase(sizeof(router_header));
     if (header == nullptr) {
         return;
     }
     switch (header->type) {
-    case FORWARD_SELF:
-        m_lvm->object_call(this, "on_call_rpc", nullptr, m_lua_codec, std::tie(), header->len, header->session_id, header->flag);
+    case FORWARD_SELF: {
+        uint32_t len = header->len;
+        proto_flag flag = header->flag;
+        on_call_rpc.call(m_lua_codec, nullptr, len, header->session_id, flag);
         break;
+    }
     case FORWARD_RELAY:
-        on_rpc_reply(header, slice);
+        handle_rpc_reply(header, slice);
         break;
     case FORWARD_TARGET:
         if (m_router) m_router->do_forward_target(m_token, header, slice->head(), slice->size());

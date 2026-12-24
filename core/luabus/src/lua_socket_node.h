@@ -33,7 +33,7 @@ class lua_socket_node
 {
 public:
     lua_socket_node(stdsptr<socket_mgr> mgr, stdsptr<node_registry> reg, uint32_t token,
-        lua_State* L, proto_type type, const char* ip,
+        proto_type type, const char* ip,
         codec_base* net_codec = nullptr, codec_base* lua_codec = nullptr);
     ~lua_socket_node();
 
@@ -47,6 +47,27 @@ public:
     }
     void set_nodelay(bool flag) {
         m_mgr->set_nodelay(m_token, flag);
+    }
+    void set_connect_callback(callable cb) {
+         on_connect = std::move(cb);
+    }
+    void set_error_callback(callable cb) {
+        on_error = std::move(cb);
+    }
+    void set_accept_callback(callable cb) {
+        on_accept = std::move(cb);
+    }
+    void set_call_text_callback(callable cb) {
+        on_call_text = std::move(cb);
+    }
+    void set_call_pb_callback(callable cb) {
+        on_call_pb = std::move(cb);
+    }
+    void set_call_rpc_callback(callable cb) {
+        on_call_rpc = std::move(cb);
+    }
+    void set_relay_rpc_callback(callable cb) {
+        on_relay_rpc = std::move(cb);
     }
     void set_codec(codec_base* codec) {
         // 自定义 codec 目前只有单实例，两个线程共用；内置 RPC 走的是两份实例
@@ -73,7 +94,7 @@ public:
     template <rpc_type RT>
     int forward_by_method(lua_State* L, uint32_t session_id, uint32_t target_id, uint8_t service_id, uint8_t flag) {
         size_t data_len = 0;
-        char* data = (char*)m_codec->encode(L, 5, &data_len);
+        char* data = (char*)m_codec->encode(L, 6, &data_len);
         uint32_t length = data_len + sizeof(router_header);
         if (length <= SOCKET_RPC_MSG_LEN) {
             router_header header;
@@ -101,17 +122,22 @@ public:
 private:
     lua_socket_node* spawn(uint32_t token, const char* ip);
     void on_recv(slice* slice);
-    void on_call_pb(slice* slice);
-    void on_call_rpc(slice* slice);
-    void on_call_text(slice* slice);
-    void on_rpc_reply(router_header* header, slice* slice);
+    void handle_call_pb(slice* slice);
+    void handle_call_rpc(slice* slice);
+    void handle_call_text(slice* slice);
+    void handle_rpc_reply(router_header* header, slice* slice);
 
     proto_type m_type;
     bool m_closed = false;
-    lua_State* m_L = nullptr;
+    callable on_error;
+    callable on_accept;
+    callable on_connect;
+    callable on_call_pb;
+    callable on_call_rpc;
+    callable on_call_text;
+    callable on_relay_rpc;
     codec_base* m_codec = nullptr;          // 网络线程侧：只做拆包
     codec_base* m_lua_codec = nullptr;      // Lua线程侧：解码/编码
-    stdsptr<kit_state> m_lvm = nullptr;
     stdsptr<socket_mgr> m_mgr = nullptr;
     stdsptr<node_registry> m_reg = nullptr;
     stdsptr<socket_relay> m_relay = nullptr;

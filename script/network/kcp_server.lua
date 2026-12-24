@@ -45,7 +45,7 @@ end
 
 function KcpServer:on_quit()
     if self.listener then
-        self.listener.close()
+        self.listener:close()
         self.listener = nil
         self.codec = nil
         log_info("[KcpServer][on_quit]")
@@ -72,12 +72,12 @@ function KcpServer:listen(ip, port, induce)
     end
     log_info("[KcpServer][listen] start listen at: {}:{}", ip, port)
     -- 安装回调
-    listener.on_accept = function(session)
+    listener:set_accept_callback(function(session)
         self:on_socket_accept(session)
-    end
-    listener.on_error = function(stoken, err)
+    end)
+    listener:set_error_callback(function(stoken, err)
         log_err("[KcpServer][listen] error: {}:{}", stoken, err)
-    end
+    end)
     self.ip, self.port = ip, port
     self.listener = listener
 end
@@ -105,9 +105,9 @@ function KcpServer:on_socket_accept(session)
     session.fc_packet = 0
     session.fc_bytes  = 0
     session.last_fc_time = quanta.clock_ms
-    session.set_codec(self.codec)
+    session:set_codec(self.codec)
     -- 设置超时(心跳)
-    session.set_timeout(NETWORK_TIMEOUT)
+    session:set_timeout(NETWORK_TIMEOUT)
     -- 添加会话
     self:add_session(session)
     -- 绑定call回调
@@ -116,7 +116,7 @@ function KcpServer:on_socket_accept(session)
             log_err("[KcpServer][call_client] session lost! cmd_id:{}-({})", cmd_id, body)
             return false
         end
-        local send_len = session.send_kcp(session_id, cmd_id, flag, type, target_id, body)
+        local send_len = session:send_kcp(session_id, cmd_id, flag, type, target_id, body)
         if send_len <= 0 then
             log_err("[KcpServer][call_client] send_kcp failed! code:{}", send_len)
             return false
@@ -124,18 +124,18 @@ function KcpServer:on_socket_accept(session)
         event_mgr:notify_trigger("on_send_kcp_message", cmd_id, body, send_len)
         return true
     end
-    session.on_call = function(recv_len, session_id, target_id, cmd_id, flag, body, err)
+    session:set_call_callback(function(recv_len, session_id, target_id, cmd_id, flag, body, err)
         if body then
             local message = Message(session, session_id, recv_len, body, cmd_id, flag, target_id)
             thread_mgr:fork(self.dispatch_message, new_trace(), self, session, message)
             return
         end
         log_err("[KcpServer][on_call] pb cmd_id({}) decode field: {}!", cmd_id, err and err or "pb not define")
-    end
+    end)
     -- 绑定网络错误回调（断开）
-    session.on_error = function(stoken, err)
+    session:set_error_callback(function(stoken, err)
         thread_mgr:fork(self.on_socket_error, nil, self, stoken, err)
-    end
+    end)
     --通知链接成功
     event_mgr:notify_event("on_socket_accept", session)
 end
@@ -165,7 +165,7 @@ end
 -- 关闭会话
 function KcpServer:close_session(session)
     if self:remove_session(session.token) then
-        session.close()
+        session:close()
     end
 end
 

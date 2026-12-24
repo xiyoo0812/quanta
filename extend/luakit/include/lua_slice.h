@@ -110,7 +110,7 @@ namespace luakit {
         }
 
         inline int check(lua_State* L) {
-            size_t peek_len = lua_tointeger(L, 1);
+            size_t peek_len = lua_tointeger(L, 2);
             size_t data_len = m_tail - m_head;
             if (peek_len > 0 && data_len >= peek_len) {
                 lua_pushlstring(L, (cpchar)m_head, peek_len);
@@ -121,7 +121,7 @@ namespace luakit {
 
         inline int recv(lua_State* L) {
             size_t data_len = m_tail - m_head;
-            size_t read_len = lua_tointeger(L, 1);
+            size_t read_len = lua_tointeger(L, 2);
             if (read_len > 0 && data_len >= read_len) {
                 lua_pushlstring(L, (cpchar)m_head, read_len);
                 m_head += read_len;

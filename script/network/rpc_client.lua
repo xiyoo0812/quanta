@@ -121,63 +121,63 @@ function RpcClient:connect()
         return true
     end
     --开始连接
-    local socket, cerr = socket_mgr.connect(self.ip, self.port, CONNECT_TIMEOUT)
+    local socket, cerr = socket_mgr:connect(self.ip, self.port, CONNECT_TIMEOUT)
     if not socket then
         log_err("[RpcClient][connect] failed to connect: {}:{} err={}", self.ip, self.port, cerr)
         return false, cerr
     end
     self.socket = socket
-    socket.on_call_rpc = function(recv_len, session_id, flag, trace_id, span_id, ...)
+    socket:set_call_rpc_callback(function(recv_len, session_id, flag, trace_id, span_id, ...)
         thread_mgr:fork(self.dispatch_message, resume_trace(trace_id, span_id), self, socket, recv_len, session_id, flag, ...)
-    end
-    socket.on_relay_rpc = function(recv_len, session_id, target_id, service_id, trace_id, span_id, ...)
+    end)
+    socket:set_relay_rpc_callback(function(recv_len, session_id, target_id, service_id, trace_id, span_id, ...)
         thread_mgr:fork(self.relay_message, resume_trace(trace_id, span_id), self, socket, self.id, session_id, target_id, service_id, ...)
-    end
+    end)
     socket.call_rpc = function(rpc, session_id, flag, ...)
         local trace_id, span_id = extract_trace()
-        local send_len = socket.forward_self(session_id, 0, 0, flag, trace_id, span_id, quanta.id, rpc, ...)
+        local send_len = socket:forward_self(session_id, 0, 0, flag, trace_id, span_id, quanta.id, rpc, ...)
         return self:on_call_router(rpc, send_len)
     end
     socket.relay = function(rpc, session_id, target_id, service_id, source, ...)
         local trace_id, span_id = extract_trace()
-        local send_len = socket.forward_relay(session_id, target_id, service_id, FLAG_REQ, trace_id, span_id, source, rpc, ...)
+        local send_len = socket:forward_relay(session_id, target_id, service_id, FLAG_REQ, trace_id, span_id, source, rpc, ...)
         return self:on_call_router(rpc, send_len)
     end
     socket.call_target = function(rpc, session_id, target, ...)
         local trace_id, span_id = extract_trace()
-        local send_len = socket.forward_target(session_id, target, 0, FLAG_REQ, trace_id, span_id, quanta.id, rpc, ...)
+        local send_len = socket:forward_target(session_id, target, 0, FLAG_REQ, trace_id, span_id, quanta.id, rpc, ...)
         return self:on_call_router(rpc, send_len)
     end
     socket.callback = function(rpc, session_id, target, flag, ...)
-        local send_len = socket.forward_target(session_id, target, 0, flag, 0, 0, quanta.id, rpc, ...)
+        local send_len = socket:forward_target(session_id, target, 0, flag, 0, 0, quanta.id, rpc, ...)
         return self:on_call_router(rpc, send_len)
     end
     socket.call_hash = function(rpc, session_id, service_id, hash_key, ...)
         local trace_id, span_id = extract_trace()
         local hash_val = hash_code(hash_key, 0xffff)
-        local send_len = socket.forward_hash(session_id, hash_val, service_id, FLAG_REQ, trace_id, span_id, quanta.id, rpc, ...)
+        local send_len = socket:forward_hash(session_id, hash_val, service_id, FLAG_REQ, trace_id, span_id, quanta.id, rpc, ...)
         return self:on_call_router(rpc, send_len)
     end
     socket.call_master = function(rpc, session_id, service_id, ...)
         local trace_id, span_id = extract_trace()
-        local send_len = socket.forward_master(session_id, 0, service_id, FLAG_REQ, trace_id, span_id, quanta.id, rpc, ...)
+        local send_len = socket:forward_master(session_id, 0, service_id, FLAG_REQ, trace_id, span_id, quanta.id, rpc, ...)
         return self:on_call_router(rpc, send_len)
     end
     socket.call_broadcast = function(rpc, session_id, service_id, ...)
         local trace_id, span_id = extract_trace()
-        local send_len = socket.forward_broadcast(session_id, 0, service_id, FLAG_REQ, trace_id, span_id, quanta.id, rpc, ...)
+        local send_len = socket:forward_broadcast(session_id, 0, service_id, FLAG_REQ, trace_id, span_id, quanta.id, rpc, ...)
         return self:on_call_router(rpc, send_len)
     end
-    socket.on_error = function(stoken, err)
+    socket:set_error_callback(function(stoken, err)
         thread_mgr:fork(self.on_socket_error, nil, self, stoken, err)
-    end
-    socket.on_connect = function(res)
+    end)
+    socket:set_connect_callback(function(res)
         if res == "ok" then
             thread_mgr:fork(self.on_socket_connect, nil, self)
         else
             thread_mgr:fork(self.on_socket_error, nil, self, socket.token, res)
         end
-    end
+    end)
 end
 
 -- 主动关闭连接
@@ -185,7 +185,7 @@ function RpcClient:close()
     log_info("[RpcClient][close] socket {}:{}!", self.ip, self.port)
     self.timer:unregister()
     if self.socket then
-        self.socket.close()
+        self.socket:close()
         self.alive = false
         self.socket = nil
     end
