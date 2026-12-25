@@ -83,7 +83,8 @@ SOLUTION_DIR=./
 endif
 
 #临时文件目录
-INT_DIR = $(SOLUTION_DIR)temp/$(PROJECT_NAME)
+INT_ROOT = $(SOLUTION_DIR)temp/$(PROJECT_NAME)
+INT_DIR = $(INT_ROOT)/x-nix
 
 #输出目录（linux/macos/android 等类 unix 平台统一放到 bin/x-nix 与 library/x-nix）
 BIN_DIR = $(SOLUTION_DIR)bin/x-nix
@@ -144,7 +145,7 @@ target : $(TARGET_DYNAMIC)
 
 #clean伪目标
 clean :
-	rm -rf $(INT_DIR)
+	rm -rf $(INT_ROOT)
 
 #预编译
 pre_build:
