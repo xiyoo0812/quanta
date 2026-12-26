@@ -25,7 +25,7 @@ flowchart LR
         A["protobuf.loadfile(pb 文件)"] --> B["read_file_descriptor_set()"]
         A2["protobuf.load(bytes)"] --> B
         B --> C["descriptor: messages / enums / services"]
-        C --> D["field.location(): 绑定 metatable / 引用"]
+        C --> D["field.location(): 绑定字段名引用"]
     end
 
     subgraph 独立编解码
@@ -73,7 +73,7 @@ uint8_t  crc8;        // 校验（字段存在，当前编码未计算）
 编解码细节：
 
 - **varint**：`read_varint` / `write_varint` 实现变长整数；`int32` / `int64` 负数按 64 位无符号 varint 编码；`sint32/64` 用 ZigZag（`encode_sint` / `decode_sint`）。
-- **默认值**：`encode_default` 选项控制是否编码默认值；`decode` 时未出现的字段填默认值，或设置带 `__index` 默认值的 metatable（`use_mteatable` 选项，加载后可随时切换）。
+- **默认值**：`encode_default` 选项控制是否编码默认值；`decode` 时未出现的标量字段填默认值（oneof 成员未激活为 nil）。
 - **map / repeated / oneof**：map 用 `decode_map` / `encode_map` 转成 Lua 表；repeated 解码兼容 packed / unpacked，编码元素与 map 的 key/value 不裁剪默认值；oneof 成员按字段名存于表中，未激活成员为 nil。
 
 ### 1.4 枚举与查询
@@ -131,7 +131,7 @@ struct grpc_header { uint8_t compose; uint32_t length; };
 | `protobuf.messages()` | 无 | `{全名=短名}` | 全部消息 |
 | `protobuf.services()` | 无 | table | 全部 service 定义 |
 | `protobuf.fields(name)` | 消息全名 | `{字段=类型串}` | 反射字段类型 |
-| `protobuf.option(option, enable)` | 选项名；开关 | 无 | `encode_default` / `use_mteatable` |
+| `protobuf.option(option, enable)` | 选项名；开关 | 无 | `encode_default` |
 | `protobuf.clear()` | 无 | 无 | 清空 descriptor 与引用 |
 | `protobuf.bind_cmd(cmd_id, short_name, fullname)` | 协议 ID；短名；全名 | 无 | 建立 cmd 映射 |
 | `protobuf.pbcodec()` | 无 | codec 对象 | 创建自定义包头 codec |
@@ -202,7 +202,7 @@ end
 2. **C 库名 `luapb`、全局表 `protobuf`**：`script/kernel.lua` 已 `require("luapb")`，业务直接用全局 `protobuf`。
 3. **消息用全名**：`encode` / `decode` 第一个参数是 `package.MsgName`（含包名），不是短名。
 4. **线程级 descriptor**：descriptor 与 cmd 映射是 `thread_local`，其他线程使用需各自加载描述符。
-5. **默认不编码默认值**：字段值为 0 / 空时跳过（除非 `option("encode_default", true)`）；decode 会补默认值或 metatable。
+5. **默认不编码默认值**：字段值为 0 / 空时跳过（除非 `option("encode_default", true)`）；decode 会补默认值。
 6. **proto3 packed**：proto3 语法下数值型 repeated 字段自动 packed；`fields(name)` 可查字段类型。
 7. **encode 深度与类型检查**：字段类型不符会抛 `"pb encode field: xxx expected ... got ..."`；嵌套 / map 需按定义的 Lua 结构传值。
 8. **`pb_header` 的 crc8 字段**：结构体保留该字段但 `encode` 未计算校验值，跨系统对接时需注意。

@@ -4,7 +4,6 @@
 #include <vector>
 #include <ranges>
 #include <string_view>
-#include <unordered_set>
 
 #include "lua_kit.h"
 
@@ -214,14 +213,11 @@ namespace luapb{
         pb_field_smap sfields;
         vector<string> oneof_decl;
         bool is_map = false;
-        int32_t meta_ref = -1;
-        void create_metatable(lua_State* L);
     };
 
     class pb_descriptor {
     public:
         string syntax;
-        bool use_mteatable = false;
         bool encode_default = false;
         unordered_map<string, pb_enum*> enums;
         unordered_map<string, pb_message*> messages;
@@ -442,18 +438,6 @@ namespace luapb{
         for (auto& [_, f] : fields) delete f;
     }
 
-    void pb_message::create_metatable(lua_State* L) {
-        lua_createtable(L, 0, 1);
-        lua_createtable(L, 0, (int)fields.size());
-        int index_table = lua_gettop(L);
-        for (auto& [name, field] : sfields) {
-            if (field->complex || field->oneof_index >= 0) continue;
-            field->push_default(L, index_table);
-        }
-        lua_setfield(L, -2, "__index");
-        meta_ref = luaL_ref(L, LUA_REGISTRYINDEX);
-    }
-
     inline pb_field* find_field_by_number(pb_message* msg, uint32_t field_num) {
         if (auto it = msg->fields.find((int32_t)field_num); it != msg->fields.end()) return it->second;
         return nullptr;
@@ -516,13 +500,11 @@ namespace luapb{
 
     void decode_message(lua_State* L, slice* slice, pb_message* msg) {
         if (!msg) throw lua_exception("pb message not defined");
-        lua_createtable(L, 0, descriptor.use_mteatable ? 0 : (int)msg->fields.size());
-        if (!descriptor.use_mteatable) {
-            //先填默认值，后续解码直接覆盖，避免每条消息分配 hash 集合记录已出现字段
-            for (auto& [num, field] : msg->fields) {
-                if (field->complex || field->oneof_index >= 0) continue;
-                field->push_default(L, -1);
-            }
+        lua_createtable(L, 0, (int)msg->fields.size());
+        //先填默认值，后续解码直接覆盖，避免每条消息分配 hash 集合记录已出现字段
+        for (auto& [num, field] : msg->fields) {
+            if (field->complex || field->oneof_index >= 0) continue;
+            field->push_default(L, -1);
         }
         while (slice && !slice->empty()) {
             uint32_t tag = read_varint<uint32_t>(slice);
@@ -557,10 +539,6 @@ namespace luapb{
             field->push_field(L);
             field->decode(L, slice);
             lua_settable(L, -3);
-        }
-        if (descriptor.use_mteatable && msg->meta_ref >= 0) {
-            lua_rawgeti(L, LUA_REGISTRYINDEX, msg->meta_ref);
-            lua_setmetatable(L, -2);
         }
     }
 
@@ -609,7 +587,7 @@ namespace luapb{
     void encode_default_fields(lua_State* L, luabuf* buff, pb_message* msg, int index) {
         vector<uint8_t> oneofs(msg->oneof_decl.size(), 0);
         for (auto& [num, field] : msg->fields) {
-            lua_getfield(L, index, field->name.c_str());    //栈顶: value(含元表默认值)
+            lua_getfield(L, index, field->name.c_str());    //栈顶: value
             if (lua_isnil(L, -1)) {
                 lua_pop(L, 1);
                 if (field->complex || field->type == TYPE_MESSAGE || field->oneof_index >= 0) {
@@ -869,10 +847,6 @@ namespace luapb{
                 field->location(L, message);
             }
         }
-        //元表与option时机解耦，加载时总是创建，decode时按当前开关决定是否挂载
-        for (auto& [_, message] : descriptor.messages) {
-            message->create_metatable(L);
-        }
     }
 
     void clear_pb_cmds();
@@ -881,11 +855,6 @@ namespace luapb{
         clear_pb_cmds();
         for (auto& [_, ref] : descriptor.field_refs) {
             luaL_unref(L, LUA_REGISTRYINDEX, ref);
-        }
-        for (auto& [_, message] : descriptor.messages) {
-            if (message->meta_ref >= 0) {
-                luaL_unref(L, LUA_REGISTRYINDEX, message->meta_ref);
-            }
         }
         descriptor.clean();
         return 0;

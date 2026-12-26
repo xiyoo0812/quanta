@@ -195,32 +195,18 @@ function ProtoTest:run()
         o_empty and tostring(o_empty.str) .. "/" .. tostring(o_empty.num), "nil/nil")
 
     ------------------------------------------------------------------
-    --12. 元表默认值: option 在 load 之后开启、缺失默认值、pairs/rawget
+    --12. encode_default: 编码全部默认值并保持解码/再编码一致
     ------------------------------------------------------------------
-    protobuf.option("use_mteatable", true)
-    local meta_d = protobuf.decode(NUM_MSG, protobuf.encode(NUM_MSG, { i32 = 5 }))
-    self:report("metatable default", meta_d.i32 == 5 and meta_d.u32 == 0 and meta_d.d32 == 0,
-        sformat("%s/%s/%s", meta_d.i32, meta_d.u32, meta_d.d32), "5/0/0")
-    self:report("metatable rawget nil", rawget(meta_d, "u32") == nil, rawget(meta_d, "u32"), nil)
-    local meta_seen = 0
-    for _ in pairs(meta_d) do meta_seen = meta_seen + 1 end
-    self:report("metatable pairs only present", meta_seen == 1, meta_seen, 1)
-    local meta_tm = protobuf.decode(TEST_MSG, protobuf.encode(TEST_MSG, { id = 7 }))
-    self:report("metatable complex nil", meta_tm.child == nil and meta_tm.custom2 == nil,
-        sformat("%s/%s", meta_tm.child, meta_tm.custom2), "nil/nil")
-    self:report("metatable oneof nil", meta_tm.str == nil and meta_tm.num == nil,
-        sformat("%s/%s", meta_tm.str, meta_tm.num), "nil/nil")
-
-    -- encode_default 在元表/非元表解码表上应产出一致字节
     protobuf.option("encode_default", true)
-    local enc_meta = protobuf.encode(NUM_MSG, meta_d)
-    protobuf.option("use_mteatable", false)
-    local plain_d = protobuf.decode(NUM_MSG, protobuf.encode(NUM_MSG, { i32 = 5 }))
-    local enc_plain = protobuf.encode(NUM_MSG, plain_d)
-    self:report("encode_default consistent", enc_meta == enc_plain, #enc_meta, #enc_plain)
+    local enc_all = protobuf.encode(NUM_MSG, { i32 = 5 })
+    local plain_d = protobuf.decode(NUM_MSG, enc_all)
+    self:report("encode_default fields", plain_d.i32 == 5 and plain_d.u32 == 0 and rawget(plain_d, "u32") == 0,
+        sformat("%s/%s/%s", plain_d.i32, plain_d.u32, rawget(plain_d, "u32")), "5/0/0")
+    local enc_again = protobuf.encode(NUM_MSG, plain_d)
+    self:report("encode_default consistent", enc_all == enc_again, #enc_all, #enc_again)
     protobuf.option("encode_default", false)
-    self:report("metatable off restored", plain_d.u32 == 0 and rawget(plain_d, "u32") == 0,
-        rawget(plain_d, "u32"), 0)
+    local enc_none = protobuf.encode(NUM_MSG, { i32 = 5 })
+    self:report("encode_default off restored", #enc_none == 2, #enc_none, 2)
 
     ------------------------------------------------------------------
     --13. 异常输入: 未定义消息应返回错误而不是崩溃

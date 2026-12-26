@@ -297,8 +297,6 @@ namespace luapb {
     void pb_option(string_view otype, bool enable) {
         if (otype == "encode_default") {
             descriptor.encode_default = enable;
-        } else if (otype == "use_mteatable") {
-            descriptor.use_mteatable = enable;
         }
     }
 
