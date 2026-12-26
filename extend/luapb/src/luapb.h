@@ -64,7 +64,7 @@ namespace luapb{
         return static_cast<int64_t>(static_cast<S>(decoded));
     }
 
-    template<std::integral T>
+    template<std::signed_integral T>
     inline uint64_t encode_sint(T val) {
         using U = std::make_unsigned_t<T>;
         U u = static_cast<U>(val);
@@ -142,7 +142,6 @@ namespace luapb{
         throw length_error("read_len_prefixed buffer length not engugh");
     }
 
-    //调用方需先用 hold_place(LEN_OFFSET) 预留5字节，内容写在预留区之后
     inline void write_len_prefixed(luabuf* buf, slice* lslice) {
         uint32_t length = lslice ? (uint32_t)lslice->size() : 0;
         size_t base = buf->size();
@@ -158,7 +157,6 @@ namespace luapb{
         buf->pop_space(vlen);
         if (length > 0) {
             if (vlen < LEN_OFFSET) {
-                //内容当前位于 base+LEN_OFFSET，左移到 length 前缀之后
                 if (buf->copy(base + vlen, buf->head() + base + LEN_OFFSET, length) != length) {
                     throw lua_exception("write_len_prefixed buffer overflow");
                 }
