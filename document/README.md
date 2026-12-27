@@ -40,3 +40,11 @@
 | 01 | [Lua 工具库](core/luakit.md) | kit_state、codec_base、luabuf / slice、Lua 全局表与标准库扩展、文件引用参考 |
 | 02 | [网络总线](core/luabus.md) | socket_mgr / socket_node、事件循环、proto / flag / relay 常量、文件引用参考 |
 | 03 | [程序入口](core/quanta.md) | 启动链、全局 quanta 表、主循环、signal / daemon、嵌入模式、文件引用参考 |
+
+## 功能模块
+
+脚本层提供的跨服务通用能力与对应运维约定。
+
+| 序号 | 文档 | 内容 |
+| --- | --- | --- |
+| 01 | [可观测性](feature/observability.md) | 日志 / 指标 / 链路三支柱，模式与配置，服务发现，Alloy 运维与后端（Loki / Prometheus / Tempo / OpenObserve），查询与方案评估 |

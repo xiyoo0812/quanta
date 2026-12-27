@@ -234,6 +234,12 @@ my-game/
 | [网络总线](document/core/luabus.md) | socket_mgr / socket_node、事件循环、proto / flag / relay 常量、文件引用参考 |
 | [程序入口](document/core/quanta.md) | 启动链、全局 quanta 表、主循环、signal / daemon、嵌入模式、文件引用参考 |
 
+### 功能模块
+
+| 文档 | 内容 |
+| --- | --- |
+| [可观测性](document/feature/observability.md) | 日志 / 指标 / 链路三支柱、模式与配置、服务发现、Alloy 运维与后端（Loki / Prometheus / Tempo / OpenObserve）、查询与方案评估 |
+
 ## 引擎架构
 
 Quanta 采用分层设计：底层 C++ 负责性能敏感与系统调用，上层 Lua 负责业务组织；主循环由 C++ 驱动，Lua 侧以“帧”为单位更新各内核组件。

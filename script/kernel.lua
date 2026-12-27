@@ -36,8 +36,8 @@ local function init_network()
     quanta.socket_mgr = socket_mgr
     --加载协议
     import("kernel/protobuf_mgr.lua")
-    --加载监控
-    if environ.status("QUANTA_METRIC") then
+    --加载监控（QUANTA_METRIC_MODE：0=关闭 1=push 2=pull）
+    if environ.number("QUANTA_METRIC_MODE", 0) > 0 then
         import("feature/metric.lua")
     end
 end

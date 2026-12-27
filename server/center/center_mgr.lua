@@ -2,6 +2,8 @@
 
 import("basic/cmdline.lua")
 
+local json              = require("ljson")
+local MetricSD          = import("center/metric_sd.lua")
 local HttpServer        = import("network/http_server.lua")
 
 local log_err           = logger.err
@@ -72,11 +74,19 @@ end
 function CenterMgr:enable_ops()
     self:register_post("/ops/command", "on_server_command", self)
     self:register_post("/ops/shutdown", "on_server_shutdown", self)
+    self:register_get("/metrics/targets", "on_metrics_targets", self)
 end
 
 function CenterMgr:disable_ops()
     self:unregister_url("/ops/command")
     self:unregister_url("/ops/shutdown")
+    self:unregister_url("/metrics/targets")
+end
+
+--GET /metrics/targets：Prometheus HTTP SD 数据（仅供内网），Alloy discovery.http 自动发现各实例 /metrics
+function CenterMgr:on_metrics_targets(url, body, params, headers)
+    local list = MetricSD.build(registry_mgr.service_list)
+    return json.encode(list, false, true), { ["Content-Type"] = "application/json" }
 end
 
 --向指定节点转发rpc, 或向某服务广播

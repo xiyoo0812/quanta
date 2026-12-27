@@ -20,6 +20,8 @@ local SERVICES      = quanta.init("SERVICES")
 local SERVICE_NAMES = quanta.init("SERVICE_NAMES")
 
 service = {}
+--构建节点注册信息
+--metrics: 指标端点("host:port")，未暴露指标则为 nil；pull 模式由 metric.lua 写入，随 rpc_register 一起上报
 function service.make_node()
     quanta.node_info = {
         id = quanta.id,
