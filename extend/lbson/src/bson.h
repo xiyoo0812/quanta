@@ -318,7 +318,7 @@ namespace lbson {
             m_buff->write<uint32_t>(0);
             for (int i = 1; i + 1 <= len; i += 2) {
                 lua_rawgeti(L, -1, i);
-                if (!lua_isstring(L, -1)) {
+                if (lua_type(L, -1) != LUA_TSTRING) {
                     luaL_error(L, "Argument %d need a string", i);
                 }
                 cpchar key = lua_tolstring(L, -1, &sz);
