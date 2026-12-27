@@ -13,6 +13,13 @@ enum BtNodeId
     BT_LOGIN_WAIT   = 1004;     //登陆
 }
 
+enum NegativeEnum
+{
+    NEG_ZERO        = 0;
+    NEG_ONE         = -1;
+    NEG_MIN         = -2147483648;
+}
+
 message child_message
 {
     uint32 id                       = 1;        // id
@@ -48,4 +55,8 @@ message test_message
         string str                  = 8;
         int32 num                   = 9;
     }
+    repeated string tags            = 10;
+    map<int32, string> idmap        = 11;
+    repeated int32 nopack           = 12 [packed = false];
+    NegativeEnum neg_e              = 13;
 }
