@@ -35,19 +35,19 @@ namespace luapb {
     #pragma pack()
 
     pb_message* pbmsg_from_cmdid(size_t cmd_id) {
-        if (auto it = pb_cmd_ids.find(cmd_id); it != pb_cmd_ids.end()) return it->second;
+        if (auto it = pb_cmd_ids.find((uint32_t)cmd_id); it != pb_cmd_ids.end()) return it->second;
         return nullptr;
     }
 
     pb_message* pbmsg_from_stack(lua_State* L, int index, uint16_t* cmd_id = nullptr) {
-        if (lua_isnumber(L, index)) {
+        if (lua_type(L, index) == LUA_TNUMBER) {
             auto cmdid = lua_tointeger(L, index);
-            auto it = pb_cmd_ids.find(cmdid);
+            auto it = pb_cmd_ids.find((uint32_t)cmdid);
             if (it == pb_cmd_ids.end()) luaL_error(L, "invalid pb cmd: " LUA_INTEGER_FMT, cmdid);
-            if (cmd_id) *cmd_id = cmdid;
+            if (cmd_id) *cmd_id = (uint16_t)cmdid;
             return it->second;
         }
-        if (lua_isstring(L, index)) {
+        if (lua_type(L, index) == LUA_TSTRING) {
             auto cmd_name = lua_tostring(L, index);
             auto it = pb_cmd_names.find(cmd_name);
             if (it == pb_cmd_names.end()) {
@@ -60,7 +60,13 @@ namespace luapb {
                 }
                 luaL_error(L, "invalid pb cmd_name: %s", cmd_name);
             }
-            if (cmd_id) *cmd_id = pb_cmd_indexs[cmd_name];
+            if (cmd_id) {
+                auto iit = pb_cmd_indexs.find(cmd_name);
+                if (iit == pb_cmd_indexs.end()) {
+                    luaL_error(L, "invalid pb cmd_name: %s", cmd_name);
+                }
+                *cmd_id = (uint16_t)iit->second;
+            }
             return it->second;
         }
         return nullptr;
@@ -273,7 +279,7 @@ namespace luapb {
 
         virtual uint8_t* encode(lua_State* L, int index, size_t* len) {
             //header
-            pb_header header;
+            pb_header header{};
             //session_id
             header.session_id = (lua_tointeger(L, index++) & 0xffff);
             //cmdid
@@ -282,7 +288,7 @@ namespace luapb {
             //other
             header.flag = (uint8_t)lua_tointeger(L, index++);
             header.type = (uint8_t)lua_tointeger(L, index++);
-            header.target_id = lua_tointeger(L, index++);
+            header.target_id = (uint32_t)lua_tointeger(L, index++);
             //encode
             m_buf->clean();
             m_buf->hold_place(sizeof(pb_header));
@@ -290,6 +296,9 @@ namespace luapb {
                 encode_message(L, index, m_buf, msg);
             } catch (const exception& e) {
                 luaL_error(L, "%s", e.what());
+            }
+            if (m_buf->size() > 0x7FFFFF) {
+                luaL_error(L, "pb packet too large: %zu", m_buf->size());
             }
             *len = m_buf->size();
             header.len = *len;
@@ -321,11 +330,11 @@ namespace luapb {
             lua_pushinteger(L, header->flag);           lua_setfield(L, slot_idx, PB_F_FLAG);
             lua_getfield(L, slot_idx, PB_F_REQUEST);    // decode 目标：request 子表
             try {
-                decode_message(L, m_slice, msg, true);
-            } catch (const std::exception& e) {
-                return pb_decode_failed(L, base, slot_idx, key, e.what());
+                decode_message(L, m_slice, msg);
+            } catch (const exception& e) {
+                throw lua_exception("decode pb cmdid: {} failed: {}", header->cmd_id, e.what());
             } catch (...) {
-                return pb_decode_failed(L, base, slot_idx, key, "unknown decode error");
+                throw lua_exception("decode pb cmdid: {} failed: unknown error", header->cmd_id);
             }
             lua_pop(L, 1);                              // 弹出 request，slot 留在栈顶作为 msg
             lua_pushnil(L);                             // err = nil
@@ -350,6 +359,7 @@ namespace luapb {
             m_buf->hold_place(sizeof(grpc_header));
             //input_type
             auto input_type = lua_tostring(L, index + 1);
+            if (!input_type) luaL_error(L, "invalid input_type");
             pb_message* msg = find_message(input_type);
             if (!msg) luaL_error(L, "invalid input_type: %s", input_type);
             try {
@@ -358,8 +368,8 @@ namespace luapb {
                 luaL_error(L, "%s", e.what());
             }
             //header
-            grpc_header header;
-            uint32_t size = m_buf->size() - sizeof(grpc_header);
+            grpc_header header{};
+            uint32_t size = (uint32_t)(m_buf->size() - sizeof(grpc_header));
             header.length = byteswap(size);
             header.compose = 0;
             m_buf->copy(0, (uint8_t*)&header, sizeof(grpc_header));
@@ -369,17 +379,21 @@ namespace luapb {
         virtual size_t decode(lua_State* L) {
             //output_type
             auto output_type = lua_tostring(L, -1);
+            if (!output_type) throw lua_exception("output_type missing");
             lua_pop(L, 1);
             //header
             int top = lua_gettop(L);
             grpc_header* header = (grpc_header*)m_slice->erase(sizeof(grpc_header));
+            if (!header) throw lua_exception("grpc_header buffer not enough");
             //msg
             pb_message* msg = find_message(output_type);
             if (!msg) throw lua_exception("output_type : {} not define", output_type);
             try {
                 decode_message(L, m_slice, msg);
+            } catch (const exception& e) {
+                throw lua_exception("output_type: {} decode failed: {}", output_type, e.what());
             } catch (...) {
-                throw lua_exception("output_type: {} decode failed: {}", output_type, lua_tostring(L, -1));
+                throw lua_exception("output_type: {} decode failed: unknown error", output_type);
             }
             return lua_gettop(L) - top;
         }
@@ -399,7 +413,7 @@ namespace luapb {
 
     int load_pb(lua_State* L) {
         size_t len;
-        auto data = lua_tolstring(L, 1, &len);
+        auto data = luaL_checklstring(L, 1, &len);
         auto dslice = slice((uint8_t*)data, len);
         read_file_descriptor_set(L, &dslice);
         lua_pushboolean(L, 1);
@@ -407,27 +421,31 @@ namespace luapb {
     }
 
     int load_file(lua_State* L, const char* filename) {
+        std::error_code ec;
+        size_t len = filesystem::file_size(filename, ec);
+        if (ec) return 0;
         FILE* fp = fopen(filename, "rb");
         if (!fp) return 0;
-        auto len = filesystem::file_size(filename);
-        auto buf = lpbuf.peek_space(len);
-        fread(buf, 1, len, fp);
-        auto fslice = slice(buf, len);
+        vector<uint8_t> data(len);
+        size_t read_len = fread(data.data(), 1, len, fp);
+        fclose(fp);
+        if (read_len != len) return 0;
+        auto fslice = slice(data.data(), len);
         read_file_descriptor_set(L, &fslice);
         lua_pushboolean(L, 1);
-        fclose(fp);
         return 1;
     }
 
     int pb_encode(lua_State* L) {
-        auto cmd_name = lua_tostring(L, 1);
+        auto cmd_name = luaL_checkstring(L, 1);
         auto msg = find_message(cmd_name);
-        if (msg == nullptr) luaL_error(L, "invalid pb cmd type");
+        if (msg == nullptr) return luaL_error(L, "invalid pb cmd type: %s", cmd_name);
+        luaL_checktype(L, 2, LUA_TTABLE);
         lpbuf.clean();
         try {
             encode_message(L, 2, &lpbuf, msg);
         } catch (const exception& e){
-            luaL_error(L, "%s", e.what());
+            return luaL_error(L, "%s", e.what());
         }
         push_string(L, (char*)lpbuf.head(), lpbuf.size(), 3, nullptr, nullptr);
         return 1;
@@ -435,14 +453,15 @@ namespace luapb {
 
     int pb_decode(lua_State* L) {
         size_t len;
-        auto cmd_name = lua_tostring(L, 1);
+        auto cmd_name = luaL_checkstring(L, 1);
         auto msg = find_message(cmd_name);
-        auto val = (uint8_t*)lua_tolstring(L, 2, &len);
-        slice s = slice(val, len);
+        if (msg == nullptr) return luaL_error(L, "invalid pb cmd type: %s", cmd_name);
+        auto val = (const uint8_t*)luaL_checklstring(L, 2, &len);
+        slice s = slice((uint8_t*)val, len);
         try {
             decode_message(L, &s, msg);
         } catch (const exception& e) {
-            luaL_error(L, "%s", e.what());
+            return luaL_error(L, "%s", e.what());
         }
         return 1;
     }
@@ -450,7 +469,7 @@ namespace luapb {
     int pb_enum_id(lua_State* L) {
         auto efullname = lua_tostring(L, 1);
         if (auto penum = find_enum(efullname); penum) {
-            if (lua_isstring(L, 2)) {
+            if (lua_type(L, 2) == LUA_TSTRING) {
                 auto key = lua_tostring(L, 2);
                 auto it = penum->kvpair.find(key);
                 if (it != penum->kvpair.end()) {
@@ -458,7 +477,7 @@ namespace luapb {
                     return 1;
                 }
             }
-            if (lua_isnumber(L, 2)) {
+            if (lua_type(L, 2) == LUA_TNUMBER) {
                 int32_t key = lua_tointeger(L, 2);
                 auto it = penum->vkpair.find(key);
                 if (it != penum->vkpair.end()) {
@@ -488,8 +507,6 @@ namespace luapb {
         bool enable = lua_toboolean(L, 2);
         if (o == "encode_default") {
             descriptor.encode_default = enable;
-        } else if (o == "use_mteatable") {
-            descriptor.use_mteatable = enable;
         }
         return 0;
     }
@@ -542,6 +559,18 @@ namespace luapb {
         seti("expands", expands);
         seti("overflows", overflows);
         return 1;
+    }
+
+    
+    int pb_clear(lua_State* L) {
+        for (auto& [_, ref] : descriptor.field_refs) {
+            luaL_unref(L, LUA_REGISTRYINDEX, ref);
+        }
+        pb_cmd_ids.clear();
+        pb_cmd_names.clear();
+        pb_cmd_indexs.clear();
+        descriptor.clean();
+        return 0;
     }
 
     int open_luapb(lua_State* L) {

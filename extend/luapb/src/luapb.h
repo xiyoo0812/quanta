@@ -3,8 +3,8 @@
 #include <array>
 #include <vector>
 #include <ranges>
+#include <optional>
 #include <string_view>
-#include <unordered_set>
 
 #include "lua_kit.h"
 
@@ -12,8 +12,8 @@ using namespace std;
 using namespace luakit;
 
 namespace luapb{
-    const uint32_t HOLD_OFFSET = 1;
-    const uint32_t VARI_OFFSET = 10;
+    const uint32_t LENP_OFFSET   = 5;   //len_prefixed前缀最大占用5字节(32位varint)
+    const uint32_t VARI_OFFSET  = 10;   //varint最大占用10字节(64位)
     enum class wiretype : uint8_t {
         VARINT          = 0,    //int32, int64, uint32, uint64, sint32, sint64, bool, enum
         I64             = 1,    //fixed64, sfixed64, double
@@ -59,43 +59,48 @@ namespace luapb{
 
     template<std::unsigned_integral T>
     inline int64_t decode_sint(T val) {
-        int64_t mask = static_cast<int64_t>(val & 1) * -1;
-        return (val >> 1) ^ mask;
+        using S = std::make_signed_t<T>;
+        T decoded = (val >> 1) ^ ((val & 1) ? ~T(0) : T(0));
+        return static_cast<int64_t>(static_cast<S>(decoded));
     }
 
-    template<std::integral T>
-    inline size_t encode_sint(T val) {
-        return (val << 1) ^ -(val < 0);
+    template<std::signed_integral T>
+    inline uint64_t encode_sint(T val) {
+        using U = std::make_unsigned_t<T>;
+        U u = static_cast<U>(val);
+        U encoded = (u << 1) ^ ((val < 0) ? ~U(0) : U(0));
+        return static_cast<uint64_t>(encoded);
     }
 
     template<std::integral T>
     inline T read_varint(slice* slice) {
+        using U = std::make_unsigned_t<T>;
         size_t len = 0;
         auto head = slice->data(&len);
         if (len == 0) throw length_error("read_varint buffer length not engugh");
         //小数直接返回
-        T result = 0;
+        U result = 0;
         if ((*head & 0x80) == 0) {
             result = *head;
             slice->erase(1);
-            return result;
+            return static_cast<T>(result);
         }
         //大数的处理
         // ceil(bits/7)
-        constexpr size_t max_bytes = (sizeof(T) * 8 + 6) / 7;
+        constexpr size_t max_bytes = (sizeof(U) * 8 + 6) / 7;
         for (size_t i = 0; i < max_bytes; ++i) {
             if (i >= len) throw length_error("read_varint buffer length not engugh");
             uint8_t byte = *head++;
-            result |= static_cast<T>(byte & 0x7F) << (i * 7);
+            result |= static_cast<U>(byte & 0x7F) << (i * 7);
             if ((byte & 0x80) == 0) {
                 slice->erase(i + 1);
-                return result;
+                return static_cast<T>(result);
             }
         }
         throw length_error("read_varint invalid binrary");
     }
 
-    template<std::integral T>
+    template<std::unsigned_integral T>
     inline size_t write_varint(luabuf* buf, T val) {
         uint8_t* data = buf->peek_space(VARI_OFFSET);
         if (data == nullptr) throw lua_exception("write_varint buffer overflow");
@@ -121,7 +126,14 @@ namespace luapb{
     inline void write_string(luabuf* buf, string_view value) {
         uint32_t length = value.size();
         write_varint(buf, length);
-        buf->push_data((uint8_t*)value.data(), length);
+        if (length > 0 && buf->push_data((uint8_t*)value.data(), length) != length) {
+            throw lua_exception("write_string buffer overflow");
+        }
+    }
+
+    template<arithmetic T>
+    inline void write_arithmetic(luabuf* buf, T val) {
+        if (buf->write(val) == 0) throw lua_exception("encode buffer overflow");
     }
 
     inline slice read_len_prefixed(slice* slice) {
@@ -131,25 +143,19 @@ namespace luapb{
     }
 
     inline void write_len_prefixed(luabuf* buf, slice* lslice) {
-        uint32_t length = lslice ? lslice->size() : 0;
-        if (length < 0x80) {
-            buf->write(static_cast<uint8_t>(length));
-            buf->pop_space(length);
-            return;
+        size_t base = buf->size();
+        uint32_t length = lslice ? (uint32_t)lslice->size() : 0;
+        if (!buf->peek_space(VARI_OFFSET + length)) throw lua_exception("write_len_prefixed buffer overflow");
+        size_t vlen = write_varint(buf, length);
+        if (length > 0) {
+            uint8_t* payload = lslice ? lslice->head() : nullptr;
+            if (vlen < LENP_OFFSET && buf->copy(base + vlen, payload, length) != length) {
+                throw lua_exception("write_len_prefixed buffer overflow");
+            }
+            if (buf->pop_space(length) == 0) {
+                throw lua_exception("write_len_prefixed buffer overflow");
+            }
         }
-        if (length < 0x4000) {
-            buf->copy(buf->size() + 2, lslice->head(), length);
-            size_t len = write_varint(buf, length);
-            buf->pop_space(length);
-            return;
-        }
-        size_t offset = length + VARI_OFFSET + HOLD_OFFSET;
-        auto base = buf->hold_place(offset);
-        size_t len = write_varint(buf, length);
-        buf->copy(base + len, lslice->head(), length);
-        slice* var = buf->free_place(base, offset);
-        buf->copy(base, var->head(), len);
-        buf->pop_space(length + len);
     }
 
     inline void skip_field(slice* slice, uint32_t field_tag) {
@@ -174,7 +180,7 @@ namespace luapb{
         int32_t label;
         field_type type;
         int32_t oneof_index = -1;
-        bool packed = false;
+        std::optional<bool> packed;
     };
 
     struct pb_field;
@@ -184,18 +190,13 @@ namespace luapb{
         ~pb_message();
         string name;
         pb_field_imap fields;
-        pb_field_imap tfields;
         pb_field_smap sfields;
-        vector<string> oneof_decl;
+        int32_t oneof_count = 0;
         bool is_map = false;
-        int32_t meta_ref = -1;
-        void create_metatable(lua_State* L);
     };
 
     class pb_descriptor {
     public:
-        string syntax;
-        bool use_mteatable = false;
         bool encode_default = false;
         unordered_map<string, pb_enum*> enums;
         unordered_map<string, pb_message*> messages;
@@ -204,6 +205,8 @@ namespace luapb{
         void clean() {
             for (auto& [_, e] : enums) delete e;
             for (auto& [_, m] : messages) delete m;
+            encode_default = false;
+            field_refs.clear();
             services.clear();
             messages.clear();
             enums.clear();
@@ -253,12 +256,13 @@ namespace luapb{
 
         virtual void push_field(lua_State* L) = 0;
         virtual void decode(lua_State* L, slice* s) = 0;
+        virtual void push_default_value(lua_State* L) = 0;
         virtual void push_default(lua_State* L, int index) = 0;
         virtual void encode(lua_State* L, int idx, luabuf* buff, bool enc_tag = true, bool enc_default = false) = 0;
-        inline bool is_repeated() { return label == 3; }
-        inline bool is_map() { return message && message->is_map; }
+        inline bool is_repeated() const { return label == 3; }
+        inline bool is_map() const { return message && message->is_map; }
         inline void location(lua_State* L, pb_message* msg) {
-            name_ref = find_ref(L, (oneof_index >= 0) ? msg->oneof_decl[oneof_index] : name);
+            name_ref = find_ref(L, name);
             if (type == TYPE_MESSAGE && !type_name.empty()) {
                 message = find_message(type_name.c_str());
             }
@@ -271,7 +275,7 @@ namespace luapb{
         }
         inline void check_table(lua_State* L, bool repeated) {
             lua_rawgeti(L, LUA_REGISTRYINDEX, name_ref);
-            lua_gettable(L, -2);
+            lua_rawget(L, -2);
             if (lua_isnil(L, -1)) {
                 lua_pop(L, 1);
                 lua_createtable(L, repeated ? 4 : 0, repeated ? 0 : 4);
@@ -298,14 +302,19 @@ namespace luapb{
         virtual void push_field(lua_State* L) {
             lua_rawgeti(L, LUA_REGISTRYINDEX, name_ref);
         }
-        virtual void push_default(lua_State* L, int index) {
-            if constexpr (is_pointer_v<T>) return;
-            lua_rawgeti(L, LUA_REGISTRYINDEX, name_ref);
-            if constexpr (is_same_v<T, bool>) lua_pushboolean(L, false);
+        virtual void push_default_value(lua_State* L) {
+            if constexpr (is_pointer_v<T>) lua_pushnil(L);
+            else if constexpr (is_same_v<T, bool>) lua_pushboolean(L, false);
             else if constexpr (is_integral_v<T>) lua_pushinteger(L, 0);
             else if constexpr (is_floating_point_v<T>) lua_pushnumber(L, 0);
             else if constexpr (is_same_v<T, string_view>) lua_pushstring(L, "");
-            lua_settable(L, -3);
+        }
+        virtual void push_default(lua_State* L, int index) {
+            if constexpr (is_pointer_v<T>) return;
+            index = lua_absindex(L, index);
+            lua_rawgeti(L, LUA_REGISTRYINDEX, name_ref);
+            push_default_value(L);
+            lua_settable(L, index);
         }
         virtual void decode(lua_State* L, slice* s) {
             if constexpr (FT == TYPE_FLOAT) lua_pushnumber(L, s->read<float>());
@@ -313,17 +322,16 @@ namespace luapb{
             else if constexpr (FT == TYPE_FIXED32) lua_pushinteger(L, s->read<uint32_t>());
             else if constexpr (FT == TYPE_FIXED64) lua_pushinteger(L, s->read<uint64_t>());
             else if constexpr (FT == TYPE_BOOL) lua_pushboolean(L, read_varint<uint32_t>(s));
-            // TYPE_INT32在负数的时候，会被扩展位uint64编码，因此使用int64_t去解码
-            else if constexpr (FT == TYPE_INT32) lua_pushinteger(L, read_varint<int64_t>(s));
-            else if constexpr (FT == TYPE_INT64) lua_pushinteger(L, read_varint<int64_t>(s));
+            // int32/int64/enum 负数按 64 位符号扩展编成 10 字节 varint
+            else if constexpr (FT == TYPE_INT32 || FT == TYPE_INT64 || FT == TYPE_ENUM) lua_pushinteger(L, read_varint<int64_t>(s));
             else if constexpr (FT == TYPE_UINT32) lua_pushinteger(L, read_varint<uint32_t>(s));
             else if constexpr (FT == TYPE_UINT64) lua_pushinteger(L, read_varint<uint64_t>(s));
             else if constexpr (FT == TYPE_SINT32) lua_pushinteger(L, decode_sint(read_varint<uint32_t>(s)));
             else if constexpr (FT == TYPE_SINT64) lua_pushinteger(L, decode_sint(read_varint<uint64_t>(s)));
             else if constexpr (FT == TYPE_SFIXED32) lua_pushinteger(L, s->read<int32_t>());
             else if constexpr (FT == TYPE_SFIXED64) lua_pushinteger(L, s->read<int64_t>());
-            else if constexpr (FT == TYPE_ENUM) lua_pushinteger(L, read_varint<uint32_t>(s));
             else if constexpr (FT == TYPE_MESSAGE) {
+                if (!message) throw lua_exception("decode_field undefined message: {}", type_name);
                 auto mslice = read_len_prefixed(s);
                 decode_message(L, &mslice, message);
             }
@@ -361,25 +369,24 @@ namespace luapb{
         inline void write_field(lua_State* L, int idx, luabuf* buff, T& val) {
             if constexpr (FT == TYPE_UINT32) write_varint<uint32_t>(buff, val);
             else if constexpr (FT == TYPE_UINT64) write_varint<uint64_t>(buff, val);
-            //int32, int64的负数会被视为 64 位无符号整数，因此使用uint64_t去生成varint
-            else if constexpr (FT == TYPE_INT32) write_varint<uint64_t>(buff, val);
-            else if constexpr (FT == TYPE_INT64) write_varint<uint64_t>(buff, val);
+            //int32, int64, enum 的负数会被符号扩展成 64 位无符号整数，因此使用uint64_t去生成varint
+            else if constexpr (FT == TYPE_INT32 || FT == TYPE_INT64 || FT == TYPE_ENUM) write_varint<uint64_t>(buff, val);
             else if constexpr (FT == TYPE_STRING) write_string(buff, val);
             else if constexpr (FT == TYPE_BOOL) write_varint<uint32_t>(buff, val);
             else if constexpr (FT == TYPE_BYTES) write_string(buff, val);
             else if constexpr (FT == TYPE_SINT32) write_varint<uint32_t>(buff, encode_sint<int32_t>(val));
             else if constexpr (FT == TYPE_SINT64) write_varint<uint64_t>(buff, encode_sint<int64_t>(val));
-            else if constexpr (FT == TYPE_SFIXED32) buff->write<int32_t>(val);
-            else if constexpr (FT == TYPE_SFIXED64) buff->write<int64_t>(val);
-            else if constexpr (FT == TYPE_ENUM) write_varint<uint32_t>(buff, val);
-            else if constexpr (FT == TYPE_FLOAT) buff->write<float>(val);
-            else if constexpr (FT == TYPE_DOUBLE) buff->write<double>(val);
-            else if constexpr (FT == TYPE_FIXED32) buff->write<uint32_t>(val);
-            else if constexpr (FT == TYPE_FIXED64) buff->write<uint64_t>(val);
+            else if constexpr (FT == TYPE_SFIXED32) write_arithmetic<int32_t>(buff, val);
+            else if constexpr (FT == TYPE_SFIXED64) write_arithmetic<int64_t>(buff, val);
+            else if constexpr (FT == TYPE_FLOAT) write_arithmetic<float>(buff, val);
+            else if constexpr (FT == TYPE_DOUBLE) write_arithmetic<double>(buff, val);
+            else if constexpr (FT == TYPE_FIXED32) write_arithmetic<uint32_t>(buff, val);
+            else if constexpr (FT == TYPE_FIXED64) write_arithmetic<uint64_t>(buff, val);
             else if constexpr (FT == TYPE_MESSAGE) {
-                size_t base = buff->hold_place(HOLD_OFFSET);
+                if (!message) throw lua_exception("encode failed: {} undefined message: {}!", name.c_str(), type_name.c_str());
+                size_t base = buff->hold_place(LENP_OFFSET);
                 encode_message(L, idx, buff, message);
-                write_len_prefixed(buff, buff->free_place(base, HOLD_OFFSET));
+                write_len_prefixed(buff, buff->free_place(base, LENP_OFFSET));
             }
             else throw lua_exception("encode failed: {} use unsuppert field type!", name.c_str());
         }
@@ -400,7 +407,7 @@ namespace luapb{
         case TYPE_MESSAGE:  return new pb_field_impl<slice*, TYPE_MESSAGE>(f, LEN);
         case TYPE_BYTES:    return new pb_field_impl<string_view, TYPE_BYTES>(f, LEN);
         case TYPE_UINT32:   return new pb_field_impl<uint32_t, TYPE_UINT32>(f, VARINT);
-        case TYPE_ENUM:     return new pb_field_impl<uint32_t, TYPE_ENUM>(f, VARINT);
+        case TYPE_ENUM:     return new pb_field_impl<int32_t, TYPE_ENUM>(f, VARINT);
         case TYPE_SFIXED32: return new pb_field_impl<uint32_t, TYPE_SFIXED32>(f, I32);
         case TYPE_SFIXED64: return new pb_field_impl<uint64_t, TYPE_SFIXED64>(f, I64);
         case TYPE_SINT32:   return new pb_field_impl<uint32_t, TYPE_SINT32>(f, VARINT);
@@ -413,25 +420,20 @@ namespace luapb{
         for (auto& [_, f] : fields) delete f;
     }
 
-    void pb_message::create_metatable(lua_State* L) {
-        lua_createtable(L, 0, 1);
-        lua_createtable(L, 0, fields.size());
-        for (auto& [name, field] : sfields) {
-            if (field->complex) continue;
-            field->push_default(L, -3);
-        }
-        lua_setfield(L, -2, "__index");
-        meta_ref = luaL_ref(L, LUA_REGISTRYINDEX);
-    }
-
     inline pb_field* find_field_by_number(pb_message* msg, uint32_t field_num) {
-        if (auto it = msg->fields.find(field_num); it != msg->fields.end()) return it->second;
+        if (auto it = msg->fields.find((int32_t)field_num); it != msg->fields.end()) return it->second;
         return nullptr;
     }
 
-    inline pb_field* find_field(pb_message* msg, uint32_t tag) {
-        if (auto it = msg->tfields.find(tag); it != msg->tfields.end()) return it->second;
-        return nullptr;
+    inline pb_field* find_field_by_tag(pb_message* msg, uint32_t tag, slice* slice = nullptr) {
+        pb_field* field = find_field_by_number(msg, tag >> 3);
+        if (field && slice) {
+            auto wt = (wiretype)(tag & 0x07);
+            bool packed = field->is_repeated() && (field->wtype != LEN) && (wt == LEN);
+            if (wt != field->wtype && !packed) field = nullptr;
+        }
+        if (!field && slice) skip_field(slice, tag);
+        return field;
     }
 
     inline pb_field* find_field(pb_message* msg, const char* name) {
@@ -439,119 +441,133 @@ namespace luapb{
         return nullptr;
     }
 
+    inline void push_default_map_value(lua_State* L, pb_field* field) {
+        if (field->type == TYPE_MESSAGE) lua_createtable(L, 0, 0);
+        else field->push_default_value(L);
+    }
+
     void decode_map(lua_State* L, slice* slice, pb_field* field) {
         field->check_table(L, false);
         auto msg = field->message;
-        auto mslice = read_len_prefixed(slice);
-        while (!mslice.empty()) {
-            uint32_t ktag = read_varint<uint32_t>(&mslice);
-            pb_field* kfield = find_field(msg, ktag);
-            kfield->decode(L, &mslice);
-            uint32_t vtag = read_varint<uint32_t>(&mslice);
-            pb_field* vfield = find_field(msg, vtag);
-            vfield->decode(L, &mslice);
-            lua_rawset(L, -3);
+        if (!msg) {
+            lua_pop(L, 1);
+            throw length_error("decode_map invalid entry message");
         }
+        auto kfield = find_field_by_number(msg, 1);
+        auto vfield = find_field_by_number(msg, 2);
+        if (!kfield || !vfield) {
+            lua_pop(L, 1);
+            throw length_error("decode_map invalid entry type");
+        }
+        auto mslice = read_len_prefixed(slice);
+        if (!mslice.empty()) {
+            uint32_t tag = read_varint<uint32_t>(&mslice);
+            if (find_field_by_tag(msg, tag) == kfield) {
+                kfield->decode(L, &mslice);         //栈: map, key
+                if (!mslice.empty()) {
+                    read_varint<uint32_t>(&mslice);
+                    vfield->decode(L, &mslice);     //栈: map, key, value
+                } else {
+                    push_default_map_value(L, vfield);
+                }
+            } else {
+                vfield->decode(L, &mslice);         //栈: map, value
+                if (!mslice.empty()) {              //后到的 key
+                    read_varint<uint32_t>(&mslice);
+                    kfield->decode(L, &mslice);
+                } else {
+                    kfield->push_default_value(L);
+                }
+                lua_insert(L, -2);                  //调整为 key 在 -2, value 在 -1
+            }
+        } else {
+            kfield->push_default_value(L);
+            push_default_map_value(L, vfield);
+        }
+        lua_rawset(L, -3);
         lua_pop(L, 1);
     }
 
-    void decode_repeated(lua_State* L, slice* slice, pb_field* field) {
+    void decode_repeated(lua_State* L, slice* slice, pb_field* field, uint32_t tag) {
         field->check_table(L, true);
-        if (field->packed) {
-            int len = 1;
+        auto wt = (wiretype)(tag & 0x07);
+        bool packed = field->wtype != LEN && (wt == LEN);
+        int len = lua_rawlen(L, -1);
+        if (packed) {
             auto rslice = read_len_prefixed(slice);
             while (!rslice.empty()) {
                 field->decode(L, &rslice);
-                lua_rawseti(L, -2, len++);
+                lua_rawseti(L, -2, ++len);
             }
         } else {
-            int len = lua_rawlen(L, -1);
             field->decode(L, slice);
-            lua_rawseti(L, -2, len + 1);
+            lua_rawseti(L, -2, ++len);
         }
         lua_pop(L, 1);
     }
 
-    void decode_message(lua_State* L, slice* slice, pb_message* msg, bool reuse) {
-        bool oneofs[16] = { false };
-        unordered_set<uint32_t> tags;
-        if (!reuse) {
-            lua_createtable(L, 0, msg->fields.size());
+    void decode_message(lua_State* L, slice* slice, pb_message* msg) {
+        lua_createtable(L, 0, (int)msg->fields.size());
+        for (auto& [num, field] : msg->fields) {
+            if (field->complex || field->oneof_index >= 0) continue;
+            field->push_default(L, -1);
         }
-        while (slice && !slice->empty()) {
+        while (!slice->empty()) {
             uint32_t tag = read_varint<uint32_t>(slice);
-            pb_field* field = find_field(msg, tag);
-            tags.emplace(tag);
-            if (!field) {
-                skip_field(slice, tag);
-                continue;
+            pb_field* field = find_field_by_tag(msg, tag, slice);
+            if (field) {
+                if (field->is_map()) {
+                    decode_map(L, slice, field);
+                    continue;
+                }
+                if (field->is_repeated()) {
+                    decode_repeated(L, slice, field, tag);
+                    continue;
+                }
+                field->push_field(L);
+                field->decode(L, slice);
+                lua_settable(L, -3);
             }
-            if (field->is_map()) {
-                decode_map(L, slice, field);
-                continue;
-            }
-            if (field->is_repeated()) {
-                decode_repeated(L, slice, field);
-                continue;
-            }
-            if (field->oneof_index >= 0) {
-                oneofs[field->oneof_index] = true;
-            }
-            field->push_field(L);
-            field->decode(L, slice);
-            lua_settable(L, -3);
-        }
-        if (descriptor.use_mteatable) {
-            lua_rawgeti(L, LUA_REGISTRYINDEX, msg->meta_ref);
-            lua_setmetatable(L, -2);
-            return;
-        }
-        for (auto& [tag, field] : msg->tfields | std::views::filter([&](const auto& pair) {
-            if (pair.second->complex) return false;
-            if (tags.contains(pair.first)) return false;
-            if (auto index = pair.second->oneof_index; index >= 0 && oneofs[index]) return false;
-            return true;
-        })) {
-            field->push_default(L, -3);
         }
     }
 
     void encode_map(lua_State* L, luabuf* buff, pb_field* field, int index) {
         field->check_type(L, index, LUA_TTABLE);
         auto message = field->message;
+        if (!message) throw lua_exception("encode_map invalid entry message");
+        auto kfield = find_field_by_number(message, 1);
+        auto vfield = find_field_by_number(message, 2);
+        if (!kfield || !vfield) throw lua_exception("encode_map invalid entry type");
         index = lua_absindex(L, index);
         lua_pushnil(L);
         while (lua_next(L, index)) {
-            write_varint(buff, field->tag);
-            size_t base = buff->hold_place(HOLD_OFFSET);
-            pb_field* kfield = find_field_by_number(message, 1);
-            kfield->encode(L, -2, buff);
-            pb_field* vfield = find_field_by_number(message, 2);
-            vfield->encode(L, -1, buff);
-            slice* slice = buff->free_place(base, HOLD_OFFSET);
-            write_len_prefixed(buff, slice);
+            write_varint<uint32_t>(buff, field->tag);
+            size_t base = buff->hold_place(LENP_OFFSET);
+            kfield->encode(L, -2, buff, true, true);
+            vfield->encode(L, -1, buff, true, true);
+            write_len_prefixed(buff, buff->free_place(base, LENP_OFFSET));
             lua_pop(L, 1);
         }
     }
 
     void encode_repeated(lua_State* L, luabuf* buff, pb_field* field, int index) {
         field->check_type(L, index, LUA_TTABLE);
+        index = lua_absindex(L, index);
         int rawlen = lua_rawlen(L, index);
         if (rawlen == 0 && !descriptor.encode_default) return;
         if (field->packed) {
-            write_varint(buff, field->tag);
-            size_t base = buff->hold_place(HOLD_OFFSET);
+            write_varint<uint32_t>(buff, pb_tag(field->number, LEN));
+            size_t base = buff->hold_place(LENP_OFFSET);
             for (int i = 1; i <= rawlen; ++i) {
                 lua_geti(L, index, i);
-                field->encode(L, -1, buff, false);
+                field->encode(L, -1, buff, false, true);
                 lua_pop(L, 1);
             }
-            slice* slice = buff->free_place(base, HOLD_OFFSET);
-            write_len_prefixed(buff, slice);
+            write_len_prefixed(buff, buff->free_place(base, LENP_OFFSET));
         } else {
             for (int i = 1; i <= rawlen; ++i) {
                 lua_geti(L, index, i);
-                field->encode(L, -1, buff);
+                field->encode(L, -1, buff, true, true);
                 lua_pop(L, 1);
             }
         }
@@ -559,25 +575,25 @@ namespace luapb{
 
     void encode_message(lua_State* L, int index, luabuf* buff, pb_message* msg) {
         int idx = lua_absindex(L, index);
+        vector<uint8_t> oneofs(msg->oneof_count, 0);
         lua_pushnil(L);
-        bool oneofs[16] = { false };
         while (lua_next(L, idx) != 0) {
-            if (lua_isstring(L, -2)) {
+            if (lua_type(L, -2) == LUA_TSTRING) {
                 pb_field* field = find_field(msg, lua_tostring(L, -2));
                 if (field) {
                     if (field->is_map()) {
                         encode_map(L, buff, field, -1);
                     } else if (field->is_repeated()) {
                         encode_repeated(L, buff, field, -1);
-                    } else {
-                        //oneof处理, 编码一个
-                        if (field->oneof_index >= 0) {
-                            if (oneofs[field->oneof_index]) {
-                                lua_pop(L, 1);
-                                continue;
-                            }
-                            oneofs[field->oneof_index] = true;
+                    } else if (field->oneof_index >= 0) {
+                        size_t oi = (size_t)field->oneof_index;
+                        if (oneofs[oi]) {
+                            lua_pop(L, 1);
+                            continue;
                         }
+                        oneofs[oi] = 1;
+                        field->encode(L, -1, buff, true, true);
+                    } else {
                         field->encode(L, -1, buff, true, descriptor.encode_default);
                     }
                 }
@@ -593,7 +609,7 @@ namespace luapb{
             uint32_t tag = read_varint<uint32_t>(&pslice);
             switch (tag) {
                 case pb_tag(1, LEN): ename = read_string(&pslice); break;
-                case pb_tag(2, VARINT): value = read_varint<int32_t>(&pslice); break;
+                case pb_tag(2, VARINT): value = (int32_t)read_varint<int64_t>(&pslice); break;
                 default: skip_field(&pslice, tag); break;
             }
         }
@@ -607,9 +623,12 @@ namespace luapb{
         while (!eslice.empty()) {
             switch (auto tag = read_varint<uint32_t>(&eslice); tag) {
             case pb_tag(1, LEN): package.append(".").append(read_string(&eslice)); break;
-                case pb_tag(2, LEN): read_enum_value(&eslice, penum); break;
-                default: skip_field(&eslice, tag); break;
+            case pb_tag(2, LEN): read_enum_value(&eslice, penum); break;
+            default: skip_field(&eslice, tag); break;
             }
+        }
+        if (auto nh = descriptor.enums.extract(package); !nh.empty()) {
+            delete nh.mapped();
         }
         descriptor.enums.emplace(package, penum);
     }
@@ -618,10 +637,7 @@ namespace luapb{
         auto oslice = read_len_prefixed(slice);
         while (!oslice.empty()) {
             switch (auto tag = read_varint<uint32_t>(&oslice); tag) {
-                case pb_tag(2, VARINT): {
-                    f->packed = read_varint<uint32_t>(&oslice);
-                    break;
-                }
+                case pb_tag(2, VARINT): f->packed = read_varint<uint32_t>(&oslice) != 0; break;
                 default: skip_field(&oslice, tag); break;
             }
         }
@@ -641,13 +657,13 @@ namespace luapb{
         auto oslice = read_len_prefixed(slice);
         while (!oslice.empty()) {
             switch (auto tag = read_varint<uint32_t>(&oslice); tag) {
-                case pb_tag(1, LEN): msg->oneof_decl.emplace_back(read_string(&oslice)); break;
+                case pb_tag(1, LEN): ++msg->oneof_count; skip_field(&oslice, tag); break;
                 default: skip_field(&oslice, tag); break;
             }
         }
     }
 
-    void read_field(slice* slice, pb_message* msg) {
+    void read_field(slice* slice, pb_message* msg, const string& syntax) {
         field f;
         auto fslice = read_len_prefixed(slice);
         while (!fslice.empty()) {
@@ -664,20 +680,19 @@ namespace luapb{
         }
         auto field = new_pbfield(f);
         //Only repeated fields of primitive numeric types (types which use the varint, 32-bit, or 64-bit wire types) can be declared as packed.
-        field->packed = (field->wtype != LEN) && (f.packed || (f.label == 3 && descriptor.syntax == "proto3"));
+        field->packed = (f.label == 3) && (field->wtype != LEN) && f.packed.value_or(syntax == "proto3");
         msg->sfields.emplace(field->name.c_str(), field);
-        msg->tfields.emplace(field->tag, field);
         msg->fields.emplace(field->number, field);
     }
 
-    void read_message(slice* slice, string package) {
+    void read_message(slice* slice, string package, const string& syntax) {
         pb_message* message = new pb_message();
         auto mslice = read_len_prefixed(slice);
         while (!mslice.empty()) {
             switch (auto tag = read_varint<uint32_t>(&mslice); tag) {
                 case pb_tag(1, LEN): message->name = read_string(&mslice), package += "." + message->name; break;
-                case pb_tag(2, LEN): read_field(&mslice, message); break;
-                case pb_tag(3, LEN): read_message(&mslice, package); break;
+                case pb_tag(2, LEN): read_field(&mslice, message, syntax); break;
+                case pb_tag(3, LEN): read_message(&mslice, package, syntax); break;
                 case pb_tag(4, LEN): read_enum(&mslice, package); break;
                 case pb_tag(7, LEN): read_message_option(&mslice, message); break;
                 case pb_tag(8, LEN): read_oneof(&mslice, message); break;
@@ -741,19 +756,25 @@ namespace luapb{
     void read_comments(slice* slice, string package) {
     }
 
-    void read_file_descriptor(slice* slice) {
+    void read_file_descriptor(slice* lslice) {
         string package;
-        auto fslice = read_len_prefixed(slice);
+        string syntax = "proto2";
+        vector<slice> messages;
+        auto fslice = read_len_prefixed(lslice);
         while (!fslice.empty()) {
             switch (auto tag = read_varint<uint32_t>(&fslice); tag) {
                 case pb_tag(2, LEN): package = read_string(&fslice); break;
-                case pb_tag(4, LEN): read_message(&fslice, package); break;
+                case pb_tag(4, LEN): messages.emplace_back(fslice); skip_field(&fslice, tag); break;
                 case pb_tag(5, LEN): read_enum(&fslice, package); break;
                 case pb_tag(6, wiretype::LEN): read_service(&fslice, package); break;
                 case pb_tag(9, wiretype::LEN): read_comments(&fslice, package); break;
-                case pb_tag(12, LEN): descriptor.syntax = read_string(&fslice); break;
+                case pb_tag(12, LEN): syntax = read_string(&fslice); break;
                 default: skip_field(&fslice, tag); break;
             }
+        }
+        // 依赖syntax(12)，先暂存message切片最后解析
+        for (auto& mslice : messages) {
+            read_message(&mslice, package, syntax);
         }
     }
 
@@ -769,24 +790,6 @@ namespace luapb{
                 field->location(L, message);
             }
         }
-        if (descriptor.use_mteatable) {
-            for (auto& [_, message] : descriptor.messages) {
-                message->create_metatable(L);
-            }
-        }
-    }
-
-    int pb_clear(lua_State* L) {
-        // 热更会重建 descriptor/meta_ref，缓存表必须一并丢弃
-        pb_cache_reset(L);
-        for (auto& [_, ref] : descriptor.field_refs) {
-            luaL_unref(L, LUA_REGISTRYINDEX, ref);
-        }
-        for (auto& [_, message] : descriptor.messages) {
-            luaL_unref(L, LUA_REGISTRYINDEX, message->meta_ref);
-        }
-        descriptor.clean();
-        return 0;
     }
 
     int pb_enums(lua_State* L) {
