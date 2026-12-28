@@ -2,9 +2,9 @@
 
 local log_err       = logger.err
 local tinsert       = table.insert
-local new_guid      = codec.guid_new
-local guid_time     = codec.guid_time
-local guid_totrace  = codec.guid_totrace
+local new_guid      = luakit.guid_new
+local guid_time     = luakit.guid_time
+local guid_totrace  = luakit.guid_totrace
 local pb_encode     = protobuf.encode
 
 local SERV_ID       = quanta.service

@@ -11,8 +11,8 @@ local log_debug     = logger.debug
 local tunpack       = table.unpack
 local signalquit    = signal.quit
 local jsoncodec     = json.jsoncodec
-local httpdcodec    = codec.httpdcodec
-local content_codec = codec.set_content_codec
+local httpdcodec    = luabus.httpdcodec
+local content_codec = luabus.set_content_codec
 local derive_port   = luabus.derive_port
 
 local event_mgr     = quanta.get("event_mgr")

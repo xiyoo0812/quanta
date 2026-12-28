@@ -11,6 +11,10 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\codec.h" />
+    <ClInclude Include="src\hpack.h" />
+    <ClInclude Include="src\http.h" />
+    <ClInclude Include="src\http2.h" />
     <ClInclude Include="src\lua_socket_mgr.h" />
     <ClInclude Include="src\lua_socket_node.h" />
     <ClInclude Include="src\socket_dns.h" />
@@ -25,6 +29,8 @@
     <ClInclude Include="src\socket_tcp.h" />
     <ClInclude Include="src\socket_udp.h" />
     <ClInclude Include="src\stdafx.h" />
+    <ClInclude Include="src\url.h" />
+    <ClInclude Include="src\websocket.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\lua_socket_mgr.cpp" />

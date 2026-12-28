@@ -2,7 +2,7 @@
 #include <format>
 #include "hpack.h"
 
-namespace lcodec {
+namespace luabus {
     enum class h2_frame_type : uint32_t {
         H2_DATA = 0,
         H2_HEADES,

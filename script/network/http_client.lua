@@ -11,7 +11,7 @@ local trandomarr    = qtable.random_array
 local qsurl         = qstring.url
 local sformat       = string.format
 local jsoncodec     = json.jsoncodec
-local luencode      = codec.url_encode
+local luencode      = luabus.url_encode
 
 local HTTP_2        = "h2"
 local HTTP_1_1      = "http/1.1"

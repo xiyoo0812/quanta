@@ -4,7 +4,6 @@
     <BuildType Name="Release" />
     <Platform Name="x64" />
   </Configurations>
-  <Folder Name="/all/" />
   <Folder Name="/all/core/">
      <Project Path="core\luabus\luabus.vcxproj" Id="EC8C4743-6D5F-E10D-3D10-98330150B2C9">
         <BuildDependency Project="extend\lua\lualib.vcxproj" />
@@ -14,12 +13,6 @@
      </Project>
   </Folder>
   <Folder Name="/all/extend/">
-     <Project Path="extend\lbson\lbson.vcxproj" Id="15BEA432-628B-E5CF-E5DE-A95D2DB86C4F">
-        <BuildDependency Project="extend\lua\lualib.vcxproj" />
-     </Project>
-     <Project Path="extend\lcodec\lcodec.vcxproj" Id="E24CB1AD-193A-E647-45BE-564E7264711B">
-        <BuildDependency Project="extend\lua\lualib.vcxproj" />
-     </Project>
      <Project Path="extend\ljson\ljson.vcxproj" Id="D2FD53CE-5F95-C3EC-13A1-11D91B9A412C">
         <BuildDependency Project="extend\lua\lualib.vcxproj" />
      </Project>
@@ -30,6 +23,9 @@
         <BuildDependency Project="extend\lua\lualib.vcxproj" />
      </Project>
      <Project Path="extend\ltimer\ltimer.vcxproj" Id="2DE9C09F-02F5-DF2B-524C-FFBEBC8DE5EE">
+        <BuildDependency Project="extend\lua\lualib.vcxproj" />
+     </Project>
+     <Project Path="extend\luadb\luadb.vcxproj" Id="D73EFE7D-D87D-987D-887D-389E1D81E8FB">
         <BuildDependency Project="extend\lua\lualib.vcxproj" />
      </Project>
      <Project Path="extend\lualog\lualog.vcxproj" Id="E44F97F7-1DE3-A547-6B58-30AEE63F22F5">

@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClInclude Include="src\codec.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\hpack.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\http.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\http2.h">
+      <Filter>src</Filter>
+    </ClInclude>
     <ClInclude Include="src\lua_socket_mgr.h">
       <Filter>src</Filter>
     </ClInclude>
@@ -41,6 +53,12 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="src\stdafx.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\url.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\websocket.h">
       <Filter>src</Filter>
     </ClInclude>
   </ItemGroup>
