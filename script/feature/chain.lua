@@ -3,9 +3,9 @@
 --root 结束（同进程链路）或 fork 协程结束（跨进程链路）时清理协程绑定并回收 chain
 
 local tremove       = table.remove
-local new_guid      = codec.guid_new
-local guid_time     = codec.guid_time
-local guid_totrace  = codec.guid_totrace
+local new_guid      = luakit.guid_new
+local guid_time     = luakit.guid_time
+local guid_totrace  = luakit.guid_totrace
 
 local SERV_ID       = quanta.service
 local SERV_IDX      = quanta.index

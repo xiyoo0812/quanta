@@ -2,7 +2,7 @@
 
 local log_err           = logger.err
 local make_sid          = service.make_sid
-local guid_index        = codec.guid_index
+local guid_index        = luakit.guid_index
 
 local center_mgr        = quanta.get("center_mgr")
 local registry_mgr      = quanta.get("registry_mgr")

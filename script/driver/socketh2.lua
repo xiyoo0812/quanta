@@ -6,14 +6,14 @@ local log_debug     = logger.debug
 local tunpack       = table.unpack
 local tcopy         = table.copy
 local lnext_id      = luakit.next_id
-local http2ccodec   = codec.http2ccodec
-local grpcccodec    = codec.grpcccodec
+local http2ccodec   = luabus.http2ccodec
+local grpcccodec    = luabus.grpcccodec
 
 local thread_mgr    = quanta.get("thread_mgr")
 
 local HTTP_TIMEOUT  = quanta.enum("NetwkTime", "HTTP_CALL_TIMEOUT")
 
-local H2_FRAME      = codec.h2_frame_type
+local H2_FRAME      = luabus.h2_frame_type
 
 local ERROR = {
 	[0x00] = "Graceful shutdown",

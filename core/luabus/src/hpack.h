@@ -4,7 +4,7 @@
 
 using namespace std;
 
-namespace lcodec {
+namespace luabus {
 
     enum class h2_index_type : uint8_t {
         H2_INDEX = 0,   //索引头部字段

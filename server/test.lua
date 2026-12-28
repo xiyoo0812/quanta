@@ -24,6 +24,7 @@ quanta.startup(function()
         clickhouse  = { enable = false, path = "test/database/clickhouse_test.lua", addr = "mysql://root:123456@127.0.0.1:9004" },
         sqlite      = { enable = true, path = "test/database/sqlite_test.lua" },
         lmdb        = { enable = true, path = "test/database/lmdb_test.lua" },
+        luadb       = { enable = true, path = "test/database/luadb_test.lua" },
         --basic
         log         = { enable = true, path = "test/basic/log_test.lua" },
         stdfs       = { enable = true, path = "test/basic/stdfs_test.lua" },
@@ -31,7 +32,6 @@ quanta.startup(function()
         luakit      = { enable = true, path = "test/basic/luakit_test.lua" },
         cmdline     = { enable = true, path = "test/basic/cmdline_test.lua" },
         --codec
-        codec       = { enable = true, path = "test/codec/codec_test.lua" },
         zip         = { enable = true, path = "test/codec/zip_test.lua" },
         tls         = { enable = true, path = "test/codec/tls_test.lua" },
         --network

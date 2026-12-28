@@ -1,7 +1,6 @@
 -- mongo_test.lua
-require("lbson")
-
-local bdate         = bson.date
+local luadb         = require("luadb")
+local bdate         = luadb.date
 
 local mongo_mgr     = quanta.load("mongo_mgr")
 local thread_mgr    = quanta.get("thread_mgr")

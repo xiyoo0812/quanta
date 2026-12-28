@@ -36,7 +36,7 @@ function TlsTest:run()
     self:report("sha1 length", #tls.sha1(value) == 20, #tls.sha1(value), 20)
     self:report("sha256 length", #tls.sha256(value) == 32, #tls.sha256(value), 32)
     self:report("sha512 length", #tls.sha512(value) == 64, #tls.sha512(value), 64)
-    --tls.md5 二进制返回值和 codec.hex_encode 都用复用静态 buffer, 连续调用会互相覆盖;
+    --tls.md5 二进制返回值和 luakit.hex_encode 都用复用静态 buffer, 连续调用会互相覆盖;
     --用 md5(value, true) 直接取独立 hex 字符串, 避免 buffer 被后续调用改写
     local md5hexstr = tls.md5("123456", true)
     self:report("md5 hex", md5hexstr == "e10adc3949ba59abbe56e057f20f883e",
