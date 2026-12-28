@@ -1,6 +1,5 @@
 --kernel.lua
 require("luapb")
-require("lcodec")
 require("ltimer")
 require("luabus")
 

@@ -1,12 +1,14 @@
 --mongo_mq.lua
+local luadb         = require("luadb")
+
 import("agent/mongo_proxy.lua")
 
-local bdate         = bson.date
+local bdate         = luadb.date
 local log_err       = logger.err
 local log_info      = logger.info
 local log_debug     = logger.debug
 local qsuccess      = quanta.success
-local new_guid      = codec.guid_new
+local new_guid      = luakit.guid_new
 
 local mongo_proxy   = quanta.get("mongo_proxy")
 

@@ -10,6 +10,14 @@
 #include "lua_callable.h"
 #include "lua_logger.h"
 #include "lua_extend.h"
+#include "lua_guid.h"
+#include "lua_hash.h"
+
+namespace luakit {
+    inline luabuf* get_buff();
+}
+
+#include "lua_util.h"
 
 namespace luakit {
 
@@ -82,6 +90,26 @@ namespace luakit {
                 luakit.set_function("next_id16", [&]() { return next_id<uint16_t>(); });
                 luakit.set_function("decode", [&](lua_State* L) { return decode(L); });
                 luakit.set_function("encode", [&](lua_State* L) { return encode(L, get_buff()); });
+                luakit.set_function("guid_new", guid_new);
+                luakit.set_function("guid_hex", guid_hex);
+                luakit.set_function("guid_tohex", guid_tohex);
+                luakit.set_function("guid_tobin", guid_tobin);
+                luakit.set_function("guid_string", guid_string);
+                luakit.set_function("guid_totrace", guid_totrace);
+                luakit.set_function("guid_tostring", guid_tostring);
+                luakit.set_function("string_toguid", string_toguid);
+                luakit.set_function("hex_toguid", string_toguid);
+                luakit.set_function("guid_encode", guid_encode);
+                luakit.set_function("guid_decode", guid_decode);
+                luakit.set_function("guid_source", guid_source);
+                luakit.set_function("guid_group", guid_group);
+                luakit.set_function("guid_index", guid_index);
+                luakit.set_function("guid_time", guid_time);
+                luakit.set_function("hash_code", hash_code);
+                luakit.set_function("hashkey", lhashkey);
+                luakit.set_function("hex_encode", ltohex);
+                luakit.set_function("hex_decode", lfromhex);
+                luakit.set_function("randomkey", lrandomkey);
                 register_lib("luakit", luakit);
             }
         }

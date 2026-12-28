@@ -1,5 +1,6 @@
 --mysql.lua
 local tls           = require("luatls")
+local luadb         = require("luadb")
 
 local Socket        = import("driver/socket.lua")
 
@@ -12,9 +13,9 @@ local tinsert       = table.insert
 local terase        = table.erase
 local mrandom       = qmath.random
 local lnext_id      = luakit.next_id
-local lxor_byte     = codec.xor_byte
-local qhash         = codec.hash_code
-local mysqlcodec    = codec.mysqlcodec
+local lxor_byte     = tls.xor_byte
+local qhash         = luakit.hash_code
+local mysqlcodec    = luadb.mysqlcodec
 local make_timer    = quanta.make_timer
 local make_functer  = quanta.make_functer
 local makechan      = quanta.make_channel

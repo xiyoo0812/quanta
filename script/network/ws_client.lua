@@ -6,8 +6,8 @@ local log_info          = logger.info
 local saddr             = qstring.addr
 local jsoncodec         = json.jsoncodec
 local lnext_id          = luakit.next_id
-local wsscodec          = codec.wsscodec
-local httpccodec        = codec.httpccodec
+local wsscodec          = luabus.wsscodec
+local httpccodec        = luabus.httpccodec
 local make_timer        = quanta.make_timer
 
 local PROTO_TEXT        = luabus.proto_type.TEXT

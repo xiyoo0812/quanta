@@ -1,7 +1,7 @@
 
 --mongo.lua
-local bson          = require("lbson")
 local tls           = require("luatls")
+local luadb         = require("luadb")
 
 local log_err       = logger.err
 local log_info      = logger.info
@@ -14,8 +14,8 @@ local sformat       = string.format
 local sgmatch       = string.gmatch
 local mrandom       = qmath.random
 local mtointeger    = math.tointeger
-local bint64        = bson.int64
-local qhash         = codec.hash_code
+local bint64        = luadb.int64
+local qhash         = luakit.hash_code
 local make_timer    = quanta.make_timer
 local make_functer  = quanta.make_functer
 local makechan      = quanta.make_channel
@@ -26,8 +26,8 @@ local lb64encode    = tls.b64_encode
 local lb64decode    = tls.b64_decode
 local lhmac_sha1    = tls.hmac_sha1
 local pbkdf2_sha1   = tls.pbkdf2_sha1
-local lxor_byte     = codec.xor_byte
-local lrandomkey    = codec.randomkey
+local lxor_byte     = tls.xor_byte
+local lrandomkey    = luakit.randomkey
 local lnext_id      = luakit.next_id
 
 local thread_mgr    = quanta.get("thread_mgr")
@@ -61,7 +61,7 @@ function MongoDB:__init(conf)
     self.user = conf.user
     self.passwd = conf.passwd
     self.timer = make_timer()
-    self.codec = bson.mongocodec()
+    self.codec = luadb.mongocodec()
     self:set_options(conf.opts)
     self:setup_pool(conf.hosts)
     --attach_hour

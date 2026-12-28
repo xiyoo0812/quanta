@@ -8,7 +8,7 @@ using namespace luakit;
 #define PHEX(v,c) { char tmp = (char) c; if (tmp >= '0' && tmp <= '9') { v = tmp-'0'; } else { v = tmp - 'a' + 10; } }
 
 //https://bsonspec.org/spec.html
-namespace lbson {
+namespace luadb {
     const uint8_t max_bson_depth    = 64;
     const uint32_t max_bson_index   = 1024;
 

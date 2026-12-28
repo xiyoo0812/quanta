@@ -3,7 +3,7 @@
 #include <charconv>
 #include <cstdlib>
 
-namespace lcodec {
+namespace luadb {
     inline size_t   CRLF_LEN    = 2;
     inline cpchar   RDS_CRLF    = "\r\n";
 

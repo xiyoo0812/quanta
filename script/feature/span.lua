@@ -4,8 +4,8 @@ local tostring      = tostring
 local mrandom       = qmath.random
 local lnow_cs       = timer.now_cs
 local sformat       = string.format
-local guid_tobin    = codec.guid_tobin
-local guid_tohex    = codec.guid_tohex
+local guid_tobin    = luakit.guid_tobin
+local guid_tohex    = luakit.guid_tohex
 
 local HOST_IP       = luabus.host()
 local KIND_CLI      = protobuf.enum("zipkin.Kind", "CLIENT")

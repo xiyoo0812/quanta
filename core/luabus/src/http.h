@@ -1,7 +1,10 @@
 #pragma once
 #include <vector>
 
-namespace lcodec {
+using namespace std;
+using namespace luakit;
+
+namespace luabus {
 
     inline size_t   LCRLF       = 2;
     inline size_t   LCRLF2      = 4;
