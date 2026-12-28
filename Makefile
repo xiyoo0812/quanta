@@ -37,10 +37,6 @@ quanta: luabus
 core: luabus quanta
 .PHONY: luabus quanta
 
-lbson: lualib
-	$(MAKE) -C extend/lbson -f lbson.mak SOLUTION_DIR=$(CUR_DIR)
-lcodec: lualib
-	$(MAKE) -C extend/lcodec -f lcodec.mak SOLUTION_DIR=$(CUR_DIR)
 ljson: lualib
 	$(MAKE) -C extend/ljson -f ljson.mak SOLUTION_DIR=$(CUR_DIR)
 lprofile: lualib
@@ -49,6 +45,8 @@ lstdfs: lualib
 	$(MAKE) -C extend/lstdfs -f lstdfs.mak SOLUTION_DIR=$(CUR_DIR)
 ltimer: lualib
 	$(MAKE) -C extend/ltimer -f ltimer.mak SOLUTION_DIR=$(CUR_DIR)
+luadb: lualib
+	$(MAKE) -C extend/luadb -f luadb.mak SOLUTION_DIR=$(CUR_DIR)
 lualog: lualib
 	$(MAKE) -C extend/lualog -f lualog.mak SOLUTION_DIR=$(CUR_DIR)
 luapb: lualib
@@ -62,8 +60,8 @@ luazip: lualib
 lworker: lualib
 	$(MAKE) -C extend/lworker -f lworker.mak SOLUTION_DIR=$(CUR_DIR)
 
-extend: lbson lcodec ljson lprofile lstdfs ltimer lualog luapb luatls luaxlsx luazip lworker
-.PHONY: lbson lcodec ljson lprofile lstdfs ltimer lualog luapb luatls luaxlsx luazip lworker
+extend: ljson lprofile lstdfs ltimer luadb lualog luapb luatls luaxlsx luazip lworker
+.PHONY: ljson lprofile lstdfs ltimer luadb lualog luapb luatls luaxlsx luazip lworker
 
 laoi: lualib
 	$(MAKE) -C extend/laoi -f laoi.mak SOLUTION_DIR=$(CUR_DIR)

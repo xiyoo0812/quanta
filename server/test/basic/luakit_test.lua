@@ -123,6 +123,38 @@ function LuakitTest:run()
     local btab = luakit.encode({ 1, 2, 3 })
     local back_tab = luakit.decode(btab)
     self:report("decode table", type(back_tab) == "table" and back_tab[2] == 2, back_tab, "{1,2,3}")
+
+    ------------------------------------------------------------------
+    --9. luakit.guid_* / hash_code / hex_* / randomkey
+    ------------------------------------------------------------------
+    local hn1 = luakit.hash_code(12345)
+    local hn2 = luakit.hash_code(123346456545464, 1000)
+    self:report("hash number", type(hn1) == "number", hn1, "number")
+    self:report("hash number mod", type(hn2) == "number" and hn2 >= 0 and hn2 < 1000, hn2, "[0,1000)")
+    local hs2 = luakit.hash_code("a0b0c0d0a0b0c0d0", 1000)
+    self:report("hash string mod", hs2 >= 0 and hs2 < 1000, hs2, "[0,1000)")
+
+    local guid = luakit.guid_new(5, 512)
+    local sguid = luakit.guid_tostring(guid)
+    self:report("guid string roundtrip", luakit.string_toguid(sguid) == guid, luakit.string_toguid(sguid), guid)
+    self:report("guid tostring/hex", type(sguid) == "string" and type(luakit.guid_tohex(guid)) == "string", sguid, "string")
+    self:report("guid group", luakit.guid_group(luakit.guid_string(5, 512)) == 5, true, 5)
+    self:report("guid index", luakit.guid_index(guid) == 512, luakit.guid_index(guid), 512)
+    local eguid = luakit.guid_encode(9223372036854775807)
+    self:report("guid encode/decode", luakit.guid_decode(eguid) == 9223372036854775807,
+        luakit.guid_decode(eguid), 9223372036854775807)
+    local group, index = luakit.guid_source(guid)
+    self:report("guid source", group == 5 and index == 512, sformat("{},{}", group, index), "5,512")
+
+    --hex_encode 返回复用静态 buffer, 连续调用会互相覆盖; 只取一次结果
+    local hexab = luakit.hex_encode("AB")
+    self:report("hex_encode", hexab == "4142", hexab, "4142")
+    local hexback = luakit.hex_decode(hexab)
+    self:report("hex_decode", hexback == "AB", hexback, "AB")
+    local rkey = luakit.randomkey(12)
+    self:report("randomkey binary", type(rkey) == "string" and #rkey == 12, #rkey, 12)
+    local rkeyhex = luakit.randomkey(8, true)
+    self:report("randomkey hex", type(rkeyhex) == "string" and #rkeyhex == 16, #rkeyhex, 16)
 end
 
 return LuakitTest

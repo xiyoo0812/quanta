@@ -1,5 +1,6 @@
 --pgsql.lua
 local tls           = require("luatls")
+local luadb         = require("luadb")
 
 local Socket        = import("driver/socket.lua")
 
@@ -21,10 +22,10 @@ local lb64decode    = tls.b64_decode
 local lhmac_sha256  = tls.hmac_sha256
 local pbkdf2_sha256 = tls.pbkdf2_sha256
 
-local lxor_byte     = codec.xor_byte
-local lrandomkey    = codec.randomkey
-local qhash         = codec.hash_code
-local pgsqlcodec    = codec.pgsqlcodec
+local lxor_byte     = tls.xor_byte
+local lrandomkey    = luakit.randomkey
+local qhash         = luakit.hash_code
+local pgsqlcodec    = luadb.pgsqlcodec
 
 local make_timer    = quanta.make_timer
 local make_functer  = quanta.make_functer
@@ -42,8 +43,8 @@ local CONNECT_TO    = quanta.enum("NetwkTime", "CONNECT_TIMEOUT")
 
 local POOL_COUNT    = environ.number("QUANTA_DB_POOL_COUNT", 1)
 
-local AUTH_TYPE     = codec.auth_type_t
-local REQUEST_CMD   = codec.pgsql_type_f
+local AUTH_TYPE     = luadb.auth_type_t
+local REQUEST_CMD   = luadb.pgsql_type_f
 
 local ZERO_BIT2     = spack(">h", 0)
 local ZERO_BIT4     = spack(">i", 0)

@@ -1,5 +1,5 @@
 -- wheel_map.lua
-local qhash     = codec.hash_code
+local qhash     = luakit.hash_code
 
 local WheelMap = class()
 local prop = property(WheelMap)

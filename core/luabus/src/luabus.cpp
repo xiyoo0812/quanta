@@ -6,6 +6,7 @@
 #include "socket_region.h"
 #include "lua_socket_mgr.h"
 #include "lua_socket_node.h"
+#include "codec.h"
 
 namespace luabus {
     static lua_socket_mgr* create_socket_mgr(int max_fd) {
@@ -55,6 +56,27 @@ namespace luabus {
         lluabus.set_function("ip2region", create_region);
         lluabus.set_function("derive_port", derive_port);
         lluabus.set_function("create_socket_mgr", create_socket_mgr);
+        lluabus.set_function("grpcccodec", grpcc_codec);
+        lluabus.set_function("httpccodec", httpc_codec);
+        lluabus.set_function("httpdcodec", httpd_codec);
+        lluabus.set_function("http2ccodec", http2c_codec);
+        lluabus.set_function("http2dcodec", http2d_codec);
+        lluabus.set_function("wsscodec", wss_codec);
+        lluabus.set_function("set_content_codec", set_content_codec);
+        lluabus.set_function("url_encode", url_encode);
+        lluabus.set_function("url_decode", url_decode);
+        lluabus.new_enum("h2_frame_type",
+            "DATA", H2_DATA,
+            "PING", H2_PING,
+            "HEADES", H2_HEADES,
+            "GOAWAY", H2_GOAWAY,
+            "PRIORITY", H2_PRIORITY,
+            "SETTINGS", H2_SETTINGS,
+            "RST_STREAM", H2_RST_STREAM,
+            "PUSH_PROMISE", H2_PUSH_PROMISE,
+            "CONTINUATION", H2_CONTINUATION,
+            "WINDOW_UPDATE", H2_WINDOW_UPDATE
+        );
         lluabus.new_enum("proto_type",
             "PB", PROTO_PB,
             "RPC", PROTO_RPC,
@@ -143,6 +165,8 @@ namespace luabus {
 
 extern "C" {
     LUALIB_API int luaopen_luabus(lua_State* L) {
+        luabus::init_huffman_tree();
+        luabus::init_static_headers(luabus::get_buff());
         return luabus::open_luabus(L);
     }
 }

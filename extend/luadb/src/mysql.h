@@ -4,7 +4,7 @@
 #include <vector>
 
 //https://dev.mysql.com/doc/dev/mysql-server/latest/PAGE_PROTOCOL.html
-namespace lcodec {
+namespace luadb {
     // cmd constants
     const uint8_t COM_SLEEP                 = 0x00;
     const uint8_t COM_CONNECT               = 0x0b;
