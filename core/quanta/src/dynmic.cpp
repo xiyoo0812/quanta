@@ -10,7 +10,7 @@ extern "C" {
     int luaopen_luatls(lua_State* L);
     int luaopen_lualog(lua_State* L);
     int luaopen_luabus(lua_State* L);
-    int luaopen_lcodec(lua_State* L);
+    int luaopen_luadb(lua_State* L);
     int luaopen_ltimer(lua_State* L);
     int luaopen_luazip(lua_State* L);
     int luaopen_lworker(lua_State* L);
@@ -23,7 +23,7 @@ extern "C" {
         luaL_requiref(L, "luatls", luaopen_luatls, 1);
         luaL_requiref(L, "lualog", luaopen_lualog, 1);
         luaL_requiref(L, "luabus", luaopen_luabus, 1);
-        luaL_requiref(L, "lcodec", luaopen_lcodec, 1);
+        luaL_requiref(L, "luadb", luaopen_luadb, 1);
         luaL_requiref(L, "ltimer", luaopen_ltimer, 1);
         luaL_requiref(L, "lstdfs", luaopen_lstdfs, 1);
         luaL_requiref(L, "luazip", luaopen_luazip, 1);

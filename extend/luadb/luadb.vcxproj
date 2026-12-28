@@ -11,28 +11,21 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\bitset.h" />
-    <ClInclude Include="src\guid.h" />
-    <ClInclude Include="src\hash.h" />
-    <ClInclude Include="src\hpack.h" />
-    <ClInclude Include="src\http.h" />
-    <ClInclude Include="src\http2.h" />
-    <ClInclude Include="src\lcodec.h" />
+    <ClInclude Include="src\bson.h" />
+    <ClInclude Include="src\luadb.h" />
     <ClInclude Include="src\mysql.h" />
     <ClInclude Include="src\pgsql.h" />
     <ClInclude Include="src\redis.h" />
-    <ClInclude Include="src\url.h" />
-    <ClInclude Include="src\websocket.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\lcodec.cpp" />
+    <ClCompile Include="src\luadb.cpp" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
-    <ProjectGuid>{E24CB1AD-193A-E647-45BE-564E7264711B}</ProjectGuid>
-    <RootNamespace>lcodec</RootNamespace>
+    <ProjectGuid>{D73EFE7D-D87D-987D-887D-389E1D81E8FB}</ProjectGuid>
+    <RootNamespace>luadb</RootNamespace>
     <Keyword>Win32Proj</Keyword>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
-    <ProjectName>lcodec</ProjectName>
+    <ProjectName>luadb</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Develop|x64'" Label="Configuration">
@@ -61,12 +54,12 @@
     <_ProjectFileVersion>11.0.50727.1</_ProjectFileVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Develop|x64'">
-    <TargetName>lcodec</TargetName>
+    <TargetName>luadb</TargetName>
     <OutDir>$(SolutionDir)temp\bin\$(Platform)\develop\</OutDir>
     <IntDir>$(SolutionDir)temp\$(ProjectName)\$(Platform)\develop\</IntDir>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <TargetName>lcodec</TargetName>
+    <TargetName>luadb</TargetName>
     <OutDir>$(SolutionDir)temp\bin\$(Platform)\release\</OutDir>
     <IntDir>$(SolutionDir)temp\$(ProjectName)\$(Platform)\release\</IntDir>
   </PropertyGroup>

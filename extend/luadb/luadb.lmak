@@ -1,16 +1,24 @@
 --工程名字
-PROJECT_NAME = "lbson"
+PROJECT_NAME = "luadb"
 
 --目标名字
-TARGET_NAME = "lbson"
+TARGET_NAME = "luadb"
 
 ----工程类型: static/dynamic/exe
 PROJECT_TYPE = "dynamic"
+
+--需要定义的选项
+DEFINES = {
+}
 
 --需要的include目录
 INCLUDES = {
     "../lua/lua",
     "../luakit/include"
+}
+
+FLAGS = {
+    "Wno-implicit-fallthrough"
 }
 
 --需要连接的库文件

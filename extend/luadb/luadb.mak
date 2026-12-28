@@ -1,8 +1,8 @@
 #工程名字
-PROJECT_NAME = lbson
+PROJECT_NAME = luadb
 
 #目标名字
-TARGET_NAME = lbson
+TARGET_NAME = luadb
 
 #系统环境
 UNAME_S = $(shell uname -s)
@@ -36,6 +36,7 @@ MYCFLAGS += -Wno-unused-variable
 MYCFLAGS += -Wno-unused-but-set-variable
 MYCFLAGS += -Wno-unused-function
 MYCFLAGS += -Wno-deprecated
+MYCFLAGS += -Wno-implicit-fallthrough
 
 #c标准库版本
 #gnu99/gnu11/gnu17
@@ -107,7 +108,7 @@ LDFLAGS += -L$(LIB_DIR)
 
 #自动生成目标
 SOURCES =
-SOURCES += src/lbson.cpp
+SOURCES += src/luadb.cpp
 
 CSOURCES = $(patsubst %.c, $(INT_DIR)/%.o, $(SOURCES))
 MSOURCES = $(patsubst %.m, $(INT_DIR)/%.o, $(CSOURCES))

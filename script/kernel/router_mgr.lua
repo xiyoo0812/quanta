@@ -8,7 +8,7 @@ local tsort             = table.sort
 local sformat           = string.format
 local lnext_id          = luakit.next_id
 local qsuccess          = quanta.success
-local hash_code         = codec.hash_code
+local hash_code         = luakit.hash_code
 local signal_quit       = signal.quit
 
 local FLAG_REQ          = luabus.proto_flag.REQ
