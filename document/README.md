@@ -26,10 +26,9 @@
 | 16 | [性能分析](extend/profile.md) | Lua hook 采样、统计字段、火焰图 SVG、watch / ignore、文件引用参考 |
 | 17 | [KCP 可靠 UDP](extend/kcp.md) | ikcp 封装、listen / accept、codec 衔接、帧驱动、文件引用参考 |
 | 18 | [AOI 视野管理](extend/aoi.md) | 网格地图、视野半径、enter / leave 通知、热区、文件引用参考 |
-| 19 | [协议编解码](extend/codec.md) | HTTP / HTTP2 / gRPC / WS / DB codec、GUID / 哈希 / bitset、文件引用参考 |
-| 20 | [BSON 编解码](extend/bson.md) | MongoDB BSON、特殊类型、mongocodec、文件引用参考 |
+| 19 | [数据库协议与 BSON](extend/luadb.md) | Redis / MySQL / PostgreSQL / MongoDB 协议 codec、BSON 文档与特殊类型、枚举、文件引用参考 |
 
-> 第 01–03 篇由引擎在 C++ 层静态注册；第 04–20 篇为动态加载库（`require`）。动态库中日志 / Protobuf / 协议编解码由引擎启动流程加载，其余按需加载；C++ 对象方法用冒号调用。
+> `luakit`、`luabus`、`luadb`、`ljson`、`ltimer`、`lstdfs`、`luatls` 等基础库由引擎在 C++ 层静态注册，其余按需 `require` 加载；C++ 对象方法用冒号调用。
 
 ## 核心组件
 
@@ -37,8 +36,8 @@
 
 | 序号 | 文档 | 内容 |
 | --- | --- | --- |
-| 01 | [Lua 工具库](core/luakit.md) | kit_state、codec_base、luabuf / slice、Lua 全局表与标准库扩展、文件引用参考 |
-| 02 | [网络总线](core/luabus.md) | socket_mgr / socket_node、事件循环、proto / flag / relay 常量、文件引用参考 |
+| 01 | [Lua 工具库](core/luakit.md) | kit_state、codec_base、luabuf / slice、callable、GUID / 哈希 / Hex 工具、Lua 全局表与标准库扩展、文件引用参考 |
+| 02 | [网络总线](core/luabus.md) | socket_mgr / socket_node、事件循环、HTTP / HTTP2 / gRPC / WS 协议 codec、proto / flag / relay / h2 常量、文件引用参考 |
 | 03 | [程序入口](core/quanta.md) | 启动链、全局 quanta 表、主循环、signal / daemon、嵌入模式、文件引用参考 |
 
 ## 功能模块

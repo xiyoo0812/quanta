@@ -311,9 +311,9 @@ local jsoncodec = json.jsoncodec
 -- socket 服务：listener 设置后，accept 出的连接自动继承
 server_sock:set_codec(jsoncodec())
 
--- HTTP 服务：作为 content-type codec 挂到 httpdcodec
-local httpcodec = require("lcodec").httpdcodec()
-lcodec.set_content_codec(httpcodec, "application/json", jsoncodec(), nil)
+-- HTTP 服务：作为 content-type codec 挂到 luabus.httpdcodec
+local httpcodec = luabus.httpdcodec()
+luabus.set_content_codec(httpcodec, "application/json", jsoncodec(), nil)
 
 -- Redis / SQLite 驱动：内部持有 jcodec 处理 string 字段
 self.jcodec = jsoncodec()

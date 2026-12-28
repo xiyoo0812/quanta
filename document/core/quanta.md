@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 程序入口 | `core/quanta/src/main.cpp` | `main()`：创建 `quanta_app`、`setup` + `run`；Windows 下含 minidump |
 | 核心类 | `core/quanta/src/quanta.h`、`quanta.cpp` | `quanta_app`：加载 / 初始化 / 主循环 / signal / 环境变量 |
-| 库注册 | `core/quanta/src/dynmic.cpp` | `luaL_requiref` 静态注册 ljson / luapb / lcodec / ltimer / lstdfs 等库 |
+| 库注册 | `core/quanta/src/dynmic.cpp` | `luaL_requiref` 静态注册 ljson / luapb / luabus / luadb / ltimer / lstdfs 等库 |
 | Lua 入口 | `script/kernel.lua` | `quanta.startup(entry)`、`quanta.run` 主循环、各子系统初始化 |
 | 服务入口 | `server/*.lua` | 各服务的 `quanta.startup(...)` 调用入口 |
 
@@ -37,7 +37,7 @@ flowchart TD
 
 1. **C++ 与 Lua 双层入口**：C++ 侧 `main` / `quanta_app` 负责进程与 VM，Lua 侧 `quanta.startup(entry)` 负责业务初始化，`quanta.run()` 是每帧回调。
 2. **配置先于初始化**：`load()` 先解析 `--key=value` 启动参数覆盖环境变量，再 `dofile(argv[1])` 执行 Lua 配置脚本（可在其中 `set_env` / `add_path`）。
-3. **静态注册的 C 库**：`init_quanta()`（`dynmic.cpp`）用 `luaL_requiref` 注册 ljson / luapb / lsmdb / luatls / lualog / luabus / lcodec / ltimer / lstdfs / luazip / lworker，因此这些库无需业务 `require`。
+3. **静态注册的 C 库**：`init_quanta()`（`dynmic.cpp`）用 `luaL_requiref` 注册 ljson / luapb / lsmdb / luatls / lualog / luabus / luadb / ltimer / lstdfs / luazip / lworker，因此这些库无需业务 `require`。
 4. **signal 位掩码**：`set_signal(n)` 用 `1 << n` 置位，`quanta.get_signal()` 读取；`register_signal` / `ignore_signal` / `default_signal` 管理信号处理。
 
 ### 1.2 `quanta_app::load` 参数解析
@@ -212,7 +212,7 @@ const char* err = last_error();                // 启动错误
 1. **C++ 主循环调 Lua `quanta.run`**：不是 C++ 直接跑逻辑，所有业务在 Lua 每帧函数中执行；阻塞会拖慢整个进程。
 2. **`quanta.run` 被 kernel.lua 覆盖**：C++ `init()` 注入的 `quanta` 表最初没有 `run`，由 `kernel.lua` 定义后才开始循环——因此 entry 必须先加载 kernel.lua。
 3. **配置脚本先执行**：`argv[1]` 的 Lua 配置在 `require entry` 前执行，环境变量（`set_env`）与路径（`add_path`）在此设置。
-4. **C 库静态注册**：ljson / luapb / lcodec / ltimer / lstdfs 等已由 `dynmic.cpp` 注册，无需（也不应）重复 `require`。
+4. **C 库静态注册**：ljson / luapb / luabus / luadb / ltimer / lstdfs 等已由 `dynmic.cpp` 注册，无需（也不应）重复 `require`；`luakit` 为头文件库，随 `kit_state` 注入。
 5. **`QUANTA_ENTRY` 必须设置**：未设置时 `init()` 报 `"entry not found"` 并启动失败。
 6. **`step()` 用于嵌入**：单步执行一帧，配合 `run_quanta` 由宿主控制节奏。
 7. **Windows minidump**：`main.cpp` 全局 `g_minidump` 捕获异常写 `.dmp`，便于崩溃分析。

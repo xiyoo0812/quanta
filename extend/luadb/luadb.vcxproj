@@ -11,8 +11,8 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\bson.h" />
     <ClInclude Include="src\luadb.h" />
+    <ClInclude Include="src\mongo.h" />
     <ClInclude Include="src\mysql.h" />
     <ClInclude Include="src\pgsql.h" />
     <ClInclude Include="src\redis.h" />

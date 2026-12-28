@@ -66,13 +66,13 @@ flowchart LR
 | XXTEA | `xxtea_encode` / `xxtea_decode` | 字符串（外部字符串，GC 时用 `free` 释放） |
 | RSA | `encrypt` / `decrypt` / `sign` / `verify` | 字符串 / `boolean`（verify） |
 
-> 测试明确指出：`tls.md5` 的二进制返回值与 `codec.hex_encode` 都使用复用的静态缓冲，**连续调用会互相覆盖**。取 hex 推荐直接 `tls.md5(data, true)`，它走 `tohex()` 生成独立字符串。
+> 测试明确指出：`tls.md5` 的二进制返回值与 `luakit.hex_encode` 都使用复用的静态缓冲，**连续调用会互相覆盖**。取 hex 推荐直接 `tls.md5(data, true)`，它走 `tohex()` 生成独立字符串。
 
 ### 1.3 哈希的 hex 选项
 
 `md5(data, hex)` 的第二参数为 `true` 时，`tohex()` 把 16 字节摘要转成 32 字符小写 hex 串。`tohex()` 对 ≤127 字节用栈缓冲，更大时用 userdata；通过 `push_string(..., index=3)` 控制外部字符串。
 
-只有 `md5` 提供 hex 选项；`sha1` / `sha256` / `sha512` / HMAC / PBKDF2 只返回二进制。需要 hex 时可配合 `codec.hex_encode`，但注意缓冲复用问题（见 §1.2）。
+只有 `md5` 提供 hex 选项；`sha1` / `sha256` / `sha512` / HMAC / PBKDF2 只返回二进制。需要 hex 时可配合 `luakit.hex_encode`，但注意缓冲复用问题（见 §1.2）。
 
 ### 1.4 RSA 密钥与分块
 
@@ -221,7 +221,7 @@ class tlscodec : public codec_base {
 | `tls.tlscodec(hostname, protos, is_server)` | 主机名；ALPN 协议串；是否服务端（默认 false） | `tlscodec` 对象 | 创建 TLS 通道 codec；客户端必须给 hostname |
 | `codec:isfinish()` | 无 | `boolean` / `boolean, alpn` | 握手状态，完成时带 ALPN |
 | `codec:set_codec(inner)` | 下层 codec | 无 | 设置握手后的业务 codec |
-| `codec.tls_handshaked` | Lua 回调属性 | — | 握手完成时由业务设置并调用（见 §3.4） |
+| `tlscodec.tls_handshaked` | Lua 回调属性 | — | 握手完成时由业务设置并调用（见 §3.4） |
 
 ---
 
@@ -280,7 +280,7 @@ end
 socket:set_codec(tlscodec)
 -- 连接后 send_data() 触发握手，isfinish() 判定完成
 if tlscodec.isfinish() then
-    socket:set_codec(codec.httpccodec())      -- 切回业务 codec
+    socket:set_codec(luabus.httpccodec())     -- 切回业务 codec
 end
 ```
 
@@ -307,7 +307,7 @@ local sha = tls.sha1(pwd)
 
 1. **先 `require("luatls")`**：C 库名是 `luatls`，注册后全局表名是 `tls`（`register_lib("tls", ...)`）。
 2. **二进制结果用复用缓冲**：哈希 / HMAC / PBKDF2 / Base64 的输出写到线程级 `luabuf`，连续调用会覆盖；需保留请尽快拷贝，或 `md5(data, true)` 取 hex。
-3. **只有 md5 有 hex 选项**：其他哈希需 hex 时用 `codec.hex_encode`，但同样有缓冲复用问题。
+3. **只有 md5 有 hex 选项**：其他哈希需 hex 时用 `luakit.hex_encode`，但同样有缓冲复用问题。
 4. **RSA PEM 是 base64 DER**：`set_pubkey` / `set_prikey` 接受不带 header 的 base64 DER 文本；带换行 / header 的标准 PEM 需先转换，测试用 `pcall` 保护。
 5. **RSA 加解密分块**：明文块上限 `rsa_sz - 11`（PKCS1V15），长数据自动分块；签名固定用 SHA256。
 6. **初始化顺序**：TLS 客户端先 `init_cas`，服务端先 `init_cert`；证书只在首次设置时加载（`init_cas` 判断 `TL_SSL_CLICERT.raw.len == 0`）。

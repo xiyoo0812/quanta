@@ -182,7 +182,7 @@ my-game/
 5. **生成配置**：在 `sbin/config/environ/` 维护环境实例（如 `wxdt.conf`），在 `sbin/config/template/` 维护模板，执行 `setup.bat` / `setup.sh` 生成 `sbin/config/*.conf`。
 6. **启动集群**：逐服务启动，例如 `wxdt.bat` 依次拉起 center、router、cache、mongo、gateway、online、login、lobby；每个进程由配置文件与 `--index` / `--port` 区分。
 7. **配置表与协议**：Excel 表放 `deploy/`，用 `quanta.exe --entry=excel2lua` 同时导出到服务端 `server/config/` 与客户端 `client/scripts/config/`；协议放 `proto/`，生成后供 `sbin/proto/` 引用。
-8. **客户端同源能力**：`godot.bat` 把引擎的 `luakit`、`ltimer`、`lcodec`、`luabus`、`lualog`、`luapb` 等 C++ 源码同步到 `godot-lua/quanta/`，使客户端与服务端共用同一套时间、编解码与协议实现。
+8. **客户端同源能力**：`godot.bat` 把引擎的 `luakit`、`ltimer`、`luadb`、`luabus`、`lualog`、`luapb` 等 C++ 源码同步到 `godot-lua/quanta/`，使客户端与服务端共用同一套时间、编解码与协议实现。
 
 ## 能力清单
 
@@ -221,17 +221,16 @@ my-game/
 | [性能分析](document/extend/profile.md) | Lua hook 采样、统计字段、火焰图 SVG、watch / ignore、文件引用参考 |
 | [KCP 可靠 UDP](document/extend/kcp.md) | ikcp 封装、listen / accept、codec 衔接、帧驱动、文件引用参考 |
 | [AOI 视野管理](document/extend/aoi.md) | 网格地图、视野半径、enter / leave 通知、热区、文件引用参考 |
-| [协议编解码](document/extend/codec.md) | HTTP / HTTP2 / gRPC / WS / DB codec、GUID / 哈希 / bitset、文件引用参考 |
-| [BSON 编解码](document/extend/bson.md) | MongoDB BSON、特殊类型、mongocodec、文件引用参考 |
+| [数据库协议与 BSON](document/extend/luadb.md) | Redis / MySQL / PostgreSQL / MongoDB 协议 codec、BSON 文档与特殊类型、枚举、文件引用参考 |
 
-> 定时器 / JSON / 文件系统由引擎静态注册；其余为动态加载库（`require`），对象方法用冒号调用。
+> `luakit`、`luabus`、`luadb`、`ljson`、`ltimer`、`lstdfs`、`luatls` 等基础库由引擎静态注册，其余按需 `require` 加载；对象方法用冒号调用。
 
 ### 核心组件
 
 | 文档 | 内容 |
 | --- | --- |
-| [Lua 工具库](document/core/luakit.md) | kit_state、codec_base、luabuf / slice、Lua 全局表与标准库扩展、文件引用参考 |
-| [网络总线](document/core/luabus.md) | socket_mgr / socket_node、事件循环、proto / flag / relay 常量、文件引用参考 |
+| [Lua 工具库](document/core/luakit.md) | kit_state、codec_base、luabuf / slice、callable、GUID / 哈希 / Hex 工具、Lua 全局表与标准库扩展、文件引用参考 |
+| [网络总线](document/core/luabus.md) | socket_mgr / socket_node、事件循环、HTTP / HTTP2 / gRPC / WS 协议 codec、proto / flag / relay / h2 常量、文件引用参考 |
 | [程序入口](document/core/quanta.md) | 启动链、全局 quanta 表、主循环、signal / daemon、嵌入模式、文件引用参考 |
 
 ### 功能模块
