@@ -6,8 +6,8 @@ local Socket        = import("driver/socket.lua")
 local log_info      = logger.info
 local stlscodec     = tls.tlscodec
 local lnext_id      = luakit.next_id
-local httpccodec    = codec.httpccodec
-local content_codec = codec.set_content_codec
+local httpccodec    = luabus.httpccodec
+local content_codec = luabus.set_content_codec
 
 local thread_mgr    = quanta.get("thread_mgr")
 

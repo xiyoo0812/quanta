@@ -2,7 +2,7 @@
 
 local tinsert       = table.insert
 local log_debug     = logger.debug
-local guid_new      = codec.guid_new
+local guid_new      = luakit.guid_new
 
 local store_mgr     = quanta.get("store_mgr")
 

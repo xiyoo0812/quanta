@@ -34,18 +34,18 @@ namespace luatls {
         return status;
     }
 
-    static int tohex(lua_State* L, upchar text, size_t sz, int index) {
-        static char hex[] = "0123456789abcdef";
-        char tmp[UCHAR_MAX];
-        char* buffer = tmp;
-        if (sz > UCHAR_MAX / 2) {
-            buffer = (char*)lua_newuserdata(L, sz * 2);
+    static int lxor_byte(lua_State* L) {
+        size_t len1, len2;
+        cpchar s1 = luaL_checklstring(L, 1, &len1);
+        cpchar s2 = luaL_checklstring(L, 2, &len2);
+        if (len2 < len1) {
+            return luaL_error(L, "Can't xor short src string");
         }
-        for (size_t i = 0; i < sz; i++) {
-            buffer[i * 2] = hex[text[i] >> 4];
-            buffer[i * 2 + 1] = hex[text[i] & 0xf];
+        auto buffer = alloc_buff(len1);
+        for (size_t i = 0; i < len1; i++) {
+            buffer[i] = s1[i] ^ s2[i];
         }
-        push_string(L, buffer, sz * 2, index);
+        push_string(L, (cpchar)buffer, len1, 3);
         return 1;
     }
 
@@ -287,6 +287,7 @@ namespace luatls {
         luatls.set_function("b64_decode", lbase64_decode);
         luatls.set_function("xxtea_encode", lxxtea_encode);
         luatls.set_function("xxtea_decode", lxxtea_decode);
+        luatls.set_function("xor_byte", lxor_byte);
         luatls.set_function("init_cert", init_cert);
         luatls.set_function("init_cas", init_cas);
         luatls.set_function("tlscodec", tls_codec);

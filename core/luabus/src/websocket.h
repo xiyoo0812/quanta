@@ -1,6 +1,6 @@
 #pragma once
 
-namespace lcodec {
+namespace luabus {
 
     class wsscodec : public codec_base {
     public:

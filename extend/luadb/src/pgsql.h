@@ -4,7 +4,7 @@
 #include <vector>
 
 // http://postgres.cn/docs/12/protocol-message-formats.html
-namespace lcodec {
+namespace luadb {
     typedef unsigned char uchar;
 
     // cmd constants
