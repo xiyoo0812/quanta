@@ -1,6 +1,6 @@
 #pragma once
 
-namespace lcodec {
+namespace luabus {
 
     inline unsigned char tohex(unsigned char x) { 
         return  x > 9 ? x + 55 : x + 48; 

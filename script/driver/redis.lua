@@ -1,6 +1,7 @@
 --redis.lua
 local json          = require("ljson")
 local tls           = require("luatls")
+local luadb         = require("luadb")
 
 local Socket        = import("driver/socket.lua")
 
@@ -15,9 +16,9 @@ local tpack         = table.pack
 local tunpack       = table.unpack
 local mrandom       = qmath.random
 local lnext_id      = luakit.next_id
-local qhash         = codec.hash_code
+local qhash         = luakit.hash_code
 local jsoncodec     = json.jsoncodec
-local rediscodec    = codec.rediscodec
+local rediscodec    = luadb.rediscodec
 local make_timer    = quanta.make_timer
 local make_functer  = quanta.make_functer
 local makechan      = quanta.make_channel

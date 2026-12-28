@@ -3,7 +3,7 @@
 local RpcServer     = import("network/rpc_server.lua")
 
 local tsort         = table.sort
-local hash_code     = codec.hash_code
+local hash_code     = luakit.hash_code
 local log_info      = logger.info
 local log_debug     = logger.debug
 

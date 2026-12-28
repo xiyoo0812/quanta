@@ -1,7 +1,7 @@
 #pragma once
 
-namespace lcodec {
-    
+namespace luakit {
+
     inline void hash(cpchar str, int sz, char key[8]) {
         long djb_hash = 5381L;
         long js_hash = 1315423911L;
@@ -22,7 +22,7 @@ namespace lcodec {
         key[7] = (js_hash >> 24) & 0xff;
     }
 
-    static int hash_code(lua_State* L) {
+    inline int hash_code(lua_State* L) {
         size_t hcode = 0;
         int type = lua_type(L, 1);
         if (type == LUA_TNUMBER) {
@@ -38,7 +38,7 @@ namespace lcodec {
         return 1;
     }
 
-    static int lhashkey(lua_State* L) {
+    inline int lhashkey(lua_State* L) {
         size_t sz = 0;
         cpchar key = luaL_checklstring(L, 1, &sz);
         char realkey[8];

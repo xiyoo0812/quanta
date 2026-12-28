@@ -4,7 +4,7 @@ local log_err               = logger.err
 local log_info              = logger.info
 local log_debug             = logger.debug
 local qfailed               = quanta.failed
-local guid_encode           = codec.guid_encode
+local guid_encode           = luakit.guid_encode
 
 local login_dao             = quanta.get("login_dao")
 local login_mgr             = quanta.get("login_mgr")

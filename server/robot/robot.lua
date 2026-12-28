@@ -6,7 +6,7 @@ local log_debug     = logger.debug
 local qfailed       = quanta.failed
 local tinsert       = table.insert
 local sname2sid     = service.name2sid
-local guid_string   = codec.guid_string
+local guid_string   = luakit.guid_string
 local add_monitor   = logger.add_monitor
 local del_monitor   = logger.remove_monitor
 
