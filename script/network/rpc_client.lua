@@ -240,8 +240,11 @@ end
 --直接发送接口
 function RpcClient:send(rpc, ...)
     if self.alive then
-        self.socket.call_rpc(rpc, 0, FLAG_REQ, ...)
-        return true
+        local ok = self.socket.call_rpc(rpc, 0, FLAG_REQ, ...)
+        if not ok then
+            return false, "rpc send failed"
+        end
+        return true, SUCCESS
     end
     return false, "socket not connected"
 end

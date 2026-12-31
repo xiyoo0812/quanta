@@ -68,6 +68,21 @@ function CenterMgr:unregister_url(url)
     self.http_server:unregister(url)
 end
 
+--获取运维HTTP监听地址（ip:port）
+function CenterMgr:get_gm_addr()
+    local ip, port = self.http_server:get_ip(), self.http_server:get_port()
+    return ip, port
+end
+
+--获取指标抓取端点（中心化采集：全部指标由center汇总，仅暴露center自身）
+function CenterMgr:get_metric_target()
+    local metric_mgr = quanta.metric_mgr
+    if metric_mgr then
+        return metric_mgr:get_advertise()
+    end
+    return nil
+end
+
 ----------------------------------------------------------------------
 --运维接口(原discover的HTTP服务)
 ----------------------------------------------------------------------
@@ -83,9 +98,11 @@ function CenterMgr:disable_ops()
     self:unregister_url("/metrics/targets")
 end
 
---GET /metrics/targets：Prometheus HTTP SD 数据（仅供内网），Alloy discovery.http 自动发现各实例 /metrics
+--GET /metrics/targets：Prometheus HTTP SD 数据（仅供内网）
+--中心化采集：各节点指标上报给center汇总，此处仅暴露center自身端点，Alloy discovery.http 自动发现
 function CenterMgr:on_metrics_targets(url, body, params, headers)
-    local list = MetricSD.build(registry_mgr.service_list)
+    local labels = { service = quanta.service_name, cluster = tostring(quanta.cluster), region = tostring(quanta.region) }
+    local list = MetricSD.build(self:get_metric_target(), labels)
     return json.encode(list, false, true), { ["Content-Type"] = "application/json" }
 end
 

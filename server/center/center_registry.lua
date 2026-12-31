@@ -76,6 +76,8 @@ function RegistryMgr:on_client_error(client, token, err)
     end
     local node = services[token]
     services[token] = nil
+    --通知各模块：节点已下线（指标管理器据此清理该节点的指标）
+    event_mgr:notify_trigger("on_service_node_closed", node)
     if serv_name == "router" then
         self.rpc_server:unservicecast(serv_name, "rpc_service_close", node)
     else

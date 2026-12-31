@@ -80,6 +80,8 @@ end
 function CenterAgent:on_socket_error(client, token, err)
     log_info("[CenterAgent][on_socket_error]: connect lost!")
     self.register = false
+    --通知各模块：与center的连接已断开（指标上报需重置基线，重连后补报）
+    event_mgr:notify_trigger("on_center_disconnected")
 end
 
 -- 连接成回调
@@ -161,6 +163,15 @@ function CenterAgent:call_center(rpc, ...)
         return false, code
     end
     return true, code, res
+end
+
+--向center发送消息(不等待回执)
+--用于指标上报等高频单向消息，避免阻塞业务协程
+function CenterAgent:send_center(rpc, ...)
+    if not self.client then
+        return false
+    end
+    return self.client:send(rpc, ...)
 end
 
 --上报gm

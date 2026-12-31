@@ -61,15 +61,10 @@ function MetricTest:run()
     metric:add_gauge("demo_queue", -1, { module = "demo" })
 
     ------------------------------------------------------------------
-    --4. 事件通道（预留的 dau / ccu 事件 + 通用上报事件）
+    --4. 事件通道（通用上报事件；DAU/CCU 走 online_stat 专用链路）
     ------------------------------------------------------------------
     event_mgr:notify_trigger("on_metric_event", "demo_events_total", 1, { module = "demo" }, "counter")
     event_mgr:notify_trigger("on_metric_event", "demo_temp", 36.5, { module = "demo" }, "gauge")
-    event_mgr:notify_trigger("on_metric_dau", 1, { scope = "lobby" })
-    event_mgr:notify_trigger("on_metric_dau", 2, { scope = "lobby" })
-    event_mgr:notify_trigger("on_metric_ccu", 1, { scope = "lobby" })
-    event_mgr:notify_trigger("on_metric_ccu", 1, { scope = "lobby" })
-    event_mgr:notify_trigger("on_metric_ccu", -1, { scope = "lobby" })
 
     ------------------------------------------------------------------
     --5. 快照内容与排序
@@ -105,16 +100,61 @@ function MetricTest:run()
     local queue = find_sample("demo_queue", "module=demo;")
     self:check_equal("gauge add", queue and queue.value, 3)
     local ccu = find_sample("ccu", "scope=lobby;")
-    self:check_equal("gauge set/add", ccu and ccu.value, 16)
-    local dau = find_sample("dau", "scope=lobby;")
-    self:check_equal("reserved dau event", dau and dau.value, 3)
+    self:check_equal("gauge set", ccu and ccu.value, 15)
     local evt = find_sample("demo_events_total", "module=demo;")
     self:check_equal("event counter", evt and evt.value, 1)
     local temp = find_sample("demo_temp", "module=demo;")
     self:check_equal("event gauge", temp and temp.value, 36.5)
 
     ------------------------------------------------------------------
-    --6. Prometheus 文本渲染
+    --6. 上报载荷与变化检测（节点 -> center）
+    ------------------------------------------------------------------
+    local report = metric:build_report()
+    self:check_equal("report node id", report.id, quanta.id)
+    self:check_true("report boot id", type(report.boot) == "string" and #report.boot > 0, report.boot)
+    local counter_count, gauge_count = 0, 0
+    for _, sample in ipairs(report.samples) do
+        self:check_true("report sample fields", #sample == 4, #sample)
+        if sample[2] == "counter" then
+            counter_count = counter_count + 1
+        elseif sample[2] == "gauge" then
+            gauge_count = gauge_count + 1
+        end
+    end
+    self:check_true("report has counter", counter_count > 0, counter_count)
+    self:check_true("report has gauge", gauge_count > 0, gauge_count)
+    --标签键为排序后的 "k=v"，以 \1 连接
+    local sample0 = report.samples[1]
+    self:check_true("report sample name", type(sample0[1]) == "string", sample0[1])
+    self:check_true("report sample labels", sample0[3]:find("service=test", 1, true) ~= nil, sample0[3])
+
+    --上报成功后基线推进：counter 不再重复上报，gauge 仍全量上报
+    metric:mark_reported(report)
+    local report2 = metric:build_report()
+    local repeated, gauge2 = false, 0
+    for _, sample in ipairs(report2.samples) do
+        if sample[1] == "demo_requests_total" then
+            repeated = true
+        end
+        if sample[2] == "gauge" then
+            gauge2 = gauge2 + 1
+        end
+    end
+    self:check_true("counter not reported again", not repeated)
+    self:check_true("gauge always reported", gauge2 >= gauge_count, gauge2)
+    --counter 数值变化后重新上报
+    metric:inc_counter("demo_requests_total", 1, { module = "demo" })
+    local report3 = metric:build_report()
+    local changed = false
+    for _, sample in ipairs(report3.samples) do
+        if sample[1] == "demo_requests_total" then
+            changed = true
+        end
+    end
+    self:check_true("counter reported on change", changed)
+
+    ------------------------------------------------------------------
+    --7. Prometheus 文本渲染
     ------------------------------------------------------------------
     local PrometheusPull = import("driver/prometheus_pull.lua")
     local text = PrometheusPull.render(samples)
@@ -130,7 +170,7 @@ function MetricTest:run()
     local temp_line = find_line(text, "demo_temp{")
     self:check_true("render float value", temp_line ~= nil and temp_line:sub(-5) == " 36.5", temp_line)
     local ccu_line = find_line(text, "ccu{")
-    self:check_true("render int value", ccu_line ~= nil and ccu_line:sub(-3) == " 16", ccu_line)
+    self:check_true("render int value", ccu_line ~= nil and ccu_line:sub(-3) == " 15", ccu_line)
 
     --标签值转义：反斜杠 / 双引号 / 换行
     metric:set_gauge("escape_gauge", 1, { path = "a\"b\\c\nd" })
@@ -139,7 +179,7 @@ function MetricTest:run()
         find_line(escape_text, "escape_gauge{"))
 
     ------------------------------------------------------------------
-    --7. HTTP pull 端到端（GET /metrics）
+    --8. HTTP pull 端到端（GET /metrics）
     ------------------------------------------------------------------
     local pull = PrometheusPull(metric, sformat("127.0.0.1:%d", PULL_PORT))
     self:check_true("pull listen", pull:get_addr() ~= nil, pull:get_addr())
@@ -160,7 +200,7 @@ function MetricTest:run()
     end
 
     ------------------------------------------------------------------
-    --8. push 端到端（remote write 编码 + HTTP POST）
+    --9. push 端到端（remote write 编码 + HTTP POST）
     ------------------------------------------------------------------
     require("luazip")
     local Prometheus = import("driver/prometheus.lua")
@@ -198,7 +238,7 @@ function MetricTest:run()
     self:check_true("push sample value", found)
     push_srv:on_quit()
 
-    log_info("[metric] done: snapshot/render/http pull/push")
+    log_info("[metric] done: snapshot/render/http pull/push/report")
 end
 
 return MetricTest

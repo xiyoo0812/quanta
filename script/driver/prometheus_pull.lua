@@ -19,8 +19,9 @@ local CONTENT_TYPE  = "text/plain; version=0.0.4; charset=utf-8"
 local METRIC_HELP   = {
     traffic_bytes_total = "Total network traffic bytes by protocol.",
     traffic_count_total = "Total network message count by protocol.",
-    dau                 = "Daily active users (reported by business).",
-    ccu                 = "Current concurrent users (reported by business).",
+    dau                 = "Daily active users of the cluster (unique users logged in today).",
+    ccu                 = "Current concurrent users of one lobby.",
+    ccu_total           = "Current concurrent users of the whole cluster.",
 }
 
 local function is_wildcard(ip)
@@ -52,11 +53,17 @@ function PrometheusPull:__init(metric, addr)
 end
 
 --计算对外公告的 metrics 地址（供服务注册/服务发现使用）
-function PrometheusPull:build_advertise(ip, port)
+--静态版本：center 汇总端复用（复用运维HTTP端口时也走此逻辑）
+function PrometheusPull.make_advertise(ip, port)
     local advertise = environ.get("QUANTA_METRIC_ADVERTISE")
     if advertise then
         return advertise
     end
+    return PrometheusPull.make_host_port(ip, port)
+end
+
+--通配地址转换为可路由地址（不读取 QUANTA_METRIC_ADVERTISE）
+function PrometheusPull.make_host_port(ip, port)
     if is_wildcard(ip) then
         ip = quanta.host or environ.get("QUANTA_HOST_IP")
     end
@@ -67,6 +74,11 @@ function PrometheusPull:build_advertise(ip, port)
         return sformat("[%s]:%s", ip, port)
     end
     return sformat("%s:%s", ip, port)
+end
+
+--计算对外公告的 metrics 地址（供服务注册/服务发现使用）
+function PrometheusPull:build_advertise(ip, port)
+    return PrometheusPull.make_advertise(ip, port)
 end
 
 --GET /metrics
