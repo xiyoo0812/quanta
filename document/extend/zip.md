@@ -83,7 +83,7 @@ flowchart LR
     E --> F["上层 codec 解码 → Lua table"]
 ```
 
-`zipcodec` 只压缩字节流，不负责序列化；要存 table 需与 jsoncodec / luacodec 组合（codec 串联见 `script/driver/socket.lua` 的 `set_codec` 机制）。`script/driver/prometheus.lua` 中有一行注释 `self.codec = zipcodec("snappy")`，是这种用法的示例。
+`zipcodec` 只压缩字节流，不负责序列化；要存 table 需与 jsoncodec / luacodec 组合（codec 串联见 `script/driver/socket.lua` 的 `set_codec` 机制）。协议数据上报直接调用 `snappy_encode` 等函数做单次压缩（如 `script/driver/prometheus.lua`）。
 
 ### 1.4 ZIP 脚本加载机制
 

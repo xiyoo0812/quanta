@@ -1,5 +1,5 @@
 --chain.lua
---链路对象池化：不再累积 spans，span 关闭时直接进入异步批量导出队列
+--链路对象池化：span 关闭时直接进入异步批量导出队列
 --root 结束（同进程链路）或 fork 协程结束（跨进程链路）时清理协程绑定并回收 chain
 
 local tremove       = table.remove

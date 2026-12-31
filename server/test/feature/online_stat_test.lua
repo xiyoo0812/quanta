@@ -24,7 +24,7 @@ end
 
 function OnlineStatTest:run()
     local OnlineStat    = import("feature/online_stat.lua")
-    local PrometheusPull = import("driver/prometheus_pull.lua")
+    local Prometheus      = import("driver/prometheus.lua")
 
     ------------------------------------------------------------------
     --1. DAU 用户集合：去重
@@ -140,7 +140,7 @@ function OnlineStatTest:run()
     ------------------------------------------------------------------
     --7. Prometheus 渲染
     ------------------------------------------------------------------
-    local text = PrometheusPull.render(samples)
+    local text = Prometheus.render(samples)
     self:check_true("render dau type", text:find("# TYPE dau gauge", 1, true) ~= nil, text)
     self:check_true("render ccu label", text:find('lobby="lobby-1"', 1, true) ~= nil, text)
     self:check_true("render ccu_total", text:find("ccu_total", 1, true) ~= nil, text)

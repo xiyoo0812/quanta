@@ -2,8 +2,6 @@
 
 import("basic/cmdline.lua")
 
-local json              = require("ljson")
-local MetricSD          = import("center/metric_sd.lua")
 local HttpServer        = import("network/http_server.lua")
 
 local log_err           = logger.err
@@ -47,7 +45,7 @@ function CenterMgr:__init()
     self.http_server = httpsvr
     --注册GM Handler
     self:register_handler(LOCAL, self, "exec_local_cmd")
-    --运维接口(原discover提供)
+    --运维接口
     self:enable_ops()
     --是否开启GM功能
     if environ.status("QUANTA_GM_SERVER") then
@@ -68,42 +66,17 @@ function CenterMgr:unregister_url(url)
     self.http_server:unregister(url)
 end
 
---获取运维HTTP监听地址（ip:port）
-function CenterMgr:get_gm_addr()
-    local ip, port = self.http_server:get_ip(), self.http_server:get_port()
-    return ip, port
-end
-
---获取指标抓取端点（中心化采集：全部指标由center汇总，仅暴露center自身）
-function CenterMgr:get_metric_target()
-    local metric_mgr = quanta.metric_mgr
-    if metric_mgr then
-        return metric_mgr:get_advertise()
-    end
-    return nil
-end
-
 ----------------------------------------------------------------------
---运维接口(原discover的HTTP服务)
+--运维接口
 ----------------------------------------------------------------------
 function CenterMgr:enable_ops()
     self:register_post("/ops/command", "on_server_command", self)
     self:register_post("/ops/shutdown", "on_server_shutdown", self)
-    self:register_get("/metrics/targets", "on_metrics_targets", self)
 end
 
 function CenterMgr:disable_ops()
     self:unregister_url("/ops/command")
     self:unregister_url("/ops/shutdown")
-    self:unregister_url("/metrics/targets")
-end
-
---GET /metrics/targets：Prometheus HTTP SD 数据（仅供内网）
---中心化采集：各节点指标上报给center汇总，此处仅暴露center自身端点，Alloy discovery.http 自动发现
-function CenterMgr:on_metrics_targets(url, body, params, headers)
-    local labels = { service = quanta.service_name, cluster = tostring(quanta.cluster), region = tostring(quanta.region) }
-    local list = MetricSD.build(self:get_metric_target(), labels)
-    return json.encode(list, false, true), { ["Content-Type"] = "application/json" }
 end
 
 --向指定节点转发rpc, 或向某服务广播

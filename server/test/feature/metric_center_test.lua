@@ -25,7 +25,7 @@ end
 function MetricCenterTest:run()
     local MetricStore    = import("center/metric_store.lua")
     local MetricFormat   = import("feature/metric_format.lua")
-    local PrometheusPull = import("driver/prometheus_pull.lua")
+    local Prometheus     = import("driver/prometheus.lua")
 
     ------------------------------------------------------------------
     --1. 标签键解析（节点与center共用的公共格式）
@@ -139,7 +139,7 @@ function MetricCenterTest:run()
     self:check_equal("snapshot value", traffic and traffic.value, 20)
     self:check_equal("snapshot kind", traffic and traffic.kind, "counter")
 
-    local text = PrometheusPull.render(samples)
+    local text = Prometheus.render(samples)
     self:check_true("render TYPE", text:find("# TYPE traffic_bytes_total counter", 1, true) ~= nil, text)
     self:check_true("render label process", text:find('process="lobby-1"', 1, true) ~= nil, text)
     self:check_true("render label protocol", text:find('protocol="rpc_heartbeat"', 1, true) ~= nil, text)

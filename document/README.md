@@ -46,4 +46,4 @@
 
 | 序号 | 文档 | 内容 |
 | --- | --- | --- |
-| 01 | [可观测性](feature/observability.md) | 日志 / 指标 / 链路三支柱，模式与配置，服务发现，Alloy 运维与后端（Loki / Prometheus / Tempo / OpenObserve），查询与方案评估 |
+| 01 | [可观测性](feature/observability.md) | 日志 / 指标 / 链路三支柱，模式与配置，Alloy 运维与后端（Loki / Prometheus / Tempo / OpenObserve），查询与方案评估 |

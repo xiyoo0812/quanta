@@ -2,10 +2,10 @@
 --指标采集核心
 --1. 采集网络协议流量与消息数量（rpc / protobuf tcp）
 --2. 提供通用计数器 / 仪表盘接口与事件上报通道（业务自定义指标）
---   注：DAU / CCU 已有专用链路（lobby/online_reporter.lua -> center/dau_mgr.lua），
---       不再走本模块的通用事件通道，避免出现两套口径
+--   注：DAU / CCU 由专用链路（lobby/online_reporter.lua -> center/dau_mgr.lua）采集，
+--       不走本模块的通用事件通道
 --3. 采集采用中心化模式：各进程只做本地采集并周期上报给 center，由 center 汇总后统一对外输出
---   - 好处：后端只需抓取 center 一个端点，采集端口不再随进程数量膨胀，便于部署与配置
+--   - 后端只需抓取 center 一个端点，端口只需配置一次
 --   - 输出模式由 QUANTA_METRIC_MODE 控制（0=关闭 1=push 2=pull）：
 --     - push：center 每 5s 推送 Prometheus remote write 快照（QUANTA_PROMETHEUS_URL）
 --     - pull：center 暴露文本格式指标（复用运维HTTP端口，或 QUANTA_METRIC_ADDR 独立端口）
@@ -38,7 +38,7 @@ local METRIC_INTERVAL = environ.number("QUANTA_METRIC_INTERVAL", 5)
 local LOG_INTERVAL_S = 60
 --上报协议名
 local RPC_METRIC_REPORT = "rpc_metric_report"
---模块版本：热更时用于识别旧结构并迁移
+--模块版本：热更时用于识别版本差异并迁移
 local METRIC_VERSION    = 2
 
 local METRIC_TRAFFIC_BYTES = "traffic_bytes_total"
@@ -110,12 +110,12 @@ function Metric:upgrade()
     if self.is_center == nil then
         self.is_center = quanta.service_name == "center"
     end
-    --版本迁移：旧版本由 update_mgr 调度且本地直接输出，现改为独立定时器上报
+    --版本迁移：释放本地输出驱动及其调度，切换为独立定时器上报
     if (self.version or 0) < METRIC_VERSION then
         update_mgr:detach_second5(self)
         self.version = METRIC_VERSION
         self.reported = {}
-        --旧版本的本地 pull 驱动不再使用，释放其监听端口
+        --释放本地 pull 服务端口
         if self.puller then
             local server = self.puller:get_server()
             if server then

@@ -156,8 +156,8 @@ function MetricTest:run()
     ------------------------------------------------------------------
     --7. Prometheus 文本渲染
     ------------------------------------------------------------------
-    local PrometheusPull = import("driver/prometheus_pull.lua")
-    local text = PrometheusPull.render(samples)
+    local Prometheus = import("driver/prometheus.lua")
+    local text = Prometheus.render(samples)
     self:check_true("render TYPE traffic counter", text:find("# TYPE traffic_bytes_total counter", 1, true) ~= nil, text)
     self:check_true("render TYPE ccu gauge", text:find("# TYPE ccu gauge", 1, true) ~= nil, text)
     self:check_true("render HELP", text:find("# HELP traffic_bytes_total ", 1, true) ~= nil, text)
@@ -174,16 +174,15 @@ function MetricTest:run()
 
     --标签值转义：反斜杠 / 双引号 / 换行
     metric:set_gauge("escape_gauge", 1, { path = "a\"b\\c\nd" })
-    local escape_text = PrometheusPull.render(metric:snapshot())
+    local escape_text = Prometheus.render(metric:snapshot())
     self:check_true("render escape label", escape_text:find([[path="a\"b\\c\nd"]], 1, true) ~= nil,
         find_line(escape_text, "escape_gauge{"))
 
     ------------------------------------------------------------------
     --8. HTTP pull 端到端（GET /metrics）
     ------------------------------------------------------------------
-    local pull = PrometheusPull(metric, sformat("127.0.0.1:%d", PULL_PORT))
+    local pull = Prometheus(metric, Prometheus.MODE_PULL, sformat("127.0.0.1:%d", PULL_PORT))
     self:check_true("pull listen", pull:get_addr() ~= nil, pull:get_addr())
-    self:check_equal("pull advertise", pull:get_advertise(), sformat("127.0.0.1:%d", PULL_PORT))
     thread_mgr:sleep(100)
 
     local http_client = quanta.http_client()
@@ -203,7 +202,6 @@ function MetricTest:run()
     --9. push 端到端（remote write 编码 + HTTP POST）
     ------------------------------------------------------------------
     require("luazip")
-    local Prometheus = import("driver/prometheus.lua")
     local HttpServer = import("network/http_server.lua")
     local PUSH_PORT = PULL_PORT + 1
     local received = {}
@@ -216,7 +214,7 @@ function MetricTest:run()
     end)
     thread_mgr:sleep(100)
 
-    local pusher = Prometheus(sformat("http://127.0.0.1:%d/api/v1/write", PUSH_PORT))
+    local pusher = Prometheus(nil, Prometheus.MODE_PUSH, nil, sformat("http://127.0.0.1:%d/api/v1/write", PUSH_PORT))
     self:check_true("pusher init", pusher:get_prom_url() ~= nil, pusher:get_prom_url())
     local push_ok = pusher:push(metric:snapshot())
     self:check_true("push success", push_ok == true)

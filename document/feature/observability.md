@@ -7,7 +7,7 @@ Quanta 的可观测性由 **日志 / 指标 / 链路** 三部分组成：引擎�
 | 层级 | 主要文件                                                                                                                         | 职责                                                    |
 | -- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | 日志 | `extend/lualog`、`script/basic/logger.lua`、`script/driver/loki.lua`、`script/driver/webhook.lua`                               | 异步落盘日志；可选直推 Loki；webhook 告警                           |
-| 指标 | `script/feature/metric.lua`、`script/feature/metric_format.lua`、`script/driver/prometheus.lua`、`script/driver/prometheus_pull.lua`、`server/center/metric_mgr.lua`、`server/center/metric_store.lua`、`server/center/metric_sd.lua` | 中心化采集：各进程上报、center 汇总；push（remote write）/ pull（`/metrics`）；服务发现 |
+| 指标 | `script/feature/metric.lua`、`script/feature/metric_format.lua`、`script/driver/prometheus.lua`、`server/center/metric_mgr.lua`、`server/center/metric_store.lua` | 中心化采集：各进程上报、center 汇总；push（remote write）/ pull（`/metrics`） |
 | 在线 | `script/feature/online_stat.lua`、`server/lobby/online_reporter.lua`、`server/center/dau_mgr.lua`、`server/center/dau_store.lua` | CCU（lobby 上报人数+标识）、DAU（两级缓存增量上报、每日清零、文件持久化） |
 | 链路 | `script/basic/trace.lua`、`script/feature/span.lua`、`script/feature/chain.lua`、`script/feature/trace_exporter.lua`            | Span / Chain 池化复用；zipkin 格式异步批量导出                     |
 | 配置 | `bin/config/template/share.conf`、`bin/config/environ/quanta.conf`、`bin/config/*.conf`                                        | 环境变量模板与实例配置                                           |
@@ -30,7 +30,7 @@ flowchart LR
 
     subgraph ALLOY["Grafana Alloy"]
         AL["loki.source.file<br/>（日志）"]
-        AM["discovery.http + prometheus.scrape<br/>（指标，pull）"]
+        AM["prometheus.scrape<br/>（指标，pull）"]
         AR["prometheus.receive_http<br/>（指标，push 兜底）"]
         AZ["otelcol.receiver.zipkin<br/>→ batch → otlp exporter"]
     end
@@ -49,11 +49,11 @@ flowchart LR
 
 要点：
 
-- **指标为 pull 优先、push 兜底**：采集采用**中心化模式**——各进程只做本地采集并周期上报给 center，由 center 汇总后统一对外输出。`QUANTA_METRIC_MODE=2` 时 center 在自身端点暴露 `/metrics`，Alloy `discovery.http` 从 center 拉取端点后 `prometheus.scrape`；仅当无法入站时用 `QUANTA_METRIC_MODE=1` 由 center 推给 Alloy `prometheus.receive_http`。
-- **为什么中心化**：多进程各自暴露采集端口时，端口需随实例数量膨胀（端口冲突、防火墙、K8s/NAT 映射都难处理）；集中到 center 后后端只需抓取**一个**端点，端口只需配置一次。
+- **指标为 pull 优先、push 兜底**：指标采用**中心化采集**——各进程只做本地采集并周期上报给 center，由 center 汇总后统一对外输出。`QUANTA_METRIC_MODE=2` 时 center 暴露 `/metrics`，Alloy 静态配置 `prometheus.scrape` 抓取 center 端点；无法入站时用 `QUANTA_METRIC_MODE=1` 由 center 推给 Alloy `prometheus.receive_http`。
+- **指标集中输出**：后端只需抓取 center 一个端点，端口只需配置一次。
 - **指标/日志/链路三选一或多选独立配置**，互不依赖。
 - **一件事只在一个位置做**：日志推送能力（`QUANTA_LOKI_URL`）保留为兜底，**不要与 Alloy 文件采集同时开启**；指标不要同时开 pull 与 push 指向同一存储。
-- **不向业务面暴露运维端点**：`/metrics` 与 `/metrics/targets` 仅供内网采集。
+- **不向业务面暴露运维端点**：`/metrics` 仅供内网采集。
 
 ---
 
@@ -67,8 +67,6 @@ flowchart LR
 | `QUANTA_METRIC_MODE`                                        | `0`                                  | 指标模式：`0` 关闭（不加载 `metric.lua`）、`1` push（center 汇总后 remote write）、`2` pull（center 汇总后暴露 `/metrics`） |
 | `QUANTA_METRIC_INTERVAL`                                    | `5`（秒）                              | 指标上报/汇总周期（节点上报间隔 = center 汇总与推送间隔）                            |
 | `QUANTA_METRIC_ADDR`                                        | 空                                    | center 独立指标端口（缺省时 center 复用运维 HTTP 端口 `QUANTA_GM_HTTP` 暴露 `/metrics`） |
-| `QUANTA_METRIC_CENTER_ADVERTISE`                            | 空                                    | center 指标端点对外公告地址（复用运维 HTTP 端口时用，NAT/域名场景可覆盖）              |
-| `QUANTA_METRIC_ADVERTISE`                                   | 空                                    | 独立指标端口模式下的对外公告地址（服务发现用）；缺省取 监听 IP + 实际端口               |
 | `QUANTA_ONLINE_REPORT`                                      | `1`                                  | 在线数据上报开关（lobby）：`0` 关闭后不再上报 CCU / DAU 增量                              |
 | `QUANTA_DAU_PERSIST`                                        | `1`                                  | DAU 持久化开关（center）：`0` 不落盘，只保留内存统计                                           |
 | `QUANTA_DAU_STORE_PATH`                                     | `./data/dau/`                        | DAU 持久化目录（center）：按天分文件 `dau.<day_id>.txt` / `dau.<day_id>.cnt`                   |
@@ -86,9 +84,7 @@ flowchart LR
 | `QUANTA_LOG_LINE`                                           | `100000`                             | 单日志文件最大行数                                                                    |
 | `QUANTA_LOG_ROLL`                                           | `1`（DAILY）                           | 滚动类型：`0` 按小时、`1` 按天                                                          |
 | `QUANTA_LOG_TIME`                                           | `648000`（秒）                          | 日志文件清理阈值                                                                     |
-| `QUANTA_GM_HTTP`                                            | 空（center 默认 `0.0.0.0:10301`）         | center 运维/服务发现 HTTP（含 `/metrics/targets`、复用时含 `/metrics`）                    |
-
-> 旧的 `QUANTA_METRIC`、`QUANTA_METRIC_PULL` 已删除，统一为 `QUANTA_METRIC_MODE`。
+| `QUANTA_GM_HTTP`                                            | 空（center 默认 `0.0.0.0:10301`）         | center 运维 HTTP（复用时含 `/metrics`）                                           |
 
 ---
 
@@ -155,8 +151,6 @@ sequenceDiagram
 - **center 侧**（`server/center/metric_mgr.lua` + `metric_store.lua`）：接收上报，按节点维度保存最新值（counter 为累计值语义，直接覆盖；gauge 为当前值语义，直接覆盖），并把 center 自身指标一并纳入汇总。
 - **输出侧**：pull 模式由 center 暴露 `/metrics`；push 模式由 center 周期推送 remote write 快照。
 
-**为什么这样改**：多进程各自暴露采集端口时，端口数量随实例数膨胀——端口冲突、防火墙放行、K8s/NAT 映射都要逐个处理，配置成本高。集中到 center 后后端只抓 **一个** 端点，端口只配一次（缺省还能复用 center 已有的运维 HTTP 端口，零新增端口）。
-
 ### 4.2 模式与启动
 
 `script/kernel.lua`：`environ.number("QUANTA_METRIC_MODE", 0) > 0` 时才 `import("feature/metric.lua")`，模式 0 零开销。
@@ -173,17 +167,15 @@ sequenceDiagram
 | --- | --- |
 | `script/feature/metric.lua` | 采集核心（`Metric` 单例，`quanta.metric`）：协议流量、业务 counter/gauge、事件通道、上报载荷构造 |
 | `script/feature/metric_format.lua` | 标签键生成/解析、样本排序（节点与 center 共用，保证两端标签语义一致） |
-| `script/driver/prometheus_pull.lua` | Prometheus 文本渲染（`render`）与独立端口 HTTP 服务 |
-| `script/driver/prometheus.lua` | remote write 编码与发送 |
+| `script/driver/prometheus.lua` | 指标输出驱动（`Prometheus` 类，按 `QUANTA_METRIC_MODE` 初始化）：pull 的文本渲染（`render`）与 `/metrics` 服务；push 的 remote write 编码、认证与发送 |
 | `server/center/metric_store.lua` | center 侧聚合存储（纯逻辑）：合并/移除节点、生成聚合快照 |
 | `server/center/metric_mgr.lua` | center 侧管理器：接收上报、节点下线清理、输出调度 |
-| `server/center/metric_sd.lua` | Prometheus HTTP SD 数据（中心化后仅 center 一个 target） |
 | `server/lobby/online_reporter.lua` | lobby 侧在线数据上报（CCU + DAU 一级缓存增量） |
 | `server/center/dau_mgr.lua` | center 侧在线数据管理（DAU 二级缓存 + CCU 汇总 + 持久化调度） |
 | `server/center/dau_store.lua` | DAU 文件持久化（选型说明见 §4.5.3） |
 | `script/feature/online_stat.lua` | 在线统计纯逻辑（DAU 集合 / CCU 表，两端共用） |
 
-`Metric:snapshot()` 输出按指标名、标签排序的样本列表；`Metric:upgrade()` 处理热更时旧实例字段补齐与版本迁移。
+`Metric:snapshot()` 输出按指标名、标签排序的样本列表；`Metric:upgrade()` 处理热更时 singleton 字段补齐与迁移。
 
 ### 4.3 内置指标与标签
 
@@ -195,7 +187,7 @@ sequenceDiagram
 | `ccu`                 | gauge   | `cluster`、`host`、`lobby`、`lobby_id`、`region`、`service`                                 | 单个 lobby 当前在线人数（各 lobby 上报，见 §4.5）  |
 | `ccu_total`           | gauge   | `cluster`、`env`                                                                            | 全服当前在线人数（各 lobby 求和）                    |
 
-- 协议采集入口（事件触发器，原有接口不变）：`on_recv_rpc_message(rpc, recv_len)`、`on_send_rpc_message(rpc, send_len)`、`on_recv_tcp_message(message)`、`on_send_tcp_message(cmd_id, body, send_len)`。
+- 协议采集入口（事件触发器）：`on_recv_rpc_message(rpc, recv_len)`、`on_send_rpc_message(rpc, send_len)`、`on_recv_tcp_message(message)`、`on_send_tcp_message(cmd_id, body, send_len)`。
 - **公共标签**（所有指标自动携带，按名称排序输出）：  
   `host`（主机名/IP）、`service`（`quanta.service_name`）、`process`（`quanta.name`，如 `lobby-1`）、`cluster`、`region`、`env`。
 - **不设置 `instance`**：避免与 Prometheus 抓取目标自动注入的 `instance="host:port"` 冲突（否则会被重命名为 `exported_instance`）。多实例区分靠抓取目标的 `instance` 与应用的 `process`。
@@ -222,7 +214,7 @@ quanta.metric:report_event("match_total", 1, { mode = "rank" }, "counter")
 event_mgr:notify_trigger("on_metric_event", "name", value, labels, kind) -- 通用
 ```
 
-> `on_metric_dau` / `on_metric_ccu` 两个预留通道已移除：DAU / CCU 现在有专用采集链路（§4.5），继续保留会形成两套口径。
+> DAU / CCU 由专用链路采集（§4.5），不通过 `on_metric_event` 上报。
 
 `labels` 为普通 Lua 表（字符串/数字），`tostring` 后与公共标签合并；同名同标签的系列唯一。
 
@@ -355,29 +347,19 @@ sequenceDiagram
   - OpenObserve：`http://<host>:5080/api/<org>/prometheus/api/v1/write`（Basic 认证：`QUANTA_PROMETHEUS_USER=<email>`、`QUANTA_PROMETHEUS_PASSWD=<password/token>`）
 - 发送策略：center 每 `QUANTA_METRIC_INTERVAL`（默认 5s）推送一次聚合快照（全量序列，counter 为累计值，重复推送不改变语义）；失败日志 60s 限频，下个周期继续重试。
 
-### 4.10 服务发现（center → Alloy）
+### 4.10 center 抓取端点
 
-中心化采集后，全部指标由 center 汇总并统一暴露，SD 只需给出 center 自身端点。
+全部指标由 center 汇总并统一暴露，Alloy（或 Prometheus）只需抓取 center 的 `/metrics` 一个端点。
 
-- **center 端点**：`GET http://<center>:<QUANTA_GM_HTTP>/metrics/targets`，返回 Prometheus HTTP SD JSON（仅 center 一个 target；未开启 pull 时为 `[]`）：
-  ```json
-  [
-    { "targets": ["10.0.0.11:10301"], "labels": { "service": "center", "cluster": "1", "region": "1" } }
-  ]
-  ```
-- 生成逻辑在 `server/center/metric_sd.lua`（`MetricSD.build(advertise, labels)`），由 `center_mgr` 的运维 HTTP 提供；**无鉴权，仅内网暴露**。
-- **地址推导**：复用运维 HTTP 端口时为 `QUANTA_METRIC_CENTER_ADVERTISE`（最高优先）> 运维端口 IP（`0.0.0.0`/`::` 时取 `quanta.host`/`QUANTA_HOST_IP`）+ 实际端口；使用独立 `QUANTA_METRIC_ADDR` 端口时为 `QUANTA_METRIC_ADVERTISE` > 监听 IP + 实际端口。NAT/域名场景用对应环境变量显式指定。
+- 抓取地址：`http://<center>:<QUANTA_GM_HTTP>/metrics`（默认端口 `10301`）；若配置了 `QUANTA_METRIC_ADDR` 独立端口，则为对应端口。
 - center 自身不注册节点（`QUANTA_DISCOVER=0`），但 center 自身的指标会并入汇总输出，无需额外 target。
+- NAT/域名场景下，在 Alloy 或 Prometheus 侧将抓取目标写为可路由的 center 地址（内网 DNS / SLB 指向 center 的 `QUANTA_GM_HTTP` 端口）即可。
 
-Alloy 自动发现示例（配置与多进程采集时代保持一致，只是 target 收敛为 center 一个）：
+Alloy 抓取示例：
 
 ```alloy
-discovery.http "quanta" {
-  url              = "http://center:10301/metrics/targets"
-  refresh_interval = "30s"
-}
 prometheus.scrape "quanta" {
-  targets    = discovery.http.quanta.targets
+  targets    = ["center:10301"]
   job_name   = "quanta"
   forward_to = [prometheus.remote_write.default.receiver]
 }
@@ -388,11 +370,11 @@ prometheus.remote_write "default" {
 }
 ```
 
-> 迁移提示：若之前是「每个进程暴露 `/metrics` + `discovery.http` 抓取全部实例」，改造后 **Alloy 配置无需改动**，只需把 `QUANTA_METRIC_MODE` 打开在 **center** 上；业务进程上的 `QUANTA_METRIC_ADDR` / `QUANTA_METRIC_ADVERTISE` 可删除（不再有独立采集端口）。
+> 说明：Prometheus 直连时在 `scrape_configs` 静态写 `targets: ["center:10301"]` 即可；push 模式（`QUANTA_METRIC_MODE=1`）无需配置抓取。
 
 ### 4.11 多点采集与汇总
 
-每个进程（服务×实例）都是独立采集点，通过公共标签区分：`cluster / region / service / process`。中心化采集后这些序列都由 center 汇总暴露，后端按任意维度聚合（`instance` 为抓取目标标签，中心化后只有 center 一个 target，实例区分请用 `process`）：
+每个进程（服务×实例）都是独立采集点，通过公共标签区分：`cluster / region / service / process`。这些序列由 center 汇总暴露，后端按任意维度聚合（`instance` 为抓取目标标签，只有 center 一个 target，实例区分请用 `process`）：
 
 ```promql
 # 各服务协议流量速率
@@ -478,9 +460,9 @@ local trace_id, span_id = quanta.extract_trace()
 `script/feature/span.lua` / `chain.lua` 的池化：
 
 - `Span.acquire(name, chain)` / `Span.release(span)`：Span 对象池；`tags`、`annotations`、`ctx` 表随对象复用（`table.clean` 清空，不重建）。
-- Span 关闭时 `close_span(chain)` **固化** `duration`、`full_id`、`full_parent_id`、`trace_bin/trace_hex`，此后编码/发送不再依赖 `chain`；`Span` 无需跨批持有 Chain。
-- `Chain.acquire(span_id, trace_id)` / `Chain.release()`：Chain 对象池；`Chain` 不再存 spans。root 结束走 `end_trace()`（清 `CHAIN_INFOS[co]`，非 fork 链立即回收）；fork 协程持有的链由 `thread_mgr` 在协程结束时调 `output()` 统一回收（`bind_trace` 设 `forked=true`，避免重复回收）。
-- 未做（后续可选）：C 侧直接序列化（复用 `lpbuf` 零 Lua 临时对象）、`annotation` 元素表池化、客户端采样。当前每 span 仍有 `guid_tohex`/`guid_tobin` 生成的 id 字符串与注释表等临时对象，但对象池 + 批量编码已显著降低分配频次。
+- Span 关闭时 `close_span(chain)` **固化** `duration`、`full_id`、`full_parent_id`、`trace_bin/trace_hex`，此后编码/发送只依赖 Span 自身固化字段，不持有 Chain。
+- `Chain.acquire(span_id, trace_id)` / `Chain.release()`：Chain 对象池，仅保存 `trace_id`、当前 `span_id` 等链路状态。root 结束走 `end_trace()`（清 `CHAIN_INFOS[co]`，非 fork 链立即回收）；fork 协程持有的链由 `thread_mgr` 在协程结束时调 `output()` 统一回收（`bind_trace` 设 `forked=true`，避免重复回收）。
+- 后续可选优化：C 侧直接序列化（复用 `lpbuf` 零 Lua 临时对象）、`annotation` 元素表池化、客户端采样。
 
 ### 5.4 采样现状与尾部采样说明
 
@@ -502,7 +484,7 @@ local trace_id, span_id = quanta.extract_trace()
 | 信号 | quanta 侧                                      | Alloy 侧                                                                                                                    | 后端（可替换）                      |
 | -- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | 日志 | 写 `<QUANTA_LOG_PATH>/<service>-<index>/*.log` | `local.file_match` + `loki.source.file` → `loki.process` → `loki.write`                                                    | Loki / OpenObserve（O2）       |
-| 指标 | center 汇总后 pull：`/metrics`；push：remote write 兜底          | `discovery.http` + `prometheus.scrape` → `prometheus.remote_write`；或 `prometheus.receive_http` → `prometheus.remote_write` | Prometheus / OpenObserve（O2） |
+| 指标 | center 汇总后 pull：`/metrics`；push：remote write 兜底          | `prometheus.scrape` → `prometheus.remote_write`；或 `prometheus.receive_http` → `prometheus.remote_write` | Prometheus / OpenObserve（O2） |
 | 链路 | zipkin PB/JSON 推 Alloy                        | `otelcol.receiver.zipkin` → `otelcol.processor.batch` → `otelcol.exporter.otlp` / `otlphttp`                               | Tempo / OpenObserve（O2）      |
 
 后端与工具职责一句话：
@@ -526,8 +508,7 @@ local trace_id, span_id = quanta.extract_trace()
 | `loki.source.file` | 读取日志文件（记录 positions） | `local.file_match.targets` | `loki.process` / `loki.write` |
 | `loki.process` | 解析时间/级别/标签、多行合并、过滤 | 日志接收端 | `loki.write` |
 | `loki.write` | 写日志后端（Loki 或 O2） | 上游 | Loki / O2 |
-| `discovery.http` | 从 center 拉 Prometheus HTTP SD | `center /metrics/targets` | `prometheus.scrape` |
-| `prometheus.scrape` | 抓取 center 汇总的 `/metrics` | targets | `prometheus.remote_write` |
+| `prometheus.scrape` | 抓取 center 汇总的 `/metrics` | `center:10301` | `prometheus.remote_write` |
 | `prometheus.receive_http` | 接收 remote write（push 兜底） | quanta（mode=1） | `prometheus.remote_write` |
 | `prometheus.remote_write` | 写指标后端 | 上游 | Prometheus / O2 |
 | `otelcol.receiver.zipkin` | 接收 zipkin（PB/JSON） | quanta（`QUANTA_CHAIN_*_URL`） | `otelcol.processor.batch`（或 tail_sampling） |
@@ -540,7 +521,7 @@ local trace_id, span_id = quanta.extract_trace()
 - 每台宿主机（或 K8s DaemonSet / sidecar）部署一份 Alloy；多实例无状态横向扩展（启用 tail_sampling 时按 `trace_id` 做一致性路由的例外见 §5.4）。
 - 日志采集的 positions 持久化到本地磁盘，避免重启重复采集；日志文件轮转/删除依赖组件自动检测。
 - 修改后端仅改 Alloy 中 `loki.write` / `prometheus.remote_write` / `otelcol.exporter.*` 的目标地址，无需重启/改业务。
-- Alloy 自身 UI / 自监控（默认 UI 端口 12345，可被 `prometheus.scrape` 采集）；配置变动先在测试环境验证（`discovery.http`、zipkin receiver 等组件对无效配置会报 unhealthy）。
+- Alloy 自身 UI / 自监控（默认 UI 端口 12345，可被 `prometheus.scrape` 采集）；配置变动先在测试环境验证（`prometheus.scrape`、zipkin receiver 等组件对无效配置会报 unhealthy）。
 - 建议逐信号开启（先指标 → 再链路 → 再日志），便于隔离排障。
 
 **配置骨架**（组件名与参数以实际 Alloy 版本为准）：
@@ -560,7 +541,7 @@ loki.write "default" {
   endpoint { url = "http://loki:3100/loki/api/v1/push" }   // O2 时改为 O2 的 Loki 兼容入口（按版本确认）
 }
 
-// 2) 指标（pull 为主）：center SD → scrape → remote_write（完整片段见 §4.10）
+// 2) 指标（pull 为主）：scrape center → remote_write（完整片段见 §4.10）
 //    若用 push 兜底：
 prometheus.receive_http "quanta_push" {
   http {
@@ -613,9 +594,9 @@ otelcol.exporter.otlphttp "tempo" {
 
 - **定位**：指标 TSDB + PromQL；告警由 Rule + Alertmanager（可选）承担。
 - **数据流**：
-  - 推荐（pull）：center `GET /metrics/targets` → Alloy `discovery.http` → `prometheus.scrape` → `prometheus.remote_write` → Prometheus `POST /api/v1/write`。
+  - 推荐（pull）：Alloy `prometheus.scrape` 直接抓取 center 的 `GET /metrics` → `prometheus.remote_write` → Prometheus `POST /api/v1/write`。
   - 兜底（push）：quanta `QUANTA_METRIC_MODE=1` → `QUANTA_PROMETHEUS_URL`（`http://<alloy>:9999/api/v1/metrics/write`）→ Alloy `prometheus.receive_http` → `prometheus.remote_write` → Prometheus。
-  - 简单环境也可不经 Alloy：Prometheus `scrape_configs` 直接写 center 的 `host:10301`（或 `file_sd_configs` 读取由 center SD 生成的 targets 文件）。
+  - 简单环境也可不经 Alloy：Prometheus `scrape_configs` 直接写 center 的 `host:10301`。
 - **前提/端口**：`9090`；作为 remote write 接收端时必须开启 `--web.enable-remote-write-receiver`，路径 `/api/v1/write`，默认无认证（可加反向代理/Basic）。
 - **存储**：本地 TSDB，`--storage.tsdb.retention.time` 控制保留；长期存储/多副本可接 Thanos/Mimir（可选）。
 - **常用查询**：
@@ -625,7 +606,7 @@ otelcol.exporter.otlphttp "tempo" {
   max_over_time(ccu_total[1d])           # 滑动日峰值（见 §4.12）
   ```
 - **Prometheus 3.x 补充**：支持 OTLP 指标接收（`--web.enable-otlp-receiver`），如未来接入 OTLP 可开启；当前 quanta 通过 remote write/pull 接入即可。
-- **注意**：`instance` 由 scrape target 注入；quanta 公共标签不再带 `instance`（§4.3）。同一存储不要同时接受 quanta push 和 Alloy 对同一实例的 pull，避免重复序列/重复计数。
+- **注意**：`instance` 由 scrape target 注入；quanta 公共标签不带 `instance`（§4.3）。同一存储不要同时接受 quanta push 和 Alloy 对同一实例的 pull，避免重复序列/重复计数。
 
 ### 6.5 Tempo（链路后端）
 
@@ -675,14 +656,13 @@ otelcol.exporter.otlphttp "tempo" {
 | B 一体化（O2） | Alloy + OpenObserve | 单后端覆盖日志/指标/链路，部署与查询入口统一，SQL 友好 | 超大规模需 O2 集群/对象存储；PromQL 兼容度按版本评估；适合中小规模/快速落地 |
 | C 混合/迁移 | 指标留 Prometheus，日志/链路进 O2（或反之） | 复用现有投资、平滑迁移 | 存在两套查询入口（Grafana 配多云数据源） |
 
-**共同的 quanta 侧约定不变**：日志写文件、指标 pull（或 push 到 Alloy）、链路 zipkin 推 Alloy；切换/新增后端只改 Alloy 的 exporter/remote_write 配置，不动业务代码。`QUANTA_METRIC_MODE=1` 的直推 O2 路径也支持，但优先建议经 Alloy（可叠加批处理、重试、后续多后端分发）。
+**共同的 quanta 侧约定**：日志写文件、指标 pull（或 push 到 Alloy）、链路 zipkin 推 Alloy；切换/新增后端只改 Alloy 的 exporter/remote_write 配置，不动业务代码。`QUANTA_METRIC_MODE=1` 的直推 O2 路径也支持，但优先建议经 Alloy（可叠加批处理、重试、后续多后端分发）。
 
 ### 6.8 端口 / 端点速查
 
 | 组件 | 默认端口 | 入口/路径 | 认证 | 相关配置 |
 | --- | --- | --- | --- | --- |
-| center 指标（pull） | 复用 `10301`（`QUANTA_GM_HTTP`，`INCR`）；配置 `QUANTA_METRIC_ADDR` 时用独立端口（+`QUANTA_PORT-1` 偏移） | `GET /metrics` | 无（仅内网） | `QUANTA_METRIC_MODE=2`、`QUANTA_METRIC_ADDR`、`QUANTA_METRIC_CENTER_ADVERTISE` |
-| center 服务发现 | `10301`（`QUANTA_GM_HTTP`，`INCR`） | `GET /metrics/targets` | 无（仅内网） | Alloy `discovery.http` |
+| center 指标（pull） | 复用 `10301`（`QUANTA_GM_HTTP`，`INCR`）；配置 `QUANTA_METRIC_ADDR` 时用独立端口（+`QUANTA_PORT-1` 偏移） | `GET /metrics` | 无（仅内网） | `QUANTA_METRIC_MODE=2`、`QUANTA_METRIC_ADDR` |
 | Alloy zipkin receiver | `9411`（默认） | `POST /api/v2/spans`（zipkin 协议） | 无（可加 `otelcol.auth`） | `QUANTA_CHAIN_JS_URL` / `QUANTA_CHAIN_PB_URL` |
 | Alloy `prometheus.receive_http` | 自定义（示例 `9999`） | `POST /api/v1/metrics/write` | 无（仅内网） | `QUANTA_METRIC_MODE=1` + `QUANTA_PROMETHEUS_URL` |
 | Prometheus | `9090` | `POST /api/v1/write`（需 `--web.enable-remote-write-receiver`） | 默认无 / 反代 Basic | 由 Alloy `prometheus.remote_write` 写入 |
@@ -722,7 +702,6 @@ otelcol.exporter.otlphttp "tempo" {
 | --- | --- | --- |
 | `metric` | `metric_test.lua` | 公共标签、协议流量累计、通用指标 API、事件通道、快照排序、文本渲染与转义、上报载荷构造与变化检测 |
 | `metric_center` | `metric_center_test.lua` | center 侧聚合：多节点合并、counter 覆盖、gauge 覆盖、节点重启（boot 变化）重置、节点下线清理、聚合快照排序与渲染 |
-| `metric_sd` | `metric_sd_test.lua` | HTTP SD 单目标构建（center 端点）、空值处理、JSON 数组（空为 `[]`） |
 | `online_stat` | `online_stat_test.lua` | 在线统计纯逻辑：DAU 用户集合去重/清零、CCU 明细表、覆盖与移除、心跳超时剔除、指标快照与渲染 |
 | `online_reporter` | `online_reporter_test.lua` | lobby 侧：登录事件去重与增量队列、跨天结转（carry）、无 center 时上报失败保留增量、在线人数统计 |
 | `dau_store` | `dau_store_test.lua` | DAU 文件持久化：目录创建、明细追加与读取、计数写入与读取、过期归档清理 |
@@ -744,23 +723,19 @@ cd bin
 ./quanta.exe config/center.conf --metric_mode=2
 curl -s http://127.0.0.1:10301/metrics | head
 
-# 2) 再启业务节点（只采集并上报给 center，不再暴露独立采集端口）
+# 2) 再启业务节点（只采集并上报给 center）
 ./quanta.exe config/test.conf --index=1 --port=1 --metric_mode=2 --discover=1 --router=0
 
 # 3) 等待一个上报周期后，center 的 /metrics 里能看到节点指标
 curl -s http://127.0.0.1:10301/metrics | grep traffic_bytes_total
 
-# 4) 服务发现：只返回 center 一个 target
-curl -s http://127.0.0.1:10301/metrics/targets
-# => [{"labels":{"service":"center","cluster":"1","region":"1"},"targets":["127.0.0.1:10301"]}]
-
-# 5) DAU / CCU：lobby 上报后 center 输出全服在线与当日活跃
+# 4) DAU / CCU：lobby 上报后 center 输出全服在线与当日活跃
 curl -s http://127.0.0.1:10301/metrics | grep -E "^(dau|ccu|ccu_total)"
 # => dau{cluster="1",env="develop"} 12
 # => ccu{cluster="1",host="10.0.0.11",lobby="lobby-1",lobby_id="65537",region="1",service="lobby"} 12
 # => ccu_total{cluster="1",env="develop"} 12
 
-# 6) DAU 持久化文件（center 本地，按天分文件）
+# 5) DAU 持久化文件（center 本地，按天分文件）
 ls -l ./data/dau/
 ```
 
@@ -773,13 +748,13 @@ ls -l ./data/dau/
 
 ## 9. 已知限制与注意
 
-1. `QUANTA_METRIC_MODE` 三态互斥（关闭 / push / pull），不能同时 push+pull；需要双发请使用两个独立实例或改造输出调度。
-2. **指标输出统一在 center**：业务进程不再暴露 `/metrics`，需在 **center** 上开启 `QUANTA_METRIC_MODE`；center 不可用时该段时间内指标缺失（节点会缓存基线并在恢复后补报，但 center 重启期间的历史累计值无法追溯）。
-3. `/metrics` 与 `/metrics/targets` 均无鉴权，只应暴露在内网/运维网段。
+1. `QUANTA_METRIC_MODE` 三态互斥（关闭 / push / pull），不能同时 push+pull；需要双发请使用两个独立实例。
+2. **指标输出统一在 center**：只有 center 暴露 `/metrics`，需在 **center** 上开启 `QUANTA_METRIC_MODE`；center 不可用时该段时间内指标缺失（节点会缓存基线并在恢复后补报，但 center 重启期间无法追溯重启前未落库的累计值）。
+3. `/metrics` 无鉴权，只应暴露在内网/运维网段。
 4. push 失败会在下个周期重试；节点上报失败同样会在下个周期补报（本地基线不推进）；链路导出失败默认丢弃（仅日志限频）。
 5. 链路对象池的容量按需增长、不设上限；业务侧必须保证 `local span<close>` 成对使用，跨协程传递用 `extract_trace` 并显式 `resume_trace`/`fork`。
 6. 多线程（`QUANTA_THREAD=1`）下各 Lua VM 独立维护指标采集/链路导出器与批量队列；指标按进程上报到 center 后由 center 汇总，链路汇总在 Alloy/后端完成。
-7. 热更：`Metric:upgrade()` 负责旧 singleton 字段迁移与版本迁移（移除旧的本地输出调度）；链路链/跨对象池随脚本热更会重建（旧在途批次按旧配置完成发送）。
+7. 热更：`Metric:upgrade()` 负责热更前 singleton 的字段补齐与迁移（释放遗留的本地输出驱动）；链路 Chain/Span 对象池随脚本热更重新创建（热更前已在途的批次按原配置完成发送）。
 8. **DAU 依赖 lobby 的玩家级登录事件**：login 服务的账号级登录（`on_account_login`）不参与 DAU 统计；未接入 `on_login_success` 的服务不会贡献 DAU。
 9. **DAU 文件持久化的边界**：center 需**单实例**（或每个实例使用独立的 `QUANTA_DAU_STORE_PATH`），多实例共享同一目录会互相覆盖当日文件；文件方案不适合长周期多维分析，此类需求另开归档通道写 DB。
 10. **跨零点的增量窗口**：lobby 跨天时旧增量带旧 `day` 补发，若 center 已完成跨天清零则该增量被丢弃（当日边界最多 1 分钟内的登录受影响），这是“每日清零”语义的固有取舍。
@@ -795,13 +770,10 @@ ls -l ./data/dau/
 | `script/feature/metric.lua` | 指标采集核心（指标、事件、快照、上报载荷与变化检测、热更 upgrade） |
 | `script/feature/metric_format.lua` | 标签键生成/解析、样本排序（节点与 center 共用） |
 | `script/feature/online_stat.lua` | 在线统计纯逻辑（DAU 用户集合去重/清零、CCU 明细表与超时剔除、指标快照） |
-| `script/driver/prometheus.lua` | push 驱动（remote write、认证、失败重试与日志限频） |
-| `script/driver/prometheus_pull.lua` | pull 驱动（`/metrics`、文本渲染、advertise 计算） |
+| `script/driver/prometheus.lua` | 指标输出驱动（`Prometheus` 类，按模式初始化）：pull（`/metrics`、文本渲染）与 push（remote write、认证、失败重试与日志限频） |
 | `script/agent/center_agent.lua` | 节点到 center 的直连通道（`call_center` / `send_center`、断连通知） |
 | `server/center/metric_mgr.lua` | center 指标管理器（接收上报、节点下线清理、pull/push 输出调度） |
 | `server/center/metric_store.lua` | center 指标聚合存储（合并/移除/聚合快照） |
-| `server/center/metric_sd.lua` | Prometheus HTTP SD 数据构建（center 单目标） |
-| `server/center/center_mgr.lua` | `GET /metrics/targets` 端点注册（运维 HTTP）、指标端点暴露 |
 | `server/center/center_registry.lua` | 节点注册/下线通知（`on_service_node_closed`） |
 | `server/lobby/online_reporter.lua` | lobby 侧在线数据上报（CCU 人数+lobby 标识、DAU 一级缓存与每分钟增量、跨天结转） |
 | `server/center/dau_mgr.lua` | center 侧在线数据管理（DAU 二级缓存与每日清零、CCU 汇总与超时剔除、持久化调度） |
@@ -816,4 +788,4 @@ ls -l ./data/dau/
 | `script/driver/webhook.lua` | 企业微信 / 钉钉 / 飞书告警 |
 | `extend/lualog/lualog/logger.cpp` | 日志文件命名、滚动、行格式（`[T-<trace_id>]`） |
 | `bin/config/template/share.conf`、`bin/config/environ/quanta.conf` | 可观测性相关环境变量模板与示例 |
-| `server/test/feature/metric_test.lua`、`metric_center_test.lua`、`metric_sd_test.lua`、`online_stat_test.lua`、`online_reporter_test.lua`、`dau_store_test.lua`、`dau_mgr_test.lua`、`trace_batch_test.lua` | 对应测试用例 |
+| `server/test/feature/metric_test.lua`、`metric_center_test.lua`、`online_stat_test.lua`、`online_reporter_test.lua`、`dau_store_test.lua`、`dau_mgr_test.lua`、`trace_batch_test.lua` | 对应测试用例 |

@@ -7,7 +7,7 @@
 --  - push(1)：center 周期推送 Prometheus remote write 快照（QUANTA_PROMETHEUS_URL）
 --各业务进程只负责本地采集并周期上报（rpc_metric_report），后端只需抓取 center 一个端点
 
-local PrometheusPull = import("driver/prometheus_pull.lua")
+local Prometheus     = import("driver/prometheus.lua")
 local MetricStore    = import("center/metric_store.lua")
 local MetricFormat   = import("feature/metric_format.lua")
 
@@ -24,14 +24,11 @@ local MODE_PUSH     = 1
 local MODE_PULL     = 2
 --汇总/推送周期(秒)
 local METRIC_INTERVAL = environ.number("QUANTA_METRIC_INTERVAL", 5)
-local CONTENT_TYPE  = "text/plain; version=0.0.4; charset=utf-8"
 
 local MetricMgr = singleton()
 local prop = property(MetricMgr)
 prop:reader("store", {})         --各节点指标存储
-prop:reader("puller", nil)       --pull 输出驱动(独立端口模式)
-prop:reader("pusher", nil)       --push 输出驱动
-prop:reader("advertise", nil)    --对外公告的指标端点
+prop:reader("exporter", nil)     --指标输出驱动(按模式初始化 pull/push)
 prop:reader("timer_id", nil)     --推送定时器
 
 function MetricMgr:__init()
@@ -50,6 +47,8 @@ function MetricMgr:init_output()
     if METRIC_MODE == MODE_OFF then
         return
     end
+    --按模式初始化输出驱动(pull 暴露 /metrics，push 加载 remote write)
+    self.exporter = Prometheus(self, METRIC_MODE)
     if METRIC_MODE == MODE_PULL then
         self:enable_pull()
     elseif METRIC_MODE == MODE_PUSH then
@@ -59,39 +58,31 @@ end
 
 --pull 模式：暴露 /metrics
 function MetricMgr:enable_pull()
-    local addr = environ.get("QUANTA_METRIC_ADDR")
-    if addr then
-        --配置了独立指标端口
-        self.puller = PrometheusPull(self, addr)
-        self.advertise = self.puller:get_advertise()
-    else
+    local addr = self.exporter:get_addr()
+    if not addr then
         --默认复用运维HTTP端口（center 唯一需要暴露的端口）
         local center_mgr = quanta.center_mgr
         if not center_mgr then
             log_err("[MetricMgr][enable_pull] center_mgr not ready!")
             return
         end
-        center_mgr:register_get("/metrics", "on_metrics", self)
-        local ip, port = center_mgr:get_gm_addr()
-        self.advertise = environ.get("QUANTA_METRIC_CENTER_ADVERTISE") or PrometheusPull.make_host_port(ip, port)
+        center_mgr:register_get("/metrics", "on_metrics", self.exporter)
+        addr = "reuse center http"
     end
-    log_info("[MetricMgr][enable_pull] pull mode enabled, advertise:{}", self.advertise)
+    log_info("[MetricMgr][enable_pull] pull mode enabled, listen:{}", addr)
 end
 
 --push 模式：周期推送聚合快照
 function MetricMgr:enable_push()
-    local Prometheus = import("driver/prometheus.lua")
-    local pusher = Prometheus()
-    if not pusher:get_prom_url() then
+    if not self.exporter:get_prom_url() then
         log_err("[MetricMgr][enable_push] push mode unavailable, url:{}", environ.get("QUANTA_PROMETHEUS_URL"))
         return
     end
-    self.pusher = pusher
     local interval = METRIC_INTERVAL > 0 and METRIC_INTERVAL or 5
     self.timer_id = timer_mgr:loop(interval * 1000, function()
         self:on_second5()
     end)
-    log_info("[MetricMgr][enable_push] push mode enabled, url:{}, interval:{}s", pusher:get_prom_url(), interval)
+    log_info("[MetricMgr][enable_push] push mode enabled, url:{}, interval:{}s", self.exporter:get_prom_url(), interval)
 end
 
 --接收节点上报的指标
@@ -131,21 +122,16 @@ function MetricMgr:snapshot()
     return samples
 end
 
---GET /metrics（复用运维HTTP端口时使用）
-function MetricMgr:on_metrics(url, body, params, headers)
-    return PrometheusPull.render(self:snapshot()), { ["Content-Type"] = CONTENT_TYPE }
-end
-
 --push 模式：周期推送聚合快照
 function MetricMgr:on_second5()
-    if not self.pusher then
+    if not self.exporter then
         return
     end
     local samples = self:snapshot()
     if #samples == 0 then
         return
     end
-    self.pusher:push(samples)
+    self.exporter:push(samples)
 end
 
 --已上报节点数量

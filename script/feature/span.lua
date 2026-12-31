@@ -47,7 +47,7 @@ function Span:init_span(name, chain)
     self.trace_hex = nil
 end
 
---固化链路数据：之后的编码/发送只依赖本对象，不再依赖 chain
+--固化链路数据：之后的编码/发送只依赖本对象
 function Span:close_span(chain)
     local trace_time = chain.time
     local parent_id = self.parent_id

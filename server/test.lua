@@ -48,7 +48,6 @@ quanta.startup(function()
         profile     = { enable = true, path = "test/feature/profile_test.lua" },
         metric      = { enable = true, path = "test/feature/metric_test.lua" },
         metric_center = { enable = true, path = "test/feature/metric_center_test.lua" },
-        metric_sd   = { enable = true, path = "test/feature/metric_sd_test.lua" },
         online_stat = { enable = true, path = "test/feature/online_stat_test.lua" },
         online_reporter = { enable = true, path = "test/feature/online_reporter_test.lua" },
         dau_store   = { enable = true, path = "test/feature/dau_store_test.lua" },

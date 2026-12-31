@@ -21,7 +21,6 @@ local SERVICE_NAMES = quanta.init("SERVICE_NAMES")
 
 service = {}
 --构建节点注册信息
---指标不再随注册信息上报（中心化采集：各节点周期上报给center，由center统一暴露）
 function service.make_node()
     quanta.node_info = {
         id = quanta.id,
