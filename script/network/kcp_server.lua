@@ -60,9 +60,9 @@ function KcpServer:listen(ip, port, induce)
         return
     end
     if induce == INDUCE then
-        port = port + quanta.order - 1
+        port = port + quanta.index - 1
     elseif induce == INCR then
-        port = derive_port(port + quanta.order - 1, ip)
+        port = derive_port(port + quanta.index - 1, ip)
     end
     local listener = kcp.listen(ip, port)
     if not listener then

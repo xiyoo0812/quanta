@@ -58,9 +58,9 @@ end
 
 function HttpServer:listen(ip, port, induce)
     if induce == INDUCE then
-        port = port + quanta.order - 1
+        port = port + quanta.index - 1
     elseif induce == INCR then
-        port = derive_port(port + quanta.order - 1, ip)
+        port = derive_port(port + quanta.index - 1, ip)
     end
     local socket = Socket(self)
     if not socket:listen(ip, port) then

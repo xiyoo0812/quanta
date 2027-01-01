@@ -123,7 +123,7 @@ function Prometheus:init_pull(addr)
         return
     end
     local server = HttpServer()
-    server:listen(ip, port, INDUCE)
+    server:listen(ip, port)
     server:register_get("/metrics", "on_metrics", self)
     self.server = server
     self.addr = sformat("%s:%s", server:get_ip(), server:get_port())
